@@ -44,3 +44,44 @@ export function priceText(p: Pricing): string {
     default: return "Sur devis";
   }
 }
+
+/** Photos des formules et activités (reprises du site Bohemia Birthdays), dans public/formules/. */
+const FORMULA_PHOTOS: Record<string, string[]> = {
+  "bb-toboggan": ["gblanc3.jpg", "gblanc4.jpg"],
+  "bb-basket": ["basket1.jpg"],
+  "bb-tramp": ["tramp1.jpg"],
+  "bb-chateau": ["gblanc1.jpg", "chateau1.jpg", "gblanc2.jpg"],
+  "bb-parcours": ["parcoursG.jpg"],
+  "bb-tobcoul": ["parcours1.jpg", "parcours2.jpg"],
+  "bb-perlage": ["perlage1.jpg"],
+  "bb-recyc": ["recyc1.jpg"],
+  "bb-diy": ["diy1.jpg", "diy2.jpg"],
+  "bb-pacry": ["pacry1.jpg"],
+  "bb-peau": ["peau1.jpg"],
+  "bb-pbtable": ["pboard1.jpg"],
+  "bb-pbmur": ["pboard2.jpg"],
+  "bb-bhouse": ["bhouse1.jpg", "bhouse2.jpg"],
+  "bb-tir": ["tir1.jpg"],
+  "bb-mascot": ["mascot1.jpg", "mascot2.jpg", "mascot3.jpg", "mascot4.jpg", "mascot5.jpg", "mascot6.jpg", "mascot7.jpg", "mascot8.jpg", "mascot9.jpg", "mascot10.jpg", "mascot11.jpg"],
+  "bb-noel": ["noel3.jpg"],
+  "bb-noelch": ["noel1.jpg"],
+  "bb-jongl": ["jongl1.jpg", "noel2.jpg"],
+  "bb-percu": ["percu1.jpg"],
+  "bb-spider": ["spider1.jpg"],
+  "bb-giant": ["giant1.jpg", "giant2.jpg"],
+  "bb-magic": ["magic1.jpg"],
+  "bb-jdance": ["jdance1.jpg"],
+  "bb-karaoke": ["karaoke1.jpg"],
+  "bb-bubble": ["bubble1.jpg"],
+  "bb-makeup": ["makeup1.jpg"],
+  "bb-dj": ["dj1.jpg"],
+  "bb-clown": ["clown1.jpg"],
+  "bb-pinv": ["pinata1.jpg", "pinata2.jpg"],
+  "bb-batman": ["batman1.jpg"],
+  "bb-sparkle": ["pk_sparkle_setup.jpg", "pk_sparkle_cake.jpg", "pk_paper.jpg"],
+  "bb-midway": ["pk_midway_setup.jpg", "pk_midway_cake.jpg", "pk_paper.jpg"],
+  "bb-prestige": ["pk_prestige_setup.jpg", "pk_prestige_cake.jpg", "pk_paper.jpg"],
+};
+export function formulaPhotos(code: string | null | undefined): string[] {
+  return (code ? FORMULA_PHOTOS[code] ?? [] : []).map((f) => `/formules/${f}`);
+}

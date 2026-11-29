@@ -1,3 +1,4 @@
+import { PhotoStrip } from "@/components/ui/photo-strip";
 import Link from "next/link";
 import { Card, CardBody } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -8,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addDays, formatDate, todayISO } from "@/lib/dates";
 import type { EventRow } from "@/lib/types";
 import { createQuote } from "../actions";
-import { FORMULA_CATEGORIES, priceText, type Formula } from "@/lib/formulas";
+import { FORMULA_CATEGORIES, priceText, formulaPhotos, type Formula } from "@/lib/formulas";
 
 export const metadata = { title: "Nouveau devis" };
 
@@ -50,6 +51,11 @@ export default async function NewQuote({ searchParams }: { searchParams: Promise
                 <Field label="Nombre d'enfants"><Input name="kids" type="number" min={1} defaultValue={20} /></Field>
                 <Field label="Personnes (stands)"><Input name="guests" type="number" min={1} placeholder="= enfants" /></Field>
               </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {packs.filter((f) => formulaPhotos(f.code).length > 0).map((f) => (
+                  <div key={f.id} className="space-y-1"><p className="text-sm font-semibold">{f.name}</p><PhotoStrip photos={formulaPhotos(f.code)} alt={f.name} size="sm" /></div>
+                ))}
+              </div>
               <p className="text-sm text-ink-500">Cochez les options : mettez 1 (ou la quantité) devant ce que la cliente prend. Ateliers et stands se calculent avec le nombre d&apos;enfants / de personnes.</p>
               {others.map((g) => (
                 <details key={g.c} className="rounded-lg bg-paper ring-1 ring-line">
@@ -59,6 +65,7 @@ export default async function NewQuote({ searchParams }: { searchParams: Promise
                       <li key={f.id} className="flex items-center gap-3 px-3 py-2">
                         <input type="number" name={`opt_${f.id}`} min={0} defaultValue={0} inputMode="numeric" className="field h-10 w-16 text-center" aria-label={`Quantité ${f.name}`} />
                         <span className="min-w-0 flex-1 text-sm"><b>{f.name}</b><span className="block text-xs text-ink-500">{priceText(f.pricing)}{f.made_by ? ` · ${f.made_by}` : ""}</span></span>
+                        <PhotoStrip photos={formulaPhotos(f.code).slice(0, 1)} alt={f.name} size="sm" />
                       </li>
                     ))}
                   </ul>

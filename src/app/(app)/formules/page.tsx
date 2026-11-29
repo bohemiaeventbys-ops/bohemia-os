@@ -7,7 +7,8 @@ import { ButtonLink } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { requirePerm } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { FORMULA_CATEGORIES, priceText, type Formula } from "@/lib/formulas";
+import { PhotoStrip } from "@/components/ui/photo-strip";
+import { FORMULA_CATEGORIES, formulaPhotos, priceText, type Formula } from "@/lib/formulas";
 import { addFormula, saveFormula } from "./actions";
 
 export const metadata = { title: "Formules" };
@@ -37,6 +38,10 @@ export default async function FormulasPage() {
                   <li key={f.id}>
                     <details>
                       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-5 py-3">
+                        {formulaPhotos(f.code)[0] && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={formulaPhotos(f.code)[0]} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-line" />
+                        )}
                         <span className="min-w-0 flex-1">
                           <span className={`block font-semibold ${f.is_active ? "" : "text-ink-400 line-through"}`}>{f.name}</span>
                           <span className="block text-xs text-ink-500">{f.made_by ?? "Qui s'en occupe ?"}</span>
@@ -44,6 +49,7 @@ export default async function FormulasPage() {
                         <span className="text-end text-sm font-bold tabular-nums">{priceText(f.pricing)}</span>
                       </summary>
                       <div className="space-y-3 border-t border-line bg-sand-50/60 px-5 py-4">
+                        <PhotoStrip photos={formulaPhotos(f.code)} alt={f.name} />
                         {f.included?.length > 0 && (
                           <div className="grid gap-2 text-sm sm:grid-cols-2">
                             {f.included.map((s) => <div key={s.section}><p className="font-semibold">{s.section}</p><p className="text-ink-600">{s.items.join(" · ")}</p></div>)}
