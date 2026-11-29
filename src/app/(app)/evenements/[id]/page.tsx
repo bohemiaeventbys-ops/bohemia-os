@@ -252,6 +252,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                 <Row label={`Vendu ${calc.showTTC ? "TTC" : "HT"}`} v={calc.showTTC ? calc.soldTTC : calc.soldHT} strong />
                 {calc.showTTC ? <Row label="dont TVA" v={calc.soldVAT} muted /> : calc.soldVAT > 0 && <Row label="TTC facturé" v={calc.soldTTC} muted />}
                 <Row label="Coût total HT" v={calc.costHT} />
+                {(calc.supplierSale > 0 || calc.supplierCost > 0) && <p className="rounded-lg bg-plum-50 px-3 py-2 text-xs text-ink-600">Prestataires : vente <b>{formatMAD(calc.supplierSale)}</b> · coût <b>{formatMAD(calc.supplierCost)}</b> · marge <b>{formatMAD(calc.supplierSale - calc.supplierCost)}</b></p>}
                 <Row label="Encaissé" v={calc.received} tone="text-sage-700" strong />
                 <Row label="Reste à encaisser" v={calc.remaining} tone={calc.remaining > 0 ? "text-clay-700" : "text-sage-700"} strong />
                 <div className="rounded-xl bg-ochre-50 p-3">
@@ -263,6 +264,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                   <ul className="mt-2 space-y-1">
                     {calc.lines.map((l, i) => <li key={i} className="flex justify-between gap-2"><span>{l.label}</span><span className="tabular-nums">{formatMAD(l.ht)} HT</span></li>)}
                     {calc.source === "aucun" && <li>Aucun devis accepté ni facture : le vendu est à 0.</li>}
+                    {calc.source === "prestataires" && <li>Sans devis accepté : le vendu = prix de vente des prestataires choisis.</li>}
                     {calc.costs.map((c, i) => <li key={`c${i}`} className="flex justify-between gap-2"><span>− {c.label}</span><span className="tabular-nums">{formatMAD(c.ht)} HT</span></li>)}
                   </ul>
                 </details>

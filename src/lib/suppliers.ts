@@ -9,6 +9,15 @@ export interface EventService {
   id: string; event_id: string; supplier_id: string; description: string; service_date: string | null; service_time: string | null;
   status: "a_reserver" | "reserve" | "confirme" | "realise" | "annule"; notes: string | null; created_at: string;
 }
+/** Article proposé par un prestataire (cake design, pop-cakes…). Les prix sont à part (Direction / finance). */
+export interface SupplierProduct { id: string; supplier_id: string; category: string | null; name: string; unit: string; is_active: boolean; sort_order: number }
+export interface ProductPrice { product_id: string; cost_mad: number | null; price_mad: number | null }
+export interface ServiceLine { id: string; event_id: string; service_id: string; product_id: string | null; label: string; qty: number; unit: string | null; note: string | null }
+export interface LinePrice { line_id: string; event_id: string; unit_cost: number | null; unit_price: number | null }
+/** Rubriques proposées pour les prestataires d'un événement */
+export const SERVICE_CATEGORIES = ["Cake design", "Stand food", "Traiteur", "Animation", "Structure", "Gonflables", "Glace", "Boissons", "Photographe", "Son & lumière", "Fleurs", "Ballons"];
+export const PRODUCT_UNITS = ["pièce", "personne", "forfait", "heure", "kg", "plateau", "stand"];
+
 export interface Purchase {
   id: string; title: string; details: string | null; event_id: string | null; supplier_id: string | null; needed_by: string | null;
   status: "demande" | "validee" | "refusee" | "commandee" | "recue" | "annulee"; requested_by: string | null; decided_by: string | null;
@@ -29,7 +38,7 @@ export const SUPPLIER_KIND: Record<Supplier["kind"], { label: string; plural: st
   prestataire: { label: "Prestataire", plural: "Prestataires", tone: "rose" },
   sous_traitant: { label: "Sous-traitant", plural: "Sous-traitants", tone: "ochre" },
 };
-export const SUPPLIER_CATEGORIES = ["Moquette", "Animation", "Imprimerie", "Vinyle", "MDF", "Forex", "Polypro", "Bois", "Peinture", "Tissus", "Fleurs", "Ballons", "Location de mobilier", "Son & lumière", "Traiteur", "Photographe", "Transport", "Menuiserie", "Quincaillerie"];
+export const SUPPLIER_CATEGORIES = ["Cake design", "Stand food", "Structure", "Gonflables", "Glace", "Moquette", "Animation", "Imprimerie", "Vinyle", "MDF", "Forex", "Polypro", "Bois", "Peinture", "Tissus", "Fleurs", "Ballons", "Location de mobilier", "Son & lumière", "Traiteur", "Photographe", "Transport", "Menuiserie", "Quincaillerie"];
 export const SERVICE_STATUS: Record<EventService["status"], { label: string; tone: Tone }> = {
   a_reserver: { label: "À réserver", tone: "clay" },
   reserve: { label: "Réservé", tone: "ochre" },

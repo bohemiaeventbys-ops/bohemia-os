@@ -19,6 +19,7 @@ import { addSupplierInvoice, paySupplierInvoice, saveSupplierBank } from "../act
 import { DataTable } from "@/components/ui/data-table";
 import { signedUrls } from "@/lib/storage";
 import { todayISO } from "@/lib/dates";
+import { ProductsCard } from "./products-card";
 
 export const metadata = { title: "Fournisseur" };
 
@@ -60,6 +61,8 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
           <ContactButtons s={x} size="lg" />
           {s.can("suppliers.manage") && <ButtonLink href={`/fournisseurs/${id}/modifier`} variant="secondary" size="lg"><Pencil className="h-4 w-4" /> Modifier</ButtonLink>}
         </>} />
+
+      <ProductsCard x={x} s={s} />
 
       {fin && (
         <section className="mb-6 space-y-3">

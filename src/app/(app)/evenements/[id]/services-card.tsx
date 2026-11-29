@@ -9,12 +9,12 @@ import type { Session } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, hhmm } from "@/lib/dates";
 import { formatMAD } from "@/lib/format";
-import { SERVICE_STATUS, SUPPLIER_KIND, waLink, type EventService, type Expense, type Supplier } from "@/lib/suppliers";
+import { SERVICE_STATUS, SUPPLIER_KIND, waLink, type EventService, type Expense, type LinePrice, type ServiceLine, type Supplier } from "@/lib/suppliers";
 import { buttonClass } from "@/components/ui/button";
 import { toLocalTime } from "@/lib/dates";
 import type { EventRow } from "@/lib/types";
 import { ContactButtons } from "../../fournisseurs/contact-buttons";
-import { deleteService, saveService, setServiceStatus } from "../../fournisseurs/actions";
+import { deleteService, saveService, setServiceStatus, updateServiceLine } from "../../fournisseurs/actions";
 
 const NEXT: Partial<Record<EventService["status"], EventService["status"]>> = { a_reserver: "reserve", reserve: "confirme", confirme: "realise" };
 
@@ -23,11 +23,19 @@ export async function ServicesCard({ eventId, eventDate, s, event }: { eventId: 
   const supabase = await createClient();
   const fin = s.can("finance.view");
   const canEdit = s.can("events.manage") || s.can("suppliers.manage");
-  const [{ data: svc }, { data: sup }, { data: exp }] = await Promise.all([
+  const [{ data: svc }, { data: sup }, { data: exp }, { data: ln }, { data: lp }] = await Promise.all([
     supabase.from("event_services").select("*").eq("event_id", eventId).order("service_date"),
     supabase.from("suppliers").select("*").eq("is_active", true).order("name"),
     fin ? supabase.from("expenses").select("*").eq("event_id", eventId) : Promise.resolve({ data: [] }),
+    supabase.from("event_service_lines").select("*").eq("event_id", eventId).order("created_at"),
+    fin ? supabase.from("event_service_line_prices").select("*").eq("event_id", eventId) : Promise.resolve({ data: [] }),
   ]);
+  const lines = (ln ?? []) as ServiceLine[];
+  const lineBySvc = new Map<string, ServiceLine[]>();
+  for (const l of lines) lineBySvc.set(l.service_id, [...(lineBySvc.get(l.service_id) ?? []), l]);
+  const priceOf = new Map(((lp ?? []) as LinePrice[]).map((p) => [p.line_id, p]));
+  const sum = (ls: ServiceLine[], k: "unit_cost" | "unit_price") => ls.reduce((a, l) => a + Number(priceOf.get(l.id)?.[k] ?? 0) * Number(l.qty), 0);
+  const allSale = sum(lines, "unit_price"), allCost = sum(lines, "unit_cost");
   const services = (svc ?? []) as EventService[];
   const suppliers = (sup ?? []) as Supplier[];
   const supMap = new Map(suppliers.map((x) => [x.id, x]));
@@ -37,29 +45,53 @@ export async function ServicesCard({ eventId, eventDate, s, event }: { eventId: 
   return (
     <Card>
       <CardHeader icon={<Handshake />} tone="plum" title="Prestataires & sous-traitants"
-        subtitle={services.length ? `${services.length} prestation(s)${missing ? ` · ${missing} à réserver` : ""}` : "Moquette, animation, impression…"} />
+        subtitle={services.length ? `${services.length} prestataire(s)${missing ? ` · ${missing} à réserver` : ""}${fin && lines.length ? ` · vente ${formatMAD(allSale)} · coût ${formatMAD(allCost)} · marge ${formatMAD(allSale - allCost)}` : ""}` : "Cake design, stand food, traiteur, animation…"}
+        action={canEdit ? <Link href={`/evenements/${eventId}/prestataires`} className={buttonClass("primary", "md")}><Plus className="h-4 w-4" /> Ajouter</Link> : undefined} />
       {services.length === 0 ? <Empty title="Aucun prestataire pour cet événement." /> : (
         <ul className="divide-y divide-line">
           {services.map((v) => {
             const x = supMap.get(v.supplier_id);
             const e = expBySvc.get(v.id);
             const next = NEXT[v.status];
+            const ls = lineBySvc.get(v.id) ?? [];
             return (
               <li key={v.id}>
                 <details className="group">
                   <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-5 py-3.5">
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold">{x?.name ?? "Prestataire"} <span className="font-normal text-ink-400">· {v.description}</span></span>
+                      {ls.length > 0 && <span className="block text-sm text-ink-700">{ls.map((l) => `${Number(l.qty)} × ${l.label}`).join(" · ")}</span>}
+                      {fin && ls.length > 0 && <span className="block text-xs text-ink-500">Vente {formatMAD(sum(ls, "unit_price"))} · Coût {formatMAD(sum(ls, "unit_cost"))} · Marge {formatMAD(sum(ls, "unit_price") - sum(ls, "unit_cost"))}</span>}
                       <span className="block text-sm text-ink-500">{formatDate(v.service_date ?? eventDate)}{v.service_time ? ` à ${hhmm(v.service_time)}` : ""}
                         {fin && e && <> · <b className="text-ink">{formatMAD(e.amount_mad)}</b>{Number(e.paid_mad) < Number(e.amount_mad) ? ` (reste ${formatMAD(Number(e.amount_mad) - Number(e.paid_mad))})` : " payé"}</>}</span>
                     </span>
                     <Badge tone={SERVICE_STATUS[v.status].tone}>{SERVICE_STATUS[v.status].label}</Badge>
                   </summary>
                   <div className="space-y-4 border-t border-line bg-sand-50/60 px-5 py-4">
+                    {ls.length > 0 && (
+                      <ul className="space-y-2">
+                        {ls.map((l) => {
+                          const pr = priceOf.get(l.id);
+                          return (
+                            <li key={l.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-paper px-3 py-2 ring-1 ring-line">
+                              <span className="min-w-0 flex-1 font-semibold">{l.label}{fin && pr?.unit_price != null && <span className="block text-xs font-normal text-ink-500">{formatMAD(Number(pr.unit_price))} / {l.unit ?? "pièce"}{pr.unit_cost != null ? ` · coût ${formatMAD(Number(pr.unit_cost))}` : ""}</span>}</span>
+                              {canEdit ? (
+                                <ActionForm action={updateServiceLine} className="flex items-center gap-1">
+                                  <input type="hidden" name="id" value={l.id} />
+                                  <Input name="qty" inputMode="decimal" defaultValue={String(Number(l.qty))} className="h-10 w-20 text-center font-bold" aria-label="Quantité" />
+                                  <SubmitButton size="sm" variant="secondary">OK</SubmitButton>
+                                  <SubmitButton size="sm" variant="ghost" name="remove" value="1">Retirer</SubmitButton>
+                                </ActionForm>
+                              ) : <b className="tabular-nums">{Number(l.qty)}</b>}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                     <div className="flex flex-wrap items-center gap-2">
                       {x && (() => {
                         const wa = waLink(x.whatsapp ?? x.phone);
-                        return wa ? <a href={`${wa}?text=${encodeURIComponent(orderText(x, v, eventDate, event))}`} target="_blank" rel="noreferrer" className={buttonClass("success", "lg")}><MessageCircle className="h-5 w-5" /> Envoyer sa liste sur WhatsApp</a> : null;
+                        return wa ? <a href={`${wa}?text=${encodeURIComponent(orderText(x, v, eventDate, event, ls))}`} target="_blank" rel="noreferrer" className={buttonClass("success", "lg")}><MessageCircle className="h-5 w-5" /> Envoyer sa liste sur WhatsApp</a> : null;
                       })()}
                       {x && <ContactButtons s={x} />}
                       {canEdit && next && (
@@ -84,7 +116,7 @@ export async function ServicesCard({ eventId, eventDate, s, event }: { eventId: 
       )}
       {canEdit && (
         <details className="border-t border-line">
-          <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4 text-sm font-semibold text-plum-700"><Plus className="h-4 w-4" /> Ajouter un prestataire</summary>
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4 text-sm font-semibold text-plum-700"><Plus className="h-4 w-4" /> Autre prestation (texte libre)</summary>
           <div className="border-t border-line bg-sand-50/60 px-5 py-4"><ServiceForm eventId={eventId} suppliers={suppliers} fin={fin} /></div>
         </details>
       )}
@@ -128,7 +160,7 @@ function ServiceForm({ eventId, suppliers, v, e, fin }: { eventId: string; suppl
 }
 
 /** Message WhatsApp pour le prestataire : l'événement, l'heure, le lieu et sa liste. Jamais de prix. */
-function orderText(x: Supplier, v: EventService, eventDate: string, e?: EventRow) {
+function orderText(x: Supplier, v: EventService, eventDate: string, e?: EventRow, ls: ServiceLine[] = []) {
   const day = formatDate(v.service_date ?? eventDate);
   const time = v.service_time ? hhmm(v.service_time) : e?.start_at ? toLocalTime(e.start_at) : null;
   return [
@@ -138,6 +170,7 @@ function orderText(x: Supplier, v: EventService, eventDate: string, e?: EventRow
     e?.address ? `📍 ${e.address}` : null,
     e?.guests ? `👥 ${e.guests} personnes` : null,
     `🎪 ${v.description}`,
+    ls.length ? ls.map((l) => `• ${Number(l.qty)} × ${l.label}`).join("\n") : null,
     v.notes ? `\n${v.notes}` : null,
     e?.site_contact_name || e?.site_contact_phone ? `\nContact sur place : ${[e?.site_contact_name, e?.site_contact_phone].filter(Boolean).join(" ")}` : null,
     `\nMerci de confirmer 🙏`,

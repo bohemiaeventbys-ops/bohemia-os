@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/ui/page-header";
 import { requirePerm } from "@/lib/auth";
+import { loadSupplierPick } from "@/lib/supplier-pick";
 import { createClient } from "@/lib/supabase/server";
 import { loadEmployees } from "@/lib/queries";
 import { getLang } from "@/lib/lang";
@@ -14,7 +15,8 @@ export const metadata = { title: "Nouvel événement" };
 /** Tout sur la même page : la fiche, le design et le mobilier du dépôt. */
 export default async function NewEvent({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
   const sp = await searchParams;
-  await requirePerm("events.manage");
+  const sess = await requirePerm("events.manage");
+  const fin = sess.can("finance.view");
   const lang = await getLang();
   const supabase = await createClient();
   const [employees, { data: clients }, { data: itemData }, { data: catData }] = await Promise.all([
@@ -32,6 +34,7 @@ export default async function NewEvent({ searchParams }: { searchParams: Promise
     const p = c.parent_id ? catMap.get(c.parent_id) : undefined;
     return p ? `${p.name} › ${c.name}` : c.name;
   };
+  const pick = await loadSupplierPick(supabase, fin);
   const urls = await signedUrls(supabase, STOCK_BUCKET, items.map((i) => i.photo_path));
   const list: BasketItem[] = items.map((i) => ({
     id: i.id, name: i.name, code: i.code ?? null, cat: catName(i.category_id), catRoot: i.category_id ? (catMap.get(i.category_id)?.parent_id ?? i.category_id) : null,
@@ -45,8 +48,8 @@ export default async function NewEvent({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader eyebrow={ar ? "الأحداث" : "Événements"} title={ar ? "حدث جديد" : "Nouvel événement"}
-        subtitle={ar ? "املأ البطاقة، أضف التصميم والأثاث، ثم اضغط « إنشاء الحدث »." : "Remplissez la fiche, ajoutez le design et le mobilier du dépôt, puis « Créer l'événement »."} />
-      <NewEventForm items={list} cats={roots} lang={lang}>
+        subtitle={ar ? "املأ البطاقة، أضف التصميم والأثاث، ثم اضغط « إنشاء الحدث »." : "Remplissez la fiche, ajoutez le design, le mobilier du dépôt et les prestataires, puis « Créer l'événement »."} />
+      <NewEventForm items={list} cats={roots} lang={lang} suppliers={pick.suppliers} products={pick.products} fin={fin}>
         <EventFields employees={employees} clients={clients ?? []} clientId={sp.client} lang={lang} />
       </NewEventForm>
     </>

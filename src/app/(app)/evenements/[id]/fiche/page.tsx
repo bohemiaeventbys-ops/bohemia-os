@@ -42,14 +42,17 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
   const supabase = await createClient();
   const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<EventRow>();
   if (!e) notFound();
-  const [{ data: team }, { data: lineData }, { data: matData }, { data: svcData }, { data: proofData }, { data: inspData }] = await Promise.all([
+  const [{ data: team }, { data: lineData }, { data: matData }, { data: svcData }, { data: proofData }, { data: inspData }, { data: slData }] = await Promise.all([
     supabase.from("event_assignments").select("*").eq("event_id", id).order("start_at", { nullsFirst: false }),
     supabase.from("event_items").select("*").eq("event_id", id).order("created_at"),
     supabase.from("event_materials").select("*").eq("event_id", id).order("created_at"),
     supabase.from("event_services").select("*").eq("event_id", id).neq("status", "annule").order("service_time"),
     supabase.from("design_proofs").select("*").eq("event_id", id).neq("status", "annule").order("created_at", { ascending: false }),
     supabase.from("event_inspirations").select("id, file_path, is_cover").eq("event_id", id).eq("on_sheet", true).order("is_cover", { ascending: false }).order("created_at").limit(6),
+    supabase.from("event_service_lines").select("service_id, label, qty, unit").eq("event_id", id).order("created_at"),
   ]);
+  const svcLines = new Map<string, { label: string; qty: number; unit: string | null }[]>();
+  for (const l of (slData ?? []) as { service_id: string; label: string; qty: number; unit: string | null }[]) svcLines.set(l.service_id, [...(svcLines.get(l.service_id) ?? []), l]);
   const assignments = (team ?? []) as Assignment[];
   const lines = (lineData ?? []) as EventItem[];
   const services = (svcData ?? []) as EventService[];
@@ -232,6 +235,11 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
                       {(v.service_time || v.service_date) && <span className="font-bold tabular-nums">{v.service_date && v.service_date !== e.event_date ? `${formatDate(v.service_date)} ` : ""}{v.service_time ? hhmm(v.service_time) : ""}</span>}
                     </p>
                     <p className="text-sm text-ink-600">{x?.name}{x?.phone ? ` · ${x.phone}` : ""}</p>
+                    {(svcLines.get(v.id) ?? []).length > 0 && (
+                      <ul className="mt-1 space-y-0.5 text-[15px]">
+                        {svcLines.get(v.id)!.map((l, i) => <li key={i}><b className="tabular-nums">{Number(l.qty)}</b> × {l.label}</li>)}
+                      </ul>
+                    )}
                     {v.notes && <p className="mt-1 whitespace-pre-line text-sm">{v.notes}</p>}
                   </div>
                 );
@@ -270,6 +278,11 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
               <Fact label="Encaissé">{formatMAD(calc.received)}</Fact>
               <Fact label="Reste à encaisser">{formatMAD(calc.remaining)}</Fact>
               <Fact label="Total TTC">{formatMAD(calc.soldTTC)}</Fact>
+              {(calc.supplierSale > 0 || calc.supplierCost > 0) && <>
+                <Fact label="Prestataires : vente">{formatMAD(calc.supplierSale)}</Fact>
+                <Fact label="Prestataires : coût">{formatMAD(calc.supplierCost)}</Fact>
+                <Fact label="Prestataires : marge">{formatMAD(calc.supplierSale - calc.supplierCost)}</Fact>
+              </>}
             </div>
             <p className="mt-2 text-xs text-ink-500">Base de la marge : ventes HT − coûts HT. Encaissé = paiements réellement reçus.</p>
           </section>

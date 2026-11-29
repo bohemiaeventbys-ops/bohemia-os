@@ -2,12 +2,14 @@
 
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, FileText, ImagePlus, Loader2, PackagePlus, Palette, Upload, X } from "lucide-react";
+import { Check, FileText, Handshake, ImagePlus, Loader2, PackagePlus, Palette, Upload, X } from "lucide-react";
 import { FormReset } from "@/components/ui/action-form";
 import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { Lang } from "@/lib/i18n";
 import { createEventWithId } from "../actions";
+import { addEventSuppliers, type PickedSupplier } from "../../fournisseurs/actions";
+import { SupplierPicker, type PickProduct, type PickSupplier } from "../supplier-picker";
 import { uploadDesignFile, uploadInspirationFiles } from "../[id]/design-upload";
 import { reserveBasket, StockBasket, type BasketItem, type Line } from "../[id]/materiel/choisir/stock-basket";
 
@@ -17,7 +19,7 @@ const FORM_ID = "nouvel-evenement";
  * « Nouvel événement » sur une seule page : la fiche, le design (et les inspirations), puis le mobilier du dépôt.
  * À l'enregistrement : l'événement est créé, le design est envoyé, le stock est réservé (un manque éventuel est noté sur la fiche).
  */
-export function NewEventForm({ children, items, cats, lang }: { children: React.ReactNode; items: BasketItem[]; cats: { id: string; name: string }[]; lang: Lang }) {
+export function NewEventForm({ children, items, cats, lang, suppliers, products, fin }: { children: React.ReactNode; items: BasketItem[]; cats: { id: string; name: string }[]; lang: Lang; suppliers: PickSupplier[]; products: PickProduct[]; fin: boolean }) {
   const L = (fr: string, ar: string) => (lang === "ar" ? ar : fr);
   const router = useRouter();
   const [design, setDesign] = useState<File | null>(null);
@@ -26,6 +28,8 @@ export function NewEventForm({ children, items, cats, lang }: { children: React.
   const [resetKey, setResetKey] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<{ msg: string; id?: string } | null>(null);
+  const [picked, setPicked] = useState<PickedSupplier[]>([]);
+  const onPicked = useCallback((p: PickedSupplier[]) => setPicked(p), []);
   const onBasket = useCallback((b: Record<string, Line>) => setBasket(b), []);
   const nItems = Object.keys(basket).length;
 
@@ -52,6 +56,13 @@ export function NewEventForm({ children, items, cats, lang }: { children: React.
           if (!rr.ok) problems.push(`Stock : ${rr.error}`);
         } catch { problems.push("Stock : réservation impossible"); }
       }
+      if (picked.length) {
+        setBusy(L("Prestataires…", "المزودون…"));
+        try {
+          const rs = await addEventSuppliers(id, picked);
+          if (!rs.ok) problems.push(`Prestataires : ${rs.error}`);
+        } catch { problems.push("Prestataires : enregistrement impossible"); }
+      }
       if (problems.length) { setErr({ msg: `L'événement est créé, mais : ${problems.join(" · ")}. Vous pouvez réessayer depuis sa fiche.`, id }); return; }
       router.push(`/evenements/${id}${nItems ? `?reserve=${nItems}` : ""}`);
       router.refresh();
@@ -67,6 +78,7 @@ export function NewEventForm({ children, items, cats, lang }: { children: React.
       <div className="flex flex-wrap gap-2">
         <a href="#design" className="inline-flex h-11 items-center gap-2 rounded-full bg-paper px-4 font-bold ring-1 ring-line-strong"><Palette className="h-4 w-4 text-olive-700" /> {L("Design", "التصميم")}</a>
         <a href="#materiel" className="inline-flex h-11 items-center gap-2 rounded-full bg-paper px-4 font-bold ring-1 ring-line-strong"><PackagePlus className="h-4 w-4 text-olive-700" /> {L("Mobilier du dépôt", "أثاث المستودع")}</a>
+        <a href="#prestataires" className="inline-flex h-11 items-center gap-2 rounded-full bg-paper px-4 font-bold ring-1 ring-line-strong"><Handshake className="h-4 w-4 text-olive-700" /> {L("Prestataires", "المزودون")}</a>
       </div>
       <form id={FORM_ID} onSubmit={onSubmit} className="rounded-2xl bg-paper p-4 shadow-card ring-1 ring-line sm:p-6">
         {children}
@@ -104,6 +116,13 @@ export function NewEventForm({ children, items, cats, lang }: { children: React.
           : <p className="rounded-xl bg-sand-50 px-4 py-3 text-ink-500">{L("Le stock est vide : ajoutez d'abord des articles dans « Stock ».", "المخزون فارغ.")}</p>}
       </section>
 
+      {/* Prestataires */}
+      <section id="prestataires" className="scroll-mt-24 rounded-2xl bg-paper p-4 shadow-card ring-1 ring-line sm:p-6">
+        <h2 className="flex items-center gap-2 text-lg font-bold"><Handshake className="h-5 w-5 text-olive-700" /> {L("Prestataires", "المزودون")}</h2>
+        <p className="mb-3 mt-1 text-sm text-ink-500">{L("Cake design, stand food, traiteur, animation, structure… Choisissez le prestataire puis ce qu'on prend chez lui.", "اختر المزود ثم ما سنأخذه منه.")}{fin ? L(" Vente, coût et marge se calculent seuls.", "") : ""}</p>
+        <SupplierPicker key={`s${resetKey}`} eventId={null} suppliers={suppliers} products={products} fin={fin} lang={lang} onPicked={onPicked} />
+      </section>
+
       <div className="sticky bottom-20 z-10 rounded-2xl bg-paper/95 p-3 shadow-pop ring-1 ring-line backdrop-blur lg:bottom-4">
         {err && (
           <p className="mb-2 rounded-lg bg-clay-100 px-3 py-2 text-sm font-semibold text-clay-700">
@@ -111,8 +130,8 @@ export function NewEventForm({ children, items, cats, lang }: { children: React.
           </p>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="me-auto text-sm text-ink-500">{[design && L("design", "تصميم"), nItems > 0 && `${nItems} ${L("article(s)", "قطعة")}`].filter(Boolean).join(" · ")}</span>
-          <FormReset mode="new" form={FORM_ID} label={L("Refaire à zéro", "البدء من جديد")} onReset={() => { setDesign(null); setInspi([]); setBasket({}); setResetKey((k) => k + 1); }} />
+          <span className="me-auto text-sm text-ink-500">{[design && L("design", "تصميم"), nItems > 0 && `${nItems} ${L("article(s)", "قطعة")}`, picked.length > 0 && `${picked.length} ${L("prestataire(s)", "مزود")}`].filter(Boolean).join(" · ")}</span>
+          <FormReset mode="new" form={FORM_ID} label={L("Refaire à zéro", "البدء من جديد")} onReset={() => { setDesign(null); setInspi([]); setBasket({}); setPicked([]); setResetKey((k) => k + 1); }} />
           <button type="submit" form={FORM_ID} disabled={!!busy} className={cn(buttonClass("primary", "lg"), "min-w-48")}>
             {busy ? <><Loader2 className="h-5 w-5 animate-spin" /> {busy}</> : <><Check className="h-5 w-5" /> {L("Créer l'événement", "إنشاء الحدث")}</>}
           </button>

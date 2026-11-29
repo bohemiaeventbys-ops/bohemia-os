@@ -204,3 +204,96 @@ export async function paySupplierInvoice(_: ActionResult, fd: FormData): Promise
   if (e.supplier_id) revalidatePath(`/fournisseurs/${e.supplier_id}`);
   return { ok: "Paiement enregistré." };
 }
+
+// ---------------------------------------------------------------- Articles des prestataires
+
+/** Ajoute ou modifie un article d'un prestataire. Les prix ne sont enregistrés que pour la Direction / finance. */
+export async function saveProduct(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!(s.can("suppliers.manage") || s.can("finance.view"))) return { error: "Permission refusée." };
+  const id = str(fd, "id");
+  const supplier_id = str(fd, "supplier_id");
+  const name = str(fd, "name");
+  if (!supplier_id || !name) return { error: "Donnez le nom de l'article." };
+  const row = { supplier_id, name, category: str(fd, "category"), unit: str(fd, "unit") ?? "pièce", is_active: fd.get("archived") !== "on" };
+  const supabase = await createClient();
+  let pid = id;
+  if (id) {
+    const { error } = await supabase.from("supplier_products").update(row).eq("id", id);
+    if (error) return fail(error);
+  } else {
+    const { data, error } = await supabase.from("supplier_products").insert(row).select("id").single();
+    if (error) return fail(error);
+    pid = data.id;
+  }
+  if (s.can("finance.view") && pid) {
+    const cost = amount(fd, "cost_mad");
+    const price = amount(fd, "price_mad");
+    if (Number.isNaN(cost) || Number.isNaN(price)) return { error: "Prix invalide." };
+    const { error } = await supabase.from("supplier_product_prices").upsert({ product_id: pid, cost_mad: cost, price_mad: price, updated_at: new Date().toISOString() });
+    if (error) return fail(error);
+  }
+  revalidatePath(`/fournisseurs/${supplier_id}`);
+  return { ok: id ? "Article enregistré." : "Article ajouté." };
+}
+
+export async function deleteProduct(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!(s.can("suppliers.manage") || s.can("finance.view"))) return { error: "Permission refusée." };
+  const id = str(fd, "id");
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("supplier_products").delete().eq("id", id!).select("supplier_id");
+  if (error) return fail(error);
+  if (data?.[0]) revalidatePath(`/fournisseurs/${data[0].supplier_id}`);
+  return { ok: "Article supprimé." };
+}
+
+export type PickedSupplier = { supplier_id: string; category: string | null; lines: { product_id: string | null; label: string; qty: number; unit: string | null }[] };
+
+/**
+ * Ajoute à un événement les prestataires choisis et ce qu'on prend chez chacun.
+ * Une prestation par prestataire (réutilisée si elle existe déjà) ; les prix sont copiés automatiquement par la base.
+ */
+export async function addEventSuppliers(eventId: string, picked: PickedSupplier[]): Promise<{ ok: true } | { ok: false; error: string }> {
+  const s = await requireSession();
+  if (!(s.can("events.manage") || s.can("suppliers.manage"))) return { ok: false, error: "Permission refusée." };
+  if (!/^[0-9a-f-]{36}$/i.test(eventId) || !Array.isArray(picked) || picked.length > 50) return { ok: false, error: "Liste invalide." };
+  const supabase = await createClient();
+  for (const g of picked) {
+    const lines = (g.lines ?? []).map((l) => ({ product_id: l.product_id && /^[0-9a-f-]{36}$/i.test(l.product_id) ? l.product_id : null, label: String(l.label ?? "").trim().slice(0, 200), qty: Math.round(Number(l.qty) * 100) / 100, unit: l.unit ? String(l.unit).slice(0, 40) : null }))
+      .filter((l) => l.label && l.qty > 0);
+    if (!lines.length || !/^[0-9a-f-]{36}$/i.test(g.supplier_id)) continue;
+    const { data: existing } = await supabase.from("event_services").select("id, description").eq("event_id", eventId).eq("supplier_id", g.supplier_id).neq("status", "annule").limit(1);
+    let serviceId = existing?.[0]?.id as string | undefined;
+    if (!serviceId) {
+      const { data, error } = await supabase.from("event_services").insert({ event_id: eventId, supplier_id: g.supplier_id, description: (g.category || lines.map((l) => l.label).join(", ")).slice(0, 200) }).select("id").single();
+      if (error) return { ok: false, error: error.message };
+      serviceId = data.id;
+    }
+    const { error } = await supabase.from("event_service_lines").insert(lines.map((l) => ({ ...l, event_id: eventId, service_id: serviceId })));
+    if (error) return { ok: false, error: error.message.includes("event_service_lines") ? "Installez d'abord le SQL « prestataires » dans Supabase." : error.message };
+  }
+  revalidatePath(`/evenements/${eventId}`);
+  revalidatePath(`/evenements/${eventId}/fiche`);
+  return { ok: true };
+}
+
+export async function updateServiceLine(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!(s.can("events.manage") || s.can("suppliers.manage"))) return { error: "Permission refusée." };
+  const id = str(fd, "id");
+  const qty = amount(fd, "qty");
+  const supabase = await createClient();
+  if (!id) return { error: "Invalide." };
+  if (fd.get("remove") === "1" || qty === 0) {
+    const { data, error } = await supabase.from("event_service_lines").delete().eq("id", id).select("event_id");
+    if (error) return fail(error);
+    if (data?.[0]) revalidatePath(`/evenements/${data[0].event_id}`);
+    return { ok: "Retiré." };
+  }
+  if (qty === null || Number.isNaN(qty)) return { error: "Quantité invalide." };
+  const { data, error } = await supabase.from("event_service_lines").update({ qty, note: str(fd, "note") }).eq("id", id).select("event_id");
+  if (error) return fail(error);
+  if (data?.[0]) revalidatePath(`/evenements/${data[0].event_id}`);
+  return { ok: "Enregistré." };
+}
