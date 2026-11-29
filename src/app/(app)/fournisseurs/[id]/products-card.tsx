@@ -75,8 +75,8 @@ function ProductForm({ x, p, px, fin, cats }: { x: Supplier; p?: SupplierProduct
       </div>
       {fin && (
         <div className="grid gap-3 rounded-xl bg-ochre-50 p-3 sm:grid-cols-2">
-          <Field label="Prix d'achat (DH)"><Input name="cost_mad" inputMode="decimal" defaultValue={px?.cost_mad ?? ""} placeholder="Ce qu'il nous facture" /></Field>
-          <Field label="Prix de vente (DH)"><Input name="price_mad" inputMode="decimal" defaultValue={px?.price_mad ?? ""} placeholder="Ce qu'on facture au client" /></Field>
+          <Field label="Prix d'achat HT (DH)"><Input name="cost_mad" inputMode="decimal" defaultValue={px?.cost_mad ?? ""} placeholder="Ce qu'il nous facture" /></Field>
+          <Field label="Prix de vente HT (DH)"><Input name="price_mad" inputMode="decimal" defaultValue={px?.price_mad ?? ""} placeholder="Ce qu'on facture au client" /></Field>
         </div>
       )}
       {p && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="archived" defaultChecked={!p.is_active} className="h-5 w-5" /> Ne plus proposer</label>}
