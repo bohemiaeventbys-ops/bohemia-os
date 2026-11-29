@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import type { Tone } from "@/lib/labels";
 import { toneTile } from "./badge";
 
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("card", className)}>{children}</div>;
+export function Card({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
+  return <div id={id} className={cn("card", className)}>{children}</div>;
 }
 export function CardHeader({ title, subtitle, action, icon, tone }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; icon?: ReactNode; tone?: Tone }) {
   return (

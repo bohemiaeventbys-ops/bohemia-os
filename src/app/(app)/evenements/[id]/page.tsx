@@ -22,6 +22,7 @@ import { TaskTable } from "../../taches/task-row";
 import { saveGuests } from "../actions";
 import { ServicesCard } from "./services-card";
 import { PrintCard } from "./impression/print-card";
+import { EventAlerts } from "./event-alerts";
 import { ClientDocsCard } from "./client-docs-card";
 import { MaterialsCard } from "./materials-card";
 import { TeamCard } from "./team-card";
@@ -114,6 +115,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             ) : e.guests ? <b className="text-xl">{e.guests}</b> : <Todo />}
           </Fact>
         </dl>
+        <EventAlerts eventId={id} />
       </header>
 
       <div className="grid gap-5 xl:grid-cols-3">
@@ -211,7 +213,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             {canMove && lines.length > 0 && <div className="border-t border-line px-5 py-3"><Link href={`/evenements/${id}/materiel`} className="link text-sm font-semibold">Consignes et suivi au dépôt →</Link></div>}
           </Card>
 
-          <TeamCard eventId={id} eventDate={e.event_date} canEdit={canEdit} people={people} />
+          <div id="equipe" className="scroll-mt-24"><TeamCard eventId={id} eventDate={e.event_date} canEdit={canEdit} people={people} /></div>
 
           <div id="prestataires" className="scroll-mt-24"><ServicesCard eventId={id} eventDate={e.event_date} s={s} event={e} /></div>
           <div id="impression" className="scroll-mt-24"><PrintCard event={e} s={s} /></div>
@@ -247,7 +249,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
         <div className="space-y-5">
           {calc && (
-            <Card className="border-ochre-200">
+            <Card className="scroll-mt-24 border-ochre-200" id="calcul">
               <CardHeader icon={<Calculator />} tone="ochre" title={<span className="flex items-center gap-2">Calcul <Lock className="h-4 w-4 text-ochre-700" /></span>}
                 subtitle={`Automatique · ${calc.showTTC ? "client professionnel : vue TTC" : "client particulier : vue HT"}`} />
               <CardBody className="space-y-3 text-sm">
