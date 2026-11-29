@@ -32,11 +32,11 @@ export function QuoteLines({ initial, vat, discount, deposit, locked }: {
         {rows.map((r, i) => (
           <div key={r.key} className="rounded-xl border border-line bg-paper p-3">
             <div className="grid gap-2 sm:grid-cols-[9rem_1fr]">
-              <input name="line_section" list="sections" value={r.section} onChange={(e) => set(i, { section: e.target.value })} disabled={locked} placeholder="Rubrique" className="field h-10 text-sm" />
+              <input name="line_section" list="sections" value={r.section} onChange={(e) => set(i, { section: e.target.value })} disabled={locked} placeholder="Rubrique" className="field h-10 text-base sm:text-sm" />
               <input name="line_label" value={r.label} onChange={(e) => set(i, { label: e.target.value })} disabled={locked} placeholder="Ex. Arche fleurie 2 m (roses blanches, eucalyptus)" className="field h-10 font-medium" />
             </div>
             <div className="mt-2 grid grid-cols-[1fr_4.5rem_7rem_auto] items-center gap-2">
-              <input name="line_details" value={r.details} onChange={(e) => set(i, { details: e.target.value })} disabled={locked} placeholder="Précision (facultatif)" className="field h-10 text-sm" />
+              <input name="line_details" value={r.details} onChange={(e) => set(i, { details: e.target.value })} disabled={locked} placeholder="Précision (facultatif)" className="field h-10 text-base sm:text-sm" />
               <input name="line_qty" value={r.qty} onChange={(e) => set(i, { qty: e.target.value })} disabled={locked} inputMode="decimal" aria-label="Quantité" className="field h-10 text-center" />
               <input name="line_price" value={r.price} onChange={(e) => set(i, { price: e.target.value })} disabled={locked} inputMode="decimal" placeholder="Prix HT" aria-label="Prix unitaire HT" className="field h-10 text-right" />
               {!locked && <button type="button" onClick={() => setRows((x) => x.filter((_, j) => j !== i))} className="rounded-lg p-2 text-ink-300 hover:bg-clay-50 hover:text-clay-700" aria-label="Supprimer la ligne"><Trash2 className="h-4 w-4" /></button>}

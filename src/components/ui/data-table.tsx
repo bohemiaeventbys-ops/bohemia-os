@@ -107,11 +107,11 @@ export function DataTable({ columns, rows, empty = "Aucune ligne.", exportName }
           {columns.filter((c) => c.filter).map((c) => (
             <label key={c.key} className="block text-xs text-ink-500">{c.label}
               {c.filter === "select" ? (
-                <select value={filters[c.key] ?? ""} onChange={(e) => setFilters({ ...filters, [c.key]: e.target.value })} className="field mt-0.5 h-10 text-sm">
+                <select value={filters[c.key] ?? ""} onChange={(e) => setFilters({ ...filters, [c.key]: e.target.value })} className="field mt-0.5 h-10 text-base sm:text-sm">
                   <option value="">Tous</option>{options[c.key]?.map((o) => <option key={o} value={o}>{o}</option>)}
                 </select>
               ) : (
-                <input value={filters[c.key] ?? ""} onChange={(e) => setFilters({ ...filters, [c.key]: e.target.value })} className="field mt-0.5 h-10 text-sm" />
+                <input value={filters[c.key] ?? ""} onChange={(e) => setFilters({ ...filters, [c.key]: e.target.value })} className="field mt-0.5 h-10 text-base sm:text-sm" />
               )}
             </label>
           ))}

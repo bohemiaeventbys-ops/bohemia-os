@@ -30,9 +30,10 @@ const config: Config = {
         plum: { 50: "#F3F2F7", 100: "#E5E3EE", 200: "#CDC9DD", 500: "#8C86AA", 600: "#736D91", 700: "#5B5675" },
         teal: { 50: "#EEF4F1", 100: "#DCE8E2", 200: "#BDD3C9", 500: "#5F8C7C", 600: "#4D7667", 700: "#3E5F53" },
       },
+      keyframes: { loadbar: { "0%": { transform: "translateX(-100%)" }, "100%": { transform: "translateX(300%)" } } },
       fontFamily: {
-        sans: ['"DM Sans Variable"', "DM Sans", "system-ui", "sans-serif"],
-        display: ['"Fraunces Variable"', "Fraunces", "Georgia", "serif"],
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "Georgia", "serif"],
       },
       fontSize: {
         "2xs": ["0.6875rem", { lineHeight: "1rem" }],

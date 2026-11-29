@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/dm-sans";
-import "@fontsource-variable/fraunces";
+import localFont from "next/font/local";
 import "./globals.css";
 import { getLang } from "@/lib/lang";
 import { dir } from "@/lib/i18n";
+
+// Polices servies par le site, préchargées, avec une police de secours aux mêmes dimensions : la page ne « saute » pas au chargement.
+const sans = localFont({ src: "./fonts/dm-sans-latin-wght-normal.woff2", weight: "100 1000", variable: "--font-sans", display: "swap", adjustFontFallback: "Arial" });
+const display = localFont({ src: "./fonts/fraunces-latin-wght-normal.woff2", weight: "100 900", variable: "--font-display", display: "swap", adjustFontFallback: "Times New Roman" });
 
 export const metadata: Metadata = {
   title: { default: "BOHEMIA OS", template: "%s · BOHEMIA OS" },
@@ -14,7 +17,7 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   return (
-    <html lang={lang} dir={dir(lang)}>
+    <html lang={lang} dir={dir(lang)} className={`${sans.variable} ${display.variable}`}>
       <body>{children}</body>
     </html>
   );
