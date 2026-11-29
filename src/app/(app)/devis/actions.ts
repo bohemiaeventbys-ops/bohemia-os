@@ -48,14 +48,45 @@ export async function createQuote(_: ActionResult, fd: FormData): Promise<Action
     if (up.error) return { error: `Devis créé, mais le fichier n'a pas pu être joint : ${up.error}` };
     const ht = num(str(fd, "amount_ht"));
     if (ht != null && !Number.isNaN(ht) && ht > 0) {
-      await supabase.from("quote_lines").insert({ quote_id: data.id, label: "Selon devis joint", qty: 1, unit_price: money2(ht), sort_order: 0 });
+      await supabase.from("quote_lines").insert({ quote_id: data.id, label: "Selon devis joint", qty: 1, unit_price: Math.round(ht * 100) / 100, sort_order: 0 });
     }
+  } else if (eventId && fd.get("prefill") === "on") {
+    await prefillFromEvent(supabase, data.id, eventId);
   }
   refresh(eventId ? `/evenements/${eventId}` : null);
   return { redirect: `/devis/${data.id}` };
 }
 
 /** Joint (ou remplace) le fichier PDF / photo d'un devis fait hors de l'application. */
+/**
+ * Devis pré-rempli à partir de l'événement : les prestataires (avec leur prix de vente HT déjà connu)
+ * et le mobilier du dépôt (prix à saisir). Il ne reste qu'à mettre les prix de ce qu'on produit nous-mêmes.
+ */
+async function prefillFromEvent(supabase: Awaited<ReturnType<typeof createClient>>, quoteId: string, eventId: string) {
+  const [{ data: sl }, { data: sp }, { data: svc }, { data: items }] = await Promise.all([
+    supabase.from("event_service_lines").select("id, service_id, label, qty, created_at").eq("event_id", eventId).order("created_at"),
+    supabase.from("event_service_line_prices").select("line_id, unit_price").eq("event_id", eventId),
+    supabase.from("event_services").select("id, description, status, suppliers(categories)").eq("event_id", eventId),
+    supabase.from("event_items").select("qty, qty_short, color, finish, stock_items(name, code)").eq("event_id", eventId).order("created_at"),
+  ]);
+  const price = new Map((sp ?? []).map((p) => [p.line_id as string, Number(p.unit_price ?? 0)]));
+  const svcById = new Map((svc ?? []).filter((v) => v.status !== "annule").map((v) => [v.id as string, v]));
+  const rows: { quote_id: string; section: string | null; label: string; details: string | null; qty: number; unit_price: number; sort_order: number }[] = [];
+  let i = 0;
+  for (const l of sl ?? []) {
+    const v = svcById.get(l.service_id as string);
+    if (!v) continue;
+    rows.push({ quote_id: quoteId, section: (v.description as string) || "Prestations", label: l.label as string, details: null, qty: Number(l.qty), unit_price: Math.round((price.get(l.id as string) ?? 0) * 100) / 100, sort_order: i++ });
+  }
+  for (const it of items ?? []) {
+    const s = it.stock_items as unknown as { name: string; code: string | null } | null;
+    const qty = Number(it.qty) + Number(it.qty_short ?? 0);
+    if (!s || qty <= 0) continue;
+    rows.push({ quote_id: quoteId, section: "Mobilier et décoration", label: s.name, details: [it.color, it.finish].filter(Boolean).join(" · ") || null, qty, unit_price: 0, sort_order: i++ });
+  }
+  if (rows.length) await supabase.from("quote_lines").insert(rows);
+}
+
 export async function attachQuoteFile(_: ActionResult, fd: FormData): Promise<ActionResult> {
   try { await guard(); } catch (e) { return { error: (e as Error).message }; }
   const id = str(fd, "id");
@@ -280,7 +311,7 @@ export async function createInvoice(_: ActionResult, fd: FormData): Promise<Acti
   }).select("id").single();
   if (error) return fail(error);
   const { error: e2 } = await supabase.from("invoice_lines").insert({
-    invoice_id: data.id, label: str(fd, "label") ?? "Décoration événement", qty: 1, unit_price: money2(ht), sort_order: 0,
+    invoice_id: data.id, label: str(fd, "label") ?? "Décoration événement", qty: 1, unit_price: Math.round(Number(ht) * 100) / 100, sort_order: 0,
   });
   if (e2) return fail(e2);
   refresh(eventId ? `/evenements/${eventId}` : null);

@@ -31,6 +31,10 @@ export default async function NewQuote({ searchParams }: { searchParams: Promise
           <Field label="Client (si pas d'événement)" hint={<Link className="link" href="/clients/nouveau?retour=/devis/nouveau">+ Nouveau client</Link>}>
             <Select name="client_id" defaultValue={sp.client ?? ""}><option value="">—</option>{(cl ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
           </Field>
+          <label className="flex items-start gap-3 rounded-xl bg-sage-50 p-4 ring-1 ring-sage-200">
+            <input type="checkbox" name="prefill" defaultChecked className="mt-1 h-5 w-5" />
+            <span><b>Reprendre le contenu de l&apos;événement</b><span className="block text-sm text-ink-500">Les prestataires arrivent avec leur prix de vente HT. Le mobilier et ce que vous produisez : vous mettez le prix dans le devis.</span></span>
+          </label>
           <Field label="Titre (facultatif)"><Input name="title" placeholder="Ex. Décoration mariage, Anniversaire 1 an" /></Field>
           <div className="rounded-xl border border-dashed border-line bg-sand-50 p-4">
             <p className="mb-3 text-sm font-medium">Devis déjà fait ailleurs ? (facultatif)</p>
