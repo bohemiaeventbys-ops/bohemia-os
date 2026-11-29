@@ -8,6 +8,7 @@ import { fail, str, type ActionResult } from "@/lib/action";
 import { addDays, formatDateTime, todayISO } from "@/lib/dates";
 import { CLIENT_DOCS_BUCKET, money2, type Company, type Quote } from "@/lib/clients";
 import type { EventRow } from "@/lib/types";
+import { FORMULA_CATEGORIES, formulaLine, type Formula } from "@/lib/formulas";
 
 async function guard() {
   const s = await requireSession();
@@ -50,8 +51,10 @@ export async function createQuote(_: ActionResult, fd: FormData): Promise<Action
     if (ht != null && !Number.isNaN(ht) && ht > 0) {
       await supabase.from("quote_lines").insert({ quote_id: data.id, label: "Selon devis joint", qty: 1, unit_price: Math.round(ht * 100) / 100, sort_order: 0 });
     }
-  } else if (eventId && fd.get("prefill") === "on") {
-    await prefillFromEvent(supabase, data.id, eventId);
+  } else {
+    const n = await linesFromFormulas(supabase, data.id, fd);
+    if (n === 0 && eventId && fd.get("prefill") === "on") await prefillFromEvent(supabase, data.id, eventId);
+    else if (eventId && fd.get("prefill") === "on") await prefillFromEvent(supabase, data.id, eventId, 1000);
   }
   refresh(eventId ? `/evenements/${eventId}` : null);
   return { redirect: `/devis/${data.id}` };
@@ -62,7 +65,7 @@ export async function createQuote(_: ActionResult, fd: FormData): Promise<Action
  * Devis pré-rempli à partir de l'événement : les prestataires (avec leur prix de vente HT déjà connu)
  * et le mobilier du dépôt (prix à saisir). Il ne reste qu'à mettre les prix de ce qu'on produit nous-mêmes.
  */
-async function prefillFromEvent(supabase: Awaited<ReturnType<typeof createClient>>, quoteId: string, eventId: string) {
+async function prefillFromEvent(supabase: Awaited<ReturnType<typeof createClient>>, quoteId: string, eventId: string, start = 0) {
   const [{ data: sl }, { data: sp }, { data: svc }, { data: items }] = await Promise.all([
     supabase.from("event_service_lines").select("id, service_id, label, qty, created_at").eq("event_id", eventId).order("created_at"),
     supabase.from("event_service_line_prices").select("line_id, unit_price").eq("event_id", eventId),
@@ -72,7 +75,7 @@ async function prefillFromEvent(supabase: Awaited<ReturnType<typeof createClient
   const price = new Map((sp ?? []).map((p) => [p.line_id as string, Number(p.unit_price ?? 0)]));
   const svcById = new Map((svc ?? []).filter((v) => v.status !== "annule").map((v) => [v.id as string, v]));
   const rows: { quote_id: string; section: string | null; label: string; details: string | null; qty: number; unit_price: number; sort_order: number }[] = [];
-  let i = 0;
+  let i = start;
   for (const l of sl ?? []) {
     const v = svcById.get(l.service_id as string);
     if (!v) continue;
@@ -85,6 +88,37 @@ async function prefillFromEvent(supabase: Awaited<ReturnType<typeof createClient
     rows.push({ quote_id: quoteId, section: "Mobilier et décoration", label: s.name, details: [it.color, it.finish].filter(Boolean).join(" · ") || null, qty, unit_price: 0, sort_order: i++ });
   }
   if (rows.length) await supabase.from("quote_lines").insert(rows);
+}
+
+/** Devis depuis une formule : la formule choisie (selon le nombre d'enfants) puis les options cochées. Renvoie le nombre de lignes. */
+async function linesFromFormulas(supabase: Awaited<ReturnType<typeof createClient>>, quoteId: string, fd: FormData) {
+  const pack = str(fd, "formula");
+  const kids = Math.max(1, Math.floor(Number(str(fd, "kids") ?? 20) || 20));
+  const guests = Math.max(1, Math.floor(Number(str(fd, "guests") ?? kids) || kids));
+  const picked = new Map<string, number>();
+  for (const [k, v] of fd.entries()) {
+    if (!k.startsWith("opt_")) continue;
+    const q = Math.floor(Number(v) || 0);
+    if (q > 0) picked.set(k.slice(4), q);
+  }
+  if (!pack && !picked.size) return 0;
+  const ids = [...(pack ? [pack] : []), ...picked.keys()];
+  const { data } = await supabase.from("formulas").select("*").in("id", ids);
+  const byId = new Map(((data ?? []) as Formula[]).map((f) => [f.id, f]));
+  const rows: { quote_id: string; section: string; label: string; details: string | null; qty: number; unit_price: number; sort_order: number }[] = [];
+  const f0 = pack ? byId.get(pack) : undefined;
+  if (f0) {
+    const l = formulaLine(f0, kids, guests);
+    rows.push({ quote_id: quoteId, section: "Formule", label: l ? `Formule ${f0.name}` : f0.name, details: l?.details ?? f0.description, qty: l?.qty ?? 1, unit_price: l?.unit ?? 0, sort_order: 0 });
+  }
+  const order = (f: Formula) => FORMULA_CATEGORIES.indexOf(f.category) * 1000 + f.sort_order;
+  for (const f of [...picked.keys()].map((id) => byId.get(id)).filter((f): f is Formula => !!f).sort((a, b) => order(a) - order(b))) {
+    const l = formulaLine(f, kids, guests, picked.get(f.id));
+    if (!l) continue;
+    rows.push({ quote_id: quoteId, section: f.category, label: f.name, details: l.details || null, qty: l.qty, unit_price: l.unit, sort_order: rows.length });
+  }
+  if (rows.length) await supabase.from("quote_lines").insert(rows);
+  return rows.length;
 }
 
 export async function attachQuoteFile(_: ActionResult, fd: FormData): Promise<ActionResult> {

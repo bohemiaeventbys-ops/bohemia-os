@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addDays, formatDate, todayISO } from "@/lib/dates";
 import type { EventRow } from "@/lib/types";
 import { createQuote } from "../actions";
+import { FORMULA_CATEGORIES, priceText, type Formula } from "@/lib/formulas";
 
 export const metadata = { title: "Nouveau devis" };
 
@@ -15,10 +16,14 @@ export default async function NewQuote({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   await requirePerm("finance.view");
   const supabase = await createClient();
-  const [{ data: ev }, { data: cl }] = await Promise.all([
+  const [{ data: ev }, { data: cl }, { data: fo }] = await Promise.all([
     supabase.from("events").select("id, name, event_date, client_id").gte("event_date", addDays(todayISO(), -30)).neq("status", "annule").order("event_date").limit(100),
     supabase.from("clients").select("id, name").order("name"),
+    supabase.from("formulas").select("*").eq("is_active", true).order("sort_order"),
   ]);
+  const formulas = (fo ?? []) as Formula[];
+  const packs = formulas.filter((f) => f.category === "Formules anniversaire");
+  const others = FORMULA_CATEGORIES.filter((c) => c !== "Formules anniversaire").map((c) => ({ c, list: formulas.filter((f) => f.category === c) })).filter((g) => g.list.length);
   const events = (ev ?? []) as Pick<EventRow, "id" | "name" | "event_date" | "client_id">[];
   return (
     <div className="mx-auto max-w-2xl">
@@ -35,6 +40,32 @@ export default async function NewQuote({ searchParams }: { searchParams: Promise
             <input type="checkbox" name="prefill" defaultChecked className="mt-1 h-5 w-5" />
             <span><b>Reprendre le contenu de l&apos;événement</b><span className="block text-sm text-ink-500">Les prestataires arrivent avec leur prix de vente HT. Le mobilier et ce que vous produisez : vous mettez le prix dans le devis.</span></span>
           </label>
+          {formulas.length > 0 && (
+            <div className="space-y-3 rounded-xl bg-rose-50 p-4 ring-1 ring-rose-200">
+              <p className="font-bold">Depuis une formule (facultatif)</p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field label="Formule">
+                  <Select name="formula" defaultValue=""><option value="">Aucune (sur mesure)</option>{packs.filter((f) => f.pricing.mode !== "sur_mesure").map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</Select>
+                </Field>
+                <Field label="Nombre d'enfants"><Input name="kids" type="number" min={1} defaultValue={20} /></Field>
+                <Field label="Personnes (stands)"><Input name="guests" type="number" min={1} placeholder="= enfants" /></Field>
+              </div>
+              <p className="text-sm text-ink-500">Cochez les options : mettez 1 (ou la quantité) devant ce que la cliente prend. Ateliers et stands se calculent avec le nombre d&apos;enfants / de personnes.</p>
+              {others.map((g) => (
+                <details key={g.c} className="rounded-lg bg-paper ring-1 ring-line">
+                  <summary className="cursor-pointer px-3 py-2.5 font-semibold">{g.c} <span className="font-normal text-ink-400">({g.list.length})</span></summary>
+                  <ul className="divide-y divide-line">
+                    {g.list.map((f) => (
+                      <li key={f.id} className="flex items-center gap-3 px-3 py-2">
+                        <input type="number" name={`opt_${f.id}`} min={0} defaultValue={0} inputMode="numeric" className="field h-10 w-16 text-center" aria-label={`Quantité ${f.name}`} />
+                        <span className="min-w-0 flex-1 text-sm"><b>{f.name}</b><span className="block text-xs text-ink-500">{priceText(f.pricing)}{f.made_by ? ` · ${f.made_by}` : ""}</span></span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ))}
+            </div>
+          )}
           <Field label="Titre (facultatif)"><Input name="title" placeholder="Ex. Décoration mariage, Anniversaire 1 an" /></Field>
           <div className="rounded-xl border border-dashed border-line bg-sand-50 p-4">
             <p className="mb-3 text-sm font-medium">Devis déjà fait ailleurs ? (facultatif)</p>
