@@ -9,6 +9,7 @@ import { vatOf } from "./suppliers";
  *   n'a qu'une seule dépense (même si elle est facturée ensuite) : pas de double comptage.
  * - prestataires choisis avec leurs articles : prix de vente et coût figés au choix. Le coût prévu compte
  *   tant qu'aucune facture du prestataire n'est saisie ; sans devis ni facture, leur prix de vente fait le vendu.
+ * - impression : prix convenu des commandes, tant que la facture de l'imprimerie n'est pas saisie.
  * - encaissé : paiements réellement enregistrés.
  * La marge se calcule en HT des deux côtés (ventes HT − coûts HT).
  */
@@ -27,7 +28,7 @@ export async function eventCalc(supabase: SupabaseClient, eventId: string, clien
   const [{ data: quotes }, { data: invoices }, { data: expenses }, { data: pays }, { data: client }, { data: co }] = await Promise.all([
     supabase.from("quotes").select("number, title, subtotal_mad, vat_mad, total_mad, status, decided_at, created_at").eq("event_id", eventId).eq("status", "accepte").order("created_at"),
     supabase.from("invoices").select("id, number, subtotal_mad, vat_mad, total_mad, status").eq("event_id", eventId).neq("status", "annulee"),
-    supabase.from("expenses").select("label, amount_mad, paid_mad, vat_rate, service_id").eq("event_id", eventId),
+    supabase.from("expenses").select("label, amount_mad, paid_mad, vat_rate, service_id, supplier_id").eq("event_id", eventId),
     supabase.from("payments").select("id, amount_mad").eq("event_id", eventId),
     clientId ? supabase.from("clients").select("kind").eq("id", clientId).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("company_settings").select("ttc_client_kinds").limit(1).maybeSingle(),
@@ -75,6 +76,18 @@ export async function eventCalc(supabase: SupabaseClient, eventId: string, clien
     const ttc = Number(x.amount_mad);
     return { label: x.label as string, ttc, ht: r2(ttc - vatOf(ttc, Number(x.vat_rate ?? 0))), paid: Number(x.paid_mad ?? 0) };
   });
+  // Commandes d'impression : prix convenu compté tant qu'aucune facture de cette imprimerie n'est saisie pour l'événement
+  const [{ data: po }, { data: pp }] = await Promise.all([
+    supabase.from("print_orders").select("id, number, status, supplier_id").eq("event_id", eventId),
+    supabase.from("print_order_prices").select("order_id, amount_mad").eq("event_id", eventId),
+  ]);
+  const billedSup = new Set((expenses ?? []).map((x) => x.supplier_id as string | null).filter(Boolean));
+  const poPrice = new Map((pp ?? []).map((p) => [p.order_id as string, Number(p.amount_mad ?? 0)]));
+  for (const o of po ?? []) {
+    const amt = poPrice.get(o.id as string) ?? 0;
+    if (o.status === "annule" || amt <= 0 || (o.supplier_id && billedSup.has(o.supplier_id as string))) continue;
+    costs.push({ label: `Impression ${o.number ?? ""} (prix convenu)`, ttc: r2(amt), ht: r2(amt), paid: 0 });
+  }
   for (const [id, t] of bySvc) if (!billed.has(id) && t.cost > 0) costs.push({ label: `${svcName.get(id)} (coût prévu)`, ttc: r2(t.cost), ht: r2(t.cost), paid: 0 });
   const soldHT = r2(lines.reduce((a, l) => a + l.ht, 0));
   const soldTTC = r2(lines.reduce((a, l) => a + l.ttc, 0));

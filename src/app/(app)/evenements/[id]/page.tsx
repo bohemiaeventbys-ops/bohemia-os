@@ -21,6 +21,7 @@ import type { Employee, EventRow, Task } from "@/lib/types";
 import { TaskTable } from "../../taches/task-row";
 import { saveGuests } from "../actions";
 import { ServicesCard } from "./services-card";
+import { PrintCard } from "./impression/print-card";
 import { ClientDocsCard } from "./client-docs-card";
 import { MaterialsCard } from "./materials-card";
 import { TeamCard } from "./team-card";
@@ -213,6 +214,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           <TeamCard eventId={id} eventDate={e.event_date} canEdit={canEdit} people={people} />
 
           <div id="prestataires" className="scroll-mt-24"><ServicesCard eventId={id} eventDate={e.event_date} s={s} event={e} /></div>
+          <div id="impression" className="scroll-mt-24"><PrintCard event={e} s={s} /></div>
 
           <MaterialsCard eventId={id} canEdit={canMove} />
 

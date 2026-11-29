@@ -42,7 +42,7 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
   const supabase = await createClient();
   const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<EventRow>();
   if (!e) notFound();
-  const [{ data: team }, { data: lineData }, { data: matData }, { data: svcData }, { data: proofData }, { data: inspData }, { data: slData }] = await Promise.all([
+  const [{ data: team }, { data: lineData }, { data: matData }, { data: svcData }, { data: proofData }, { data: inspData }, { data: slData }, { data: poData }] = await Promise.all([
     supabase.from("event_assignments").select("*").eq("event_id", id).order("start_at", { nullsFirst: false }),
     supabase.from("event_items").select("*").eq("event_id", id).order("created_at"),
     supabase.from("event_materials").select("*").eq("event_id", id).order("created_at"),
@@ -50,6 +50,7 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
     supabase.from("design_proofs").select("*").eq("event_id", id).neq("status", "annule").order("created_at", { ascending: false }),
     supabase.from("event_inspirations").select("id, file_path, is_cover").eq("event_id", id).eq("on_sheet", true).order("is_cover", { ascending: false }).order("created_at").limit(6),
     supabase.from("event_service_lines").select("service_id, label, qty, unit").eq("event_id", id).order("created_at"),
+    supabase.from("print_orders").select("id, number, status, needed_by, print_order_lines(support, finish, width_cm, height_cm, qty, meters, note)").eq("event_id", id).neq("status", "annule").order("created_at"),
   ]);
   const svcLines = new Map<string, { label: string; qty: number; unit: string | null }[]>();
   for (const l of (slData ?? []) as { service_id: string; label: string; qty: number; unit: string | null }[]) svcLines.set(l.service_id, [...(svcLines.get(l.service_id) ?? []), l]);
@@ -245,6 +246,19 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
                 );
               })}
             </div>
+          </section>
+        )}
+
+        {(poData ?? []).some((o) => ((o.print_order_lines as unknown[]) ?? []).length) && (
+          <section className="break-inside-avoid">
+            <T>Impression / الطباعة</T>
+            <ul className="space-y-1 text-[15px]">
+              {(poData ?? []).flatMap((o) => ((o.print_order_lines ?? []) as { support: string; finish: string | null; width_cm: number | null; height_cm: number | null; qty: number; meters: number | null; note: string | null }[]).map((l, i) => (
+                <li key={`${o.id}-${i}`} className="rounded-lg bg-sand-50 px-3 py-1.5">
+                  <b className="tabular-nums">{l.qty}</b> × {l.support}{l.width_cm && l.height_cm ? <span dir="ltr"> {Number(l.width_cm)}×{Number(l.height_cm)} cm</span> : null}{l.finish ? ` · ${l.finish}` : ""}{l.meters ? ` · ${Number(l.meters)} m` : ""}{l.note ? ` · ${l.note}` : ""} <span className="text-xs text-ink-400">({o.number})</span>
+                </li>
+              )))}
+            </ul>
           </section>
         )}
 
