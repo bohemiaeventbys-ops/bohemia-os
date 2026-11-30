@@ -14,7 +14,7 @@ import { buttonClass } from "@/components/ui/button";
 import { toLocalTime } from "@/lib/dates";
 import type { EventRow } from "@/lib/types";
 import { ContactButtons } from "../../fournisseurs/contact-buttons";
-import { deleteService, saveService, setServiceStatus, updateServiceLine } from "../../fournisseurs/actions";
+import { deleteService, saveService, setLinePrice, setServiceStatus, updateServiceLine } from "../../fournisseurs/actions";
 
 const NEXT: Partial<Record<EventService["status"], EventService["status"]>> = { a_reserver: "reserve", reserve: "confirme", confirme: "realise" };
 
@@ -61,6 +61,7 @@ export async function ServicesCard({ eventId, eventDate, s, event }: { eventId: 
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold">{x?.name ?? "Prestataire"} <span className="font-normal text-ink-400">· {v.description}</span></span>
                       {ls.length > 0 && <span className="block text-sm text-ink-700">{ls.map((l) => `${Number(l.qty)} × ${l.label}`).join(" · ")}</span>}
+                      {fin && ls.some((l) => priceOf.get(l.id)?.unit_price == null) && <span className="block text-xs font-bold text-clay-700">Prix à mettre</span>}
                       {fin && ls.length > 0 && <span className="block text-xs text-ink-500">Vente {formatMAD(sum(ls, "unit_price"))} · Coût {formatMAD(sum(ls, "unit_cost"))} · Marge {formatMAD(sum(ls, "unit_price") - sum(ls, "unit_cost"))}</span>}
                       <span className="block text-sm text-ink-500">{formatDate(v.service_date ?? eventDate)}{v.service_time ? ` à ${hhmm(v.service_time)}` : ""}
                         {fin && e && <> · <b className="text-ink">{formatMAD(e.amount_mad)}</b>{Number(e.paid_mad) < Number(e.amount_mad) ? ` (reste ${formatMAD(Number(e.amount_mad) - Number(e.paid_mad))})` : " payé"}</>}</span>
@@ -74,7 +75,9 @@ export async function ServicesCard({ eventId, eventDate, s, event }: { eventId: 
                           const pr = priceOf.get(l.id);
                           return (
                             <li key={l.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-paper px-3 py-2 ring-1 ring-line">
-                              <span className="min-w-0 flex-1 font-semibold">{l.label}{fin && pr?.unit_price != null && <span className="block text-xs font-normal text-ink-500">{formatMAD(Number(pr.unit_price))} / {l.unit ?? "pièce"}{pr.unit_cost != null ? ` · coût ${formatMAD(Number(pr.unit_cost))}` : ""}</span>}</span>
+                              <span className="min-w-0 flex-1 font-semibold">{l.label}
+                                {l.note && <span className="block text-xs font-normal text-ink-600">{l.note}</span>}
+                                {fin && pr?.unit_price != null && <span className="block text-xs font-normal text-ink-500">{formatMAD(Number(pr.unit_price))} / {l.unit ?? "pièce"}{pr.unit_cost != null ? ` · coût ${formatMAD(Number(pr.unit_cost))}` : ""}</span>}</span>
                               {canEdit ? (
                                 <ActionForm action={updateServiceLine} className="flex items-center gap-1">
                                   <input type="hidden" name="id" value={l.id} />
@@ -83,6 +86,17 @@ export async function ServicesCard({ eventId, eventDate, s, event }: { eventId: 
                                   <SubmitButton size="sm" variant="ghost" name="remove" value="1">Retirer</SubmitButton>
                                 </ActionForm>
                               ) : <b className="tabular-nums">{Number(l.qty)}</b>}
+                              {fin && (
+                                <details className="w-full" open={pr?.unit_price == null}>
+                                  <summary className="cursor-pointer text-xs font-semibold text-ink-500">{pr?.unit_price == null ? "Mettre le prix (prix libre)" : "Changer le prix pour cet événement"}</summary>
+                                  <ActionForm action={setLinePrice} className="mt-2 flex flex-wrap items-end gap-2">
+                                    <input type="hidden" name="line_id" value={l.id} />
+                                    <label className="text-xs font-semibold text-ink-500">Achat / {l.unit ?? "pièce"} (DH)<Input name="unit_cost" inputMode="decimal" defaultValue={pr?.unit_cost ?? ""} className="mt-1 h-10 w-28" /></label>
+                                    <label className="text-xs font-semibold text-ink-500">Vente / {l.unit ?? "pièce"} (DH)<Input name="unit_price" inputMode="decimal" defaultValue={pr?.unit_price ?? ""} className="mt-1 h-10 w-28" /></label>
+                                    <SubmitButton size="sm">Enregistrer</SubmitButton>
+                                  </ActionForm>
+                                </details>
+                              )}
                             </li>
                           );
                         })}
@@ -170,7 +184,7 @@ function orderText(x: Supplier, v: EventService, eventDate: string, e?: EventRow
     e?.address ? `📍 ${e.address}` : null,
     e?.guests ? `👥 ${e.guests} personnes` : null,
     `🎪 ${v.description}`,
-    ls.length ? ls.map((l) => `• ${Number(l.qty)} × ${l.label}`).join("\n") : null,
+    ls.length ? ls.map((l) => `• ${Number(l.qty)} × ${l.label}${l.note ? `\n   ${l.note}` : ""}`).join("\n") : null,
     v.notes ? `\n${v.notes}` : null,
     e?.site_contact_name || e?.site_contact_phone ? `\nContact sur place : ${[e?.site_contact_name, e?.site_contact_phone].filter(Boolean).join(" ")}` : null,
     `\nMerci de confirmer 🙏`,

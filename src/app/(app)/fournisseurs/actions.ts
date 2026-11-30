@@ -215,7 +215,7 @@ export async function saveProduct(_: ActionResult, fd: FormData): Promise<Action
   const supplier_id = str(fd, "supplier_id");
   const name = str(fd, "name");
   if (!supplier_id || !name) return { error: "Donnez le nom de l'article." };
-  const row = { supplier_id, name, category: str(fd, "category"), unit: str(fd, "unit") ?? "pièce", is_active: fd.get("archived") !== "on" };
+  const row = { supplier_id, name, category: str(fd, "category"), unit: str(fd, "unit") ?? "pièce", is_active: fd.get("archived") !== "on", description: str(fd, "description")?.slice(0, 1000) ?? null };
   const supabase = await createClient();
   let pid = id;
   if (id) {
@@ -229,8 +229,18 @@ export async function saveProduct(_: ActionResult, fd: FormData): Promise<Action
   if (s.can("finance.view") && pid) {
     const cost = amount(fd, "cost_mad");
     const price = amount(fd, "price_mad");
-    if (Number.isNaN(cost) || Number.isNaN(price)) return { error: "Prix invalide." };
-    const { error } = await supabase.from("supplier_product_prices").upsert({ product_id: pid, cost_mad: cost, price_mad: price, updated_at: new Date().toISOString() });
+    const mode = ["fixe", "degressif", "sur_devis"].includes(str(fd, "price_mode") ?? "") ? str(fd, "price_mode")! : "fixe";
+    const tierFrom = mode === "degressif" ? amount(fd, "tier_from") : null;
+    const tierCost = mode === "degressif" ? amount(fd, "tier_cost") : null;
+    const tierPrice = mode === "degressif" ? amount(fd, "tier_price") : null;
+    if ([cost, price, tierFrom, tierCost, tierPrice].some((v) => Number.isNaN(v))) return { error: "Prix invalide." };
+    if (mode === "degressif" && (tierFrom == null || (tierCost == null && tierPrice == null))) return { error: "Dites à partir de combien le prix change, et le nouveau prix." };
+    const base = { product_id: pid, cost_mad: mode === "sur_devis" ? null : cost, price_mad: mode === "sur_devis" ? null : price, price_mode: mode, updated_at: new Date().toISOString() };
+    let { error } = await supabase.from("supplier_product_prices").upsert({ ...base, tier_from: tierFrom, tier_cost: tierCost, tier_price: tierPrice });
+    if (error && /price_mode|tier_/.test(error.message)) {
+      if (mode !== "fixe") return { error: "Installez d'abord la mise à jour « prix prestataires » dans Supabase." };
+      ({ error } = await supabase.from("supplier_product_prices").upsert({ product_id: pid, cost_mad: cost, price_mad: price, updated_at: base.updated_at }));
+    }
     if (error) return fail(error);
   }
   revalidatePath(`/fournisseurs/${supplier_id}`);
@@ -248,7 +258,7 @@ export async function deleteProduct(_: ActionResult, fd: FormData): Promise<Acti
   return { ok: "Article supprimé." };
 }
 
-export type PickedSupplier = { supplier_id: string; category: string | null; lines: { product_id: string | null; label: string; qty: number; unit: string | null }[] };
+export type PickedSupplier = { supplier_id: string; category: string | null; lines: { product_id: string | null; label: string; qty: number; unit: string | null; note?: string | null }[] };
 
 /**
  * Ajoute à un événement les prestataires choisis et ce qu'on prend chez chacun.
@@ -260,7 +270,7 @@ export async function addEventSuppliers(eventId: string, picked: PickedSupplier[
   if (!/^[0-9a-f-]{36}$/i.test(eventId) || !Array.isArray(picked) || picked.length > 50) return { ok: false, error: "Liste invalide." };
   const supabase = await createClient();
   for (const g of picked) {
-    const lines = (g.lines ?? []).map((l) => ({ product_id: l.product_id && /^[0-9a-f-]{36}$/i.test(l.product_id) ? l.product_id : null, label: String(l.label ?? "").trim().slice(0, 200), qty: Math.round(Number(l.qty) * 100) / 100, unit: l.unit ? String(l.unit).slice(0, 40) : null }))
+    const lines = (g.lines ?? []).map((l) => ({ product_id: l.product_id && /^[0-9a-f-]{36}$/i.test(l.product_id) ? l.product_id : null, label: String(l.label ?? "").trim().slice(0, 200), qty: Math.round(Number(l.qty) * 100) / 100, unit: l.unit ? String(l.unit).slice(0, 40) : null, note: l.note ? String(l.note).trim().slice(0, 500) || null : null }))
       .filter((l) => l.label && l.qty > 0);
     if (!lines.length || !/^[0-9a-f-]{36}$/i.test(g.supplier_id)) continue;
     const { data: existing } = await supabase.from("event_services").select("id, description").eq("event_id", eventId).eq("supplier_id", g.supplier_id).neq("status", "annule").limit(1);
@@ -296,4 +306,21 @@ export async function updateServiceLine(_: ActionResult, fd: FormData): Promise<
   if (error) return fail(error);
   if (data?.[0]) revalidatePath(`/evenements/${data[0].event_id}`);
   return { ok: "Enregistré." };
+}
+
+/** Prix d'une ligne pour cet événement (prix libre, ou corriger un prix). Direction / finance seulement. */
+export async function setLinePrice(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!s.can("finance.view")) return { error: "Permission refusée." };
+  const id = str(fd, "line_id");
+  const cost = amount(fd, "unit_cost");
+  const price = amount(fd, "unit_price");
+  if (!id || Number.isNaN(cost) || Number.isNaN(price)) return { error: "Prix invalide." };
+  const supabase = await createClient();
+  const { data: l, error: e1 } = await supabase.from("event_service_lines").select("event_id").eq("id", id).maybeSingle();
+  if (e1 || !l) return e1 ? fail(e1) : { error: "Ligne introuvable." };
+  const { error } = await supabase.from("event_service_line_prices").upsert({ line_id: id, event_id: l.event_id, unit_cost: cost, unit_price: price });
+  if (error) return fail(error);
+  revalidatePath(`/evenements/${l.event_id}`);
+  return { ok: "Prix enregistré." };
 }

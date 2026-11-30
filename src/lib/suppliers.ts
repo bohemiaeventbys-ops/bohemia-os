@@ -10,13 +10,26 @@ export interface EventService {
   status: "a_reserver" | "reserve" | "confirme" | "realise" | "annule"; notes: string | null; created_at: string;
 }
 /** Article proposé par un prestataire (cake design, pop-cakes…). Les prix sont à part (Direction / finance). */
-export interface SupplierProduct { id: string; supplier_id: string; category: string | null; name: string; unit: string; is_active: boolean; sort_order: number }
-export interface ProductPrice { product_id: string; cost_mad: number | null; price_mad: number | null }
+export interface SupplierProduct { id: string; supplier_id: string; category: string | null; name: string; unit: string; is_active: boolean; sort_order: number; description?: string | null }
+export type PriceMode = "fixe" | "degressif" | "sur_devis";
+export interface ProductPrice { product_id: string; cost_mad: number | null; price_mad: number | null; price_mode?: PriceMode | null; tier_from?: number | null; tier_cost?: number | null; tier_price?: number | null }
+export const PRICE_MODES: Record<PriceMode, { label: string; help: string }> = {
+  fixe: { label: "Prix fixe", help: "Toujours le même prix par pièce (ex. cupcake)." },
+  degressif: { label: "Prix qui baisse avec la quantité", help: "Ex. cake : 55 DH la part, 50 DH au-delà de 20 parts." },
+  sur_devis: { label: "Prix libre (on le tape à chaque fois)", help: "Ex. pièce montée : prix décidé avec le prestataire." },
+};
+/** Prix d'achat et de vente pour une quantité (même règle que la base). */
+export function unitPrices(p: Partial<ProductPrice> | null | undefined, qty: number): { cost: number | null; price: number | null } {
+  if (!p || p.price_mode === "sur_devis") return { cost: null, price: null };
+  const tier = p.price_mode === "degressif" && p.tier_from != null && qty > Number(p.tier_from);
+  const n = (v: number | null | undefined) => (v == null ? null : Number(v));
+  return { cost: tier ? n(p.tier_cost ?? p.cost_mad) : n(p.cost_mad), price: tier ? n(p.tier_price ?? p.price_mad) : n(p.price_mad) };
+}
 export interface ServiceLine { id: string; event_id: string; service_id: string; product_id: string | null; label: string; qty: number; unit: string | null; note: string | null }
 export interface LinePrice { line_id: string; event_id: string; unit_cost: number | null; unit_price: number | null }
 /** Rubriques proposées pour les prestataires d'un événement */
 export const SERVICE_CATEGORIES = ["Cake design", "Stand food", "Traiteur", "Animation", "Structure", "Gonflables", "Glace", "Boissons", "Photographe", "Son & lumière", "Fleurs", "Ballons"];
-export const PRODUCT_UNITS = ["pièce", "personne", "forfait", "heure", "kg", "plateau", "stand"];
+export const PRODUCT_UNITS = ["pièce", "part", "personne", "forfait", "heure", "kg", "plateau", "stand"];
 
 export interface Purchase {
   id: string; title: string; details: string | null; event_id: string | null; supplier_id: string | null; needed_by: string | null;
@@ -76,4 +89,12 @@ export function qtyUnit(qty: number, unit: string) {
   const n = Number(qty);
   if (n <= 1 || /^(m|m²|kg)$/.test(unit) || unit.endsWith("s") || unit.endsWith("x")) return `${n} ${unit}`;
   return `${n} ${unit.endsWith("eau") ? unit + "x" : unit + "s"}`;
+}
+
+/** Fourrages proposés pour les gâteaux */
+export const CAKE_FILLINGS = ["Vanille", "Chocolat", "Praliné", "Citron", "Fruits rouges"];
+export const CAKE_CANDLES = ["Bougies", "Flammes", "Bougies + flammes", "Sans bougie"];
+/** Gâteau ou pièce montée : on demande le thème et le fourrage */
+export function isCake(p: { name: string; unit?: string | null }): boolean {
+  return /g[aâ]teau|pi[eè]ce mont[ée]e|cake design/i.test(p.name) || p.unit === "part";
 }

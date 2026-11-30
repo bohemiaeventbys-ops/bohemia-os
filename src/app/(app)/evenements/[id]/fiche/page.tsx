@@ -49,11 +49,11 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
     supabase.from("event_services").select("*").eq("event_id", id).neq("status", "annule").order("service_time"),
     supabase.from("design_proofs").select("*").eq("event_id", id).neq("status", "annule").order("created_at", { ascending: false }),
     supabase.from("event_inspirations").select("id, file_path, is_cover").eq("event_id", id).eq("on_sheet", true).order("is_cover", { ascending: false }).order("created_at").limit(6),
-    supabase.from("event_service_lines").select("service_id, label, qty, unit").eq("event_id", id).order("created_at"),
+    supabase.from("event_service_lines").select("service_id, label, qty, unit, note").eq("event_id", id).order("created_at"),
     supabase.from("print_orders").select("id, number, status, needed_by, print_order_lines(support, finish, width_cm, height_cm, qty, meters, note)").eq("event_id", id).neq("status", "annule").order("created_at"),
   ]);
-  const svcLines = new Map<string, { label: string; qty: number; unit: string | null }[]>();
-  for (const l of (slData ?? []) as { service_id: string; label: string; qty: number; unit: string | null }[]) svcLines.set(l.service_id, [...(svcLines.get(l.service_id) ?? []), l]);
+  const svcLines = new Map<string, { label: string; qty: number; unit: string | null; note?: string | null }[]>();
+  for (const l of (slData ?? []) as { service_id: string; label: string; qty: number; unit: string | null; note?: string | null }[]) svcLines.set(l.service_id, [...(svcLines.get(l.service_id) ?? []), l]);
   const assignments = (team ?? []) as Assignment[];
   const lines = (lineData ?? []) as EventItem[];
   const services = (svcData ?? []) as EventService[];
@@ -238,7 +238,7 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
                     <p className="text-sm text-ink-600">{x?.name}{x?.phone ? ` · ${x.phone}` : ""}</p>
                     {(svcLines.get(v.id) ?? []).length > 0 && (
                       <ul className="mt-1 space-y-0.5 text-[15px]">
-                        {svcLines.get(v.id)!.map((l, i) => <li key={i}><b className="tabular-nums">{Number(l.qty)}</b> × {l.label}</li>)}
+                        {svcLines.get(v.id)!.map((l, i) => <li key={i}><b className="tabular-nums">{Number(l.qty)}</b> × {l.label}{l.note ? <span className="block ps-5 text-sm text-ink-600">{l.note}</span> : null}</li>)}
                       </ul>
                     )}
                     {v.notes && <p className="mt-1 whitespace-pre-line text-sm">{v.notes}</p>}

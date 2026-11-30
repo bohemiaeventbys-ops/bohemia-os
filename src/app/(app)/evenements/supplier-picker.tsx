@@ -5,12 +5,23 @@ import { useRouter } from "next/navigation";
 import { Check, ChevronDown, Handshake, Loader2, Minus, Plus, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { formatMAD } from "@/lib/format";
+import { CAKE_CANDLES, CAKE_FILLINGS, isCake, unitPrices, type ProductPrice } from "@/lib/suppliers";
 import type { Lang } from "@/lib/i18n";
 import { addEventSuppliers, type PickedSupplier } from "../fournisseurs/actions";
 
 export type PickSupplier = { id: string; name: string; categories: string[] };
-export type PickProduct = { id: string; supplier_id: string; category: string | null; name: string; unit: string; cost?: number | null; price?: number | null };
-type State = Record<string, { category: string | null; qty: Record<string, number>; extra: { label: string; qty: number }[] }>;
+export type PickProduct = { id: string; supplier_id: string; category: string | null; name: string; unit: string; description?: string | null; cost?: number | null; price?: number | null; pricing?: Partial<ProductPrice> | null };
+type State = Record<string, { category: string | null; qty: Record<string, number>; notes?: Record<string, CakeNote>; extra: { label: string; qty: number }[] }>;
+
+type CakeNote = { theme?: string; filling?: string; child?: string; age?: string; candles?: string; delivery?: string };
+const fmtDelivery = (v: string) => { const [d, t] = v.split("T"); return d ? `${d.slice(8, 10)}/${d.slice(5, 7)}${t ? ` à ${t.slice(0, 5)}` : ""}` : ""; };
+const noteOf = (n?: CakeNote) => [
+  n?.child?.trim() ? `Pour ${n.child.trim()}${n.age?.trim() ? `, ${n.age.trim()} ans` : ""}` : n?.age?.trim() ? `${n.age.trim()} ans` : null,
+  n?.theme?.trim() ? `Thème : ${n.theme.trim()}` : null,
+  n?.filling ? `Fourrage : ${n.filling}` : null,
+  n?.candles ? n.candles : null,
+  n?.delivery ? `Livraison : ${fmtDelivery(n.delivery)}` : null,
+].filter(Boolean).join(" · ") || null;
 
 const norm = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
@@ -20,7 +31,7 @@ export function toPicked(state: State, products: PickProduct[]): PickedSupplier[
   return Object.entries(state).map(([supplier_id, g]) => ({
     supplier_id, category: g.category,
     lines: [
-      ...Object.entries(g.qty).filter(([, q]) => q > 0).map(([pid, q]) => ({ product_id: pid, label: byId.get(pid)?.name ?? "Article", qty: q, unit: byId.get(pid)?.unit ?? null })),
+      ...Object.entries(g.qty).filter(([, q]) => q > 0).map(([pid, q]) => ({ product_id: pid, label: byId.get(pid)?.name ?? "Article", qty: q, unit: byId.get(pid)?.unit ?? null, note: noteOf(g.notes?.[pid]) })),
       ...g.extra.filter((x) => x.label.trim() && x.qty > 0).map((x) => ({ product_id: null, label: x.label.trim(), qty: x.qty, unit: null })),
     ],
   })).filter((g) => g.lines.length);
@@ -62,11 +73,20 @@ export function SupplierPicker({ eventId, suppliers, products, fin, lang = "fr",
   const byProd = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const totals = (g: PickedSupplier) => g.lines.reduce((a, l) => {
     const p = l.product_id ? byProd.get(l.product_id) : undefined;
-    return { sale: a.sale + (Number(p?.price ?? 0) * l.qty), cost: a.cost + (Number(p?.cost ?? 0) * l.qty) };
+    const u = unitPrices(p?.pricing ?? (p ? { cost_mad: p.cost ?? null, price_mad: p.price ?? null } : null), l.qty);
+    return { sale: a.sale + (u.price ?? 0) * l.qty, cost: a.cost + (u.cost ?? 0) * l.qty };
   }, { sale: 0, cost: 0 });
   const grand = picked.reduce((a, g) => { const t = totals(g); return { sale: a.sale + t.sale, cost: a.cost + t.cost }; }, { sale: 0, cost: 0 });
 
   const ensure = (s: State, id: string) => s[id] ?? { category: cat, qty: {}, extra: [] };
+  const setNote = (sid: string, pid: string, k: keyof CakeNote, v: string) => setState((s) => { const g = ensure(s, sid); return { ...s, [sid]: { ...g, notes: { ...g.notes, [pid]: { ...g.notes?.[pid], [k]: v } } } }; });
+  const priceLabel = (p: PickProduct) => {
+    if (!fin) return null;
+    if (p.pricing?.price_mode === "sur_devis") return "prix libre (à taper ensuite)";
+    const base = [p.price != null ? `vente ${formatMAD(Number(p.price))}` : null, p.cost != null ? `coût ${formatMAD(Number(p.cost))}` : null].filter(Boolean).join(" · ");
+    const t = p.pricing?.price_mode === "degressif" && p.pricing.tier_from != null ? ` (au-delà de ${Number(p.pricing.tier_from)} : coût ${formatMAD(Number(p.pricing.tier_cost ?? p.cost ?? 0))})` : "";
+    return base + t;
+  };
   const setQty = (sid: string, pid: string, q: number) => setState((s) => { const g = ensure(s, sid); return { ...s, [sid]: { ...g, qty: { ...g.qty, [pid]: Math.max(0, q) } } }; });
   const addExtra = (sid: string) => {
     const q = Number(extra.qty.replace(",", "."));
@@ -130,13 +150,32 @@ export function SupplierPicker({ eventId, suppliers, products, fin, lang = "fr",
                           <div key={p.id} className={cn("flex flex-wrap items-center gap-2 rounded-xl px-3 py-2", q ? "bg-sage-50 ring-1 ring-sage-200" : "bg-sand-50")}>
                             <span className="min-w-[10rem] flex-1">
                               <span className="block font-semibold leading-tight">{p.name}</span>
-                              <span className="block text-xs text-ink-500">{[!cat ? p.category : null, `par ${p.unit}`, fin && p.price != null ? `vente ${formatMAD(Number(p.price))}` : null, fin && p.cost != null ? `coût ${formatMAD(Number(p.cost))}` : null].filter(Boolean).join(" · ")}</span>
+                              <span className="block text-xs text-ink-500">{[!cat ? p.category : null, `par ${p.unit}`, priceLabel(p)].filter(Boolean).join(" · ")}</span>
+                              {p.description && <span className="block text-xs text-ink-400">{p.description}</span>}
                             </span>
                             <div className="flex w-full items-center justify-end gap-1 min-[420px]:w-auto">
                               <button type="button" onClick={() => setQty(x.id, p.id, q - 1)} className="grid h-11 w-11 place-items-center rounded-xl bg-paper ring-1 ring-line" aria-label="moins"><Minus className="h-4 w-4" /></button>
                               <input type="number" min={0} inputMode="decimal" value={q || ""} placeholder="0" onChange={(e) => setQty(x.id, p.id, Number(e.target.value) || 0)} className="field h-11 w-20 text-center text-lg font-bold" />
                               <button type="button" onClick={() => setQty(x.id, p.id, q + 1)} className="grid h-11 w-11 place-items-center rounded-xl bg-paper ring-1 ring-line" aria-label="plus"><Plus className="h-4 w-4" /></button>
                             </div>
+                            {q > 0 && isCake(p) && (
+                              <div className="grid w-full gap-2 rounded-xl bg-paper p-2 ring-1 ring-line sm:grid-cols-2">
+                                <input value={state[x.id]?.notes?.[p.id]?.child ?? ""} onChange={(e) => setNote(x.id, p.id, "child", e.target.value)} placeholder={L("Prénom de l'enfant", "اسم الطفل")} className="field h-11" />
+                                <input value={state[x.id]?.notes?.[p.id]?.age ?? ""} onChange={(e) => setNote(x.id, p.id, "age", e.target.value)} inputMode="numeric" placeholder={L("Âge", "العمر")} className="field h-11" />
+                                <input value={state[x.id]?.notes?.[p.id]?.theme ?? ""} onChange={(e) => setNote(x.id, p.id, "theme", e.target.value)} placeholder={L("Thème (ex. Bluey, princesse…)", "الموضوع")} className="field h-11" />
+                                <select value={state[x.id]?.notes?.[p.id]?.filling ?? ""} onChange={(e) => setNote(x.id, p.id, "filling", e.target.value)} className="field h-11" aria-label={L("Fourrage", "الحشوة")}>
+                                  <option value="">{L("Fourrage…", "الحشوة…")}</option>
+                                  {CAKE_FILLINGS.map((f) => <option key={f} value={f}>{f}</option>)}
+                                </select>
+                                <select value={state[x.id]?.notes?.[p.id]?.candles ?? ""} onChange={(e) => setNote(x.id, p.id, "candles", e.target.value)} className="field h-11" aria-label={L("Bougies et flammes", "الشموع")}>
+                                  <option value="">{L("Bougies / flammes…", "الشموع…")}</option>
+                                  {CAKE_CANDLES.map((f) => <option key={f} value={f}>{f}</option>)}
+                                </select>
+                                <label className="text-xs font-semibold text-ink-500">{L("Livraison (date et heure)", "التسليم")}
+                                  <input type="datetime-local" value={state[x.id]?.notes?.[p.id]?.delivery ?? ""} onChange={(e) => setNote(x.id, p.id, "delivery", e.target.value)} className="field mt-1 h-11" />
+                                </label>
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -167,8 +206,8 @@ export function SupplierPicker({ eventId, suppliers, products, fin, lang = "fr",
                   <ul className="mt-1 space-y-1 text-sm">
                     {g.lines.map((l) => (
                       <li key={`${l.product_id ?? ""}${l.label}`} className="flex items-center gap-2">
-                        <span className="min-w-0 flex-1"><b className="tabular-nums">{l.qty}</b> × {l.label}</span>
-                        {fin && l.product_id && byProd.get(l.product_id)?.price != null && <span className="tabular-nums text-ink-500">{formatMAD(Number(byProd.get(l.product_id)!.price) * l.qty)}</span>}
+                        <span className="min-w-0 flex-1"><b className="tabular-nums">{l.qty}</b> × {l.label}{l.note && <span className="block text-xs text-ink-500">{l.note}</span>}</span>
+                        {fin && l.product_id && (() => { const p = byProd.get(l.product_id); const u = unitPrices(p?.pricing ?? (p ? { cost_mad: p.cost ?? null, price_mad: p.price ?? null } : null), l.qty); return u.price != null ? <span className="tabular-nums text-ink-500">{formatMAD(u.price * l.qty)}</span> : p?.pricing?.price_mode === "sur_devis" ? <span className="text-xs text-mist-700">prix libre</span> : null; })()}
                         <button type="button" onClick={() => removeLine(g.supplier_id, l.product_id, l.label)} className="rounded p-1 text-ink-300 hover:text-clay-700" aria-label="Retirer"><X className="h-4 w-4" /></button>
                       </li>
                     ))}
