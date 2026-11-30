@@ -17,8 +17,8 @@ import type { EventRow, LeaveRequest, Task } from "@/lib/types";
 
 export const metadata = { title: "Calendrier" };
 
-type Kind = "evenement" | "livraison" | "installation" | "demontage" | "tache" | "conge" | "rdv" | "appel" | "note" | "rappel";
-interface Item { date: string; time?: string; end?: string; kind: Kind; title: string; href?: string; meta?: string; agendaId?: string; canDelete?: boolean; phone?: string | null }
+type Kind = "evenement" | "livraison" | "installation" | "demontage" | "impression" | "tache" | "conge" | "rdv" | "appel" | "note" | "rappel";
+interface Item { date: string; time?: string; end?: string; kind: Kind; title: string; href?: string; meta?: string; agendaId?: string; canDelete?: boolean; phone?: string | null; color: string }
 type SP = { vue?: string; date?: string; employe?: string; departement?: string; type?: string; statut?: string; afficher?: string };
 
 const KIND_STYLE: Record<Kind, { label: string; cls: string }> = {
@@ -32,10 +32,16 @@ const KIND_STYLE: Record<Kind, { label: string; cls: string }> = {
   appel: { label: "Appel", cls: "bg-clay-100 text-clay-700" },
   note: { label: "Note", cls: "bg-sand-200 text-ink-600" },
   rappel: { label: "Rappel", cls: "bg-ochre-200 text-ochre-700" },
+  impression: { label: "Impression", cls: "bg-plum-100 text-plum-700" },
 };
-const DOT: Record<Kind, string> = {
-  evenement: "bg-rose-500", livraison: "bg-teal-500", installation: "bg-ochre-500", demontage: "bg-plum-500", tache: "bg-sage-500", conge: "bg-mist-500",
-  rdv: "bg-olive-600", appel: "bg-clay-500", note: "bg-taupe-400", rappel: "bg-ochre-600",
+/** Couleurs franches, comme Google Agenda : une couleur par type d'événement, une par sorte d'élément. Jamais de jaune. */
+const TYPE_COLOR: Record<string, string> = {
+  mariage: "#A8577A", anniversaire: "#E07A5F", baby_shower: "#5B8DB8", bapteme: "#8C86AA", corporate: "#2E4434",
+  ramadan: "#3E7C6E", stand: "#B87333", ohmybox: "#D0609A", autre: "#6B7280",
+};
+const KIND_COLOR: Record<Kind, string> = {
+  evenement: "#A8577A", livraison: "#4D7667", installation: "#7A8F6A", demontage: "#736D91", impression: "#55657C",
+  tache: "#647957", conge: "#8799B0", rdv: "#2E4434", appel: "#C98F84", note: "#9C978A", rappel: "#8C5A51",
 };
 const AGENDA_KINDS = ["rdv", "appel", "note", "rappel"] as const;
 const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
@@ -65,12 +71,13 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   if (sp.departement) tQ = tQ.eq("department_id", sp.departement);
   let lQ = supabase.from("leave_requests").select("*").eq("status", "validee").lte("start_date", to).gte("end_date", from);
   if (sp.employe) lQ = lQ.eq("employee_id", sp.employe);
-  const [{ data: evData }, { data: tData }, { data: lData }, { data: teamRows }, { data: agData }] = await Promise.all([
+  const [{ data: evData }, { data: tData }, { data: lData }, { data: teamRows }, { data: agData }, { data: prData }] = await Promise.all([
     show.has("evenements") || show.has("logistique") ? evQ : Promise.resolve({ data: [] }),
     show.has("taches") ? tQ : Promise.resolve({ data: [] }),
     show.has("conges") ? lQ : Promise.resolve({ data: [] }),
     sp.employe ? supabase.from("event_team").select("event_id").eq("employee_id", sp.employe) : Promise.resolve({ data: null }),
     show.has("agenda") ? supabase.from("agenda_entries").select("*").gte("day", from).lte("day", to).order("start_time", { nullsFirst: true }).limit(2000) : Promise.resolve({ data: [] }),
+    show.has("logistique") ? supabase.from("print_orders").select("id, event_id, number, title, status, needed_by, events(name)").gte("needed_by", from).lte("needed_by", to).neq("status", "annule").limit(500) : Promise.resolve({ data: [] }),
   ]);
   let events = (evData ?? []) as EventRow[];
   if (sp.employe && teamRows) {
@@ -83,28 +90,32 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const items: Item[] = [];
   for (const e of events) {
     const href = `/evenements/${e.id}/fiche`;
-    if (show.has("evenements")) items.push({ date: e.event_date, time: e.start_at ? toLocalTime(e.start_at) : undefined, kind: "evenement", title: e.name, href, meta: `${EVENT_TYPE[e.event_type]} · ${EVENT_STATUS[e.status].label}${e.address ? ` · ${e.address}` : ""}` });
+    if (show.has("evenements")) items.push({ date: e.event_date, time: e.start_at ? toLocalTime(e.start_at) : undefined, kind: "evenement", color: TYPE_COLOR[e.event_type] ?? KIND_COLOR.evenement, title: e.name, href, meta: `${EVENT_TYPE[e.event_type]} · ${EVENT_STATUS[e.status].label}${e.address ? ` · ${e.address}` : ""}` });
     if (show.has("logistique")) {
-      if (e.delivery_at) items.push({ date: toLocalISODate(e.delivery_at), time: toLocalTime(e.delivery_at), kind: "livraison", title: e.name, href });
-      if (e.setup_at) items.push({ date: toLocalISODate(e.setup_at), time: toLocalTime(e.setup_at), kind: "installation", title: e.name, href });
-      if (e.teardown_at) items.push({ date: toLocalISODate(e.teardown_at), time: toLocalTime(e.teardown_at), kind: "demontage", title: e.name, href });
+      if (e.delivery_at) items.push({ date: toLocalISODate(e.delivery_at), time: toLocalTime(e.delivery_at), kind: "livraison", color: KIND_COLOR.livraison, title: e.name, href });
+      if (e.setup_at) items.push({ date: toLocalISODate(e.setup_at), time: toLocalTime(e.setup_at), kind: "installation", color: KIND_COLOR.installation, title: e.name, href });
+      if (e.teardown_at) items.push({ date: toLocalISODate(e.teardown_at), time: toLocalTime(e.teardown_at), kind: "demontage", color: KIND_COLOR.demontage, title: e.name, href });
     }
+  }
+  for (const o of (prData ?? []) as unknown as { id: string; event_id: string; number: string | null; title: string | null; status: string; needed_by: string; events: { name: string } | null }[]) {
+    items.push({ date: o.needed_by, kind: "impression", color: KIND_COLOR.impression, title: `${o.title || "Impression"}${o.events?.name ? ` · ${o.events.name}` : ""}`,
+      href: `/evenements/${o.event_id}/impression/${o.id}`, meta: `${o.number ?? ""} · ${o.status === "a_preparer" ? "pas encore envoyée" : o.status === "envoye" ? "envoyée" : o.status === "pret" ? "prête" : "récupérée"}` });
   }
   for (const t of (tData ?? []) as Task[]) {
     const d = t.planned_date ?? t.due_date;
     if (!d) continue;
-    items.push({ date: d, time: t.planned_time ? hhmm(t.planned_time) : t.due_time ? hhmm(t.due_time) : undefined, kind: "tache", title: t.title, href: `/taches/${t.id}`,
+    items.push({ date: d, time: t.planned_time ? hhmm(t.planned_time) : t.due_time ? hhmm(t.due_time) : undefined, kind: "tache", color: KIND_COLOR.tache, title: t.title, href: `/taches/${t.id}`,
       meta: `${t.assignee_id ? fullName(people.get(t.assignee_id)) : "Non assignée"} · ${TASK_STATUS[t.status].label}` });
   }
   for (const l of (lData ?? []) as LeaveRequest[]) {
     if (deptEmp && !deptEmp.has(l.employee_id)) continue;
     for (let d = l.start_date < from ? from : l.start_date; d <= l.end_date && d <= to; d = addDays(d, 1)) {
-      items.push({ date: d, kind: "conge", title: fullName(people.get(l.employee_id)), meta: LEAVE_TYPE[l.leave_type] });
+      items.push({ date: d, kind: "conge", color: KIND_COLOR.conge, title: fullName(people.get(l.employee_id)), meta: LEAVE_TYPE[l.leave_type] });
     }
   }
   for (const a of (agData ?? []) as { id: string; day: string; start_time: string | null; end_time: string | null; kind: Kind; title: string; details: string | null; phone: string | null; created_by: string | null }[]) {
     if (sp.employe && a.created_by !== sp.employe) continue;
-    items.push({ date: a.day, time: a.start_time ? hhmm(a.start_time) : undefined, end: a.end_time ? hhmm(a.end_time) : undefined, kind: a.kind, title: a.title, agendaId: a.id, phone: a.phone,
+    items.push({ date: a.day, time: a.start_time ? hhmm(a.start_time) : undefined, end: a.end_time ? hhmm(a.end_time) : undefined, kind: a.kind, color: KIND_COLOR[a.kind] ?? KIND_COLOR.note, title: a.title, agendaId: a.id, phone: a.phone,
       canDelete: a.created_by === session.employee.id || session.isAdmin,
       meta: [a.details, a.created_by ? `écrit par ${fullName(people.get(a.created_by))}` : null].filter(Boolean).join(" · ") });
   }
@@ -163,14 +174,13 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               const list = byDate(d);
               const inMonth = d.slice(0, 7) === ref.slice(0, 7);
               return (
-                <div key={d} className={cn("relative min-h-[64px] border-b border-r border-line p-1 sm:min-h-[120px] sm:p-1.5", !inMonth && "bg-sand-50/60", isoWeekday(d) >= 6 && inMonth && "bg-nude-100/30")}>
-                  {/* Téléphone : on touche le jour pour voir les heures */}
-                  <Link href={qs({ vue: "jour", date: d })} className="absolute inset-0 sm:hidden" aria-label={formatDayLong(d)} />
-                  <Link href={qs({ vue: "jour", date: d })} className={cn("mb-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs", d === today ? "bg-ink text-ivory" : inMonth ? "text-ink" : "text-ink-300")}>{Number(d.slice(8))}</Link>
-                  <div className="flex flex-wrap gap-0.5 sm:hidden">{list.slice(0, 6).map((it, k) => <span key={k} className={cn("h-2 w-2 rounded-full", DOT[it.kind])} />)}</div>
-                  <div className="hidden space-y-0.5 sm:block">
-                    {list.slice(0, 4).map((it, k) => <Chip key={k} it={it} />)}
-                    {list.length > 4 && <Link href={qs({ vue: "jour", date: d })} className="block px-1 text-[10px] text-ink-400 hover:underline">+ {list.length - 4} autre(s)</Link>}
+                <div key={d} className={cn("relative min-h-[92px] overflow-hidden border-b border-r border-line p-0.5 sm:min-h-[120px] sm:p-1.5", !inMonth && "bg-sand-50/60", isoWeekday(d) >= 6 && inMonth && "bg-nude-100/30", d === ref && "ring-2 ring-inset ring-ink/30")}>
+                  {/* On touche le jour : sa liste s'affiche en dessous (comme Google Agenda) */}
+                  <Link href={`${qs({ date: d })}#jour`} scroll={false} className="absolute inset-0" aria-label={formatDayLong(d)} />
+                  <span className={cn("relative mb-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs", d === today ? "bg-ink font-bold text-ivory" : d === ref ? "bg-sand-200 font-bold" : inMonth ? "text-ink" : "text-ink-300")}>{Number(d.slice(8))}</span>
+                  <div className="pointer-events-none relative space-y-0.5">
+                    {list.slice(0, 3).map((it, k) => <Chip key={k} it={it} tiny />)}
+                    {list.length > 3 && <span className="block px-0.5 text-[9px] font-semibold text-ink-500 sm:text-[10px]">+ {list.length - 3}</span>}
                   </div>
                 </div>
               );
@@ -179,9 +189,22 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         </div>
       )}
 
-      {(vue === "mois" || vue === "annee") && (
+      {vue === "mois" && (
+        <div id="jour" className="mt-4 scroll-mt-24">
+          <Card>
+            <CardHeader title={formatDayLong(ref)} subtitle={`${byDate(ref).length} élément(s)`}
+              action={<Link href={`${qs({ vue: "jour" })}#ajouter`} className={buttonClass("primary", "sm")}>+ Ajouter ce jour</Link>} />
+            <div className="space-y-1.5 px-4 pb-4">
+              {byDate(ref).length ? byDate(ref).map((it, k) => <Row key={k} it={it} />) : <p className="py-2 text-sm text-ink-400">Rien ce jour-là.</p>}
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {(vue === "mois" || vue === "annee" || vue === "semaine") && (
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-ink-500">
-          {(Object.keys(KIND_STYLE) as Kind[]).map((k) => <span key={k} className="flex items-center gap-1.5"><span className={cn("h-2.5 w-2.5 rounded-full", DOT[k])} />{KIND_STYLE[k].label}</span>)}
+          {Object.entries(EVENT_TYPE).map(([k, l]) => <span key={k} className="flex items-center gap-1.5"><span className="h-3 w-3 rounded" style={{ background: TYPE_COLOR[k] }} />{l}</span>)}
+          {(Object.keys(KIND_STYLE) as Kind[]).filter((k) => k !== "evenement").map((k) => <span key={k} className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full" style={{ background: KIND_COLOR[k] }} />{KIND_STYLE[k].label}</span>)}
         </div>
       )}
 
@@ -255,29 +278,44 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       })()}
 
       {vue === "annee" && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
           {MONTHS.map((m, mi) => {
             const first = `${label}-${String(mi + 1).padStart(2, "0")}-01`;
             const start = startOfWeek(first);
             const days = Array.from({ length: 42 }, (_, i) => addDays(start, i));
-            const count = items.filter((i) => i.date.slice(0, 7) === first.slice(0, 7) && i.kind === "evenement").length;
+            const inMonth = items.filter((i) => i.date.slice(0, 7) === first.slice(0, 7));
+            const main = inMonth.filter((i) => i.kind === "evenement" || i.kind === "rdv" || i.kind === "appel" || i.kind === "conge" || i.kind === "rappel");
+            const count = inMonth.filter((i) => i.kind === "evenement").length;
             return (
-              <div key={m} className="card p-3">
-                <Link href={qs({ vue: "mois", date: first })} className="mb-2 flex items-baseline justify-between font-bold hover:underline">{m}<span className="text-xs font-semibold text-ink-400">{count ? `${count} événement(s)` : ""}</span></Link>
-                <div className="grid grid-cols-7 gap-0.5 text-center text-[11px]">
+              <div key={m} className={cn("card p-1.5 sm:p-3", first.slice(0, 7) === today.slice(0, 7) && "ring-2 ring-ink/30")}>
+                <Link href={qs({ vue: "mois", date: first })} className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 px-1 font-bold hover:underline sm:mb-2">{m}<span className="text-[10px] font-semibold text-ink-400 sm:text-xs">{count ? `${count} évén.` : ""}</span></Link>
+                <div className="grid grid-cols-7 gap-px text-center text-[10px] sm:gap-0.5 sm:text-[11px]">
                   {WEEKDAYS.map((d) => <span key={d} className="text-ink-300">{d.slice(0, 1)}</span>)}
-                  {days.map((d) => {
+                  {days.filter((d, i) => i < 35 || d.slice(0, 7) === first.slice(0, 7)).map((d) => {
                     const inM = d.slice(0, 7) === first.slice(0, 7);
                     const l = inM ? byDate(d) : [];
-                    const top = l.find((i) => i.kind === "evenement") ?? l[0];
+                    const ev = l.filter((i) => i.kind === "evenement");
                     return (
-                      <Link key={d} href={qs({ vue: "jour", date: d })} className={cn("relative grid h-7 place-items-center rounded-md tabular-nums", !inM && "invisible", d === today ? "bg-ink font-bold text-ivory" : top ? "font-bold" : "text-ink-500", "hover:bg-sand-100")}>
+                      <Link key={d} href={`${qs({ vue: "mois", date: d })}#jour`} className={cn("relative flex h-7 flex-col sm:h-8 items-center justify-start rounded-md pt-0.5 tabular-nums", !inM && "invisible", d === today ? "bg-ink font-bold text-ivory" : ev.length ? "font-bold" : "text-ink-500", "hover:bg-sand-100")}
+                        style={ev.length && d !== today ? { background: `${ev[0].color}22` } : undefined}>
                         {Number(d.slice(8))}
-                        {top && d !== today && <span className={cn("absolute bottom-0.5 h-1 w-3 rounded-full", DOT[top.kind])} />}
+                        <span className="flex gap-px">{l.slice(0, 3).map((it, k) => <span key={k} className="h-1.5 w-1.5 rounded-full" style={{ background: it.color }} />)}</span>
                       </Link>
                     );
                   })}
                 </div>
+                {main.length > 0 && (
+                  <ul className="mt-2 space-y-1 border-t border-line pt-2">
+                    {main.slice(0, 6).map((it, k) => (
+                      <li key={k} className="flex min-w-0 items-center gap-1 text-[11px] sm:gap-1.5 sm:text-xs">
+                        <span className="h-2 w-2 shrink-0 rounded-full sm:h-2.5 sm:w-2.5" style={{ background: it.color }} />
+                        <span className="w-4 shrink-0 font-bold tabular-nums sm:w-6">{Number(it.date.slice(8))}</span>
+                        {it.href ? <Link href={it.href} className="truncate hover:underline">{it.title}</Link> : <span className="truncate">{it.kind === "conge" ? `Congé · ${it.title}` : it.title}</span>}
+                      </li>
+                    ))}
+                    {main.length > 6 && <li><Link href={qs({ vue: "mois", date: first })} className="text-xs font-semibold text-ink-500 underline">+ {main.length - 6} autre(s)</Link></li>}
+                  </ul>
+                )}
               </div>
             );
           })}
@@ -312,13 +350,13 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
 function Row({ it }: { it: Item }) {
   return (
-    <div className={cn("flex items-start gap-2 rounded-xl px-3 py-2", KIND_STYLE[it.kind].cls)}>
+    <div className="flex items-start gap-2 rounded-xl border-s-[6px] bg-paper px-3 py-2 ring-1 ring-line" style={{ borderInlineStartColor: it.color }}>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-bold leading-tight">
           {it.time && <span className="me-1.5 tabular-nums">{it.time}{it.end ? `–${it.end}` : ""}</span>}
           {it.href ? <Link href={it.href} className="hover:underline">{it.title}</Link> : it.title}
         </p>
-        <p className="text-xs opacity-80">{KIND_STYLE[it.kind].label}{it.meta ? ` · ${it.meta}` : ""}</p>
+        <p className="text-xs text-ink-500"><span className="font-semibold" style={{ color: it.color }}>{KIND_STYLE[it.kind].label}</span>{it.meta ? ` · ${it.meta}` : ""}</p>
         {it.phone && <a href={`tel:${it.phone.replace(/\s/g, "")}`} className="text-xs font-bold underline" dir="ltr">{it.phone}</a>}
       </div>
       {it.agendaId && it.canDelete && (
@@ -328,14 +366,18 @@ function Row({ it }: { it: Item }) {
   );
 }
 
-function Chip({ it, full }: { it: Item; full?: boolean }) {
+/** Pastille colorée pleine (texte blanc), comme dans Google Agenda. Les tâches sont en contour. */
+function Chip({ it, full, tiny }: { it: Item; full?: boolean; tiny?: boolean }) {
+  const outline = it.kind === "tache" || it.kind === "note";
   const body = (
-    <span className={cn("block truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-4", KIND_STYLE[it.kind].cls)} title={`${KIND_STYLE[it.kind].label} · ${it.title}${it.meta ? ` · ${it.meta}` : ""}`}>
-      {it.time && <span className="mr-1 opacity-70">{it.time}</span>}
-      {it.kind !== "evenement" && it.kind !== "tache" && <span className="mr-1 opacity-70">{KIND_STYLE[it.kind].label} ·</span>}
+    <span className={cn("block truncate rounded font-semibold", tiny ? "px-1 py-px text-[9px] leading-[13px] sm:px-1.5 sm:py-0.5 sm:text-[11px] sm:leading-4" : "rounded-md px-1.5 py-0.5 text-[11px] leading-4")}
+      style={outline ? { color: it.color, boxShadow: `inset 0 0 0 1px ${it.color}`, background: "#fff" } : { background: it.color, color: "#fff" }}
+      title={`${KIND_STYLE[it.kind].label} · ${it.title}${it.meta ? ` · ${it.meta}` : ""}`}>
+      {it.time && <span className={cn("mr-1 opacity-80", tiny && "hidden sm:inline")}>{it.time}</span>}
+      {!tiny && it.kind !== "evenement" && it.kind !== "tache" && <span className="mr-1 opacity-80">{KIND_STYLE[it.kind].label} ·</span>}
       {it.title}
-      {full && it.meta && <span className="block truncate opacity-60">{it.meta}</span>}
+      {full && it.meta && <span className="block truncate opacity-75">{it.meta}</span>}
     </span>
   );
-  return it.href ? <Link href={it.href} className="block hover:opacity-80">{body}</Link> : body;
+  return it.href && !tiny ? <Link href={it.href} className="block hover:opacity-80">{body}</Link> : body;
 }
