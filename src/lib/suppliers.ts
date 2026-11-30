@@ -28,8 +28,8 @@ export function unitPrices(p: Partial<ProductPrice> | null | undefined, qty: num
 export interface ServiceLine { id: string; event_id: string; service_id: string; product_id: string | null; label: string; qty: number; unit: string | null; note: string | null }
 export interface LinePrice { line_id: string; event_id: string; unit_cost: number | null; unit_price: number | null }
 /** Rubriques proposées pour les prestataires d'un événement */
-export const SERVICE_CATEGORIES = ["Cake design", "Stand food", "Traiteur", "Animation", "Structure", "Gonflables", "Glace", "Boissons", "Photographe", "Son & lumière", "Fleurs", "Ballons"];
-export const PRODUCT_UNITS = ["pièce", "part", "personne", "forfait", "heure", "kg", "plateau", "stand"];
+export const SERVICE_CATEGORIES = ["Cake design", "Animation", "Gonflables", "Ateliers créatifs", "Animatrices", "Stand food", "Traiteur", "Structure", "Glace", "Boissons", "Photographe", "Son & lumière", "Fleurs", "Ballons"];
+export const PRODUCT_UNITS = ["pièce", "part", "enfant", "personne", "forfait", "heure", "kg", "plateau", "stand"];
 
 export interface Purchase {
   id: string; title: string; details: string | null; event_id: string | null; supplier_id: string | null; needed_by: string | null;

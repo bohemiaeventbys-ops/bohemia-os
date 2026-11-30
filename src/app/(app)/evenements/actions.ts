@@ -13,12 +13,23 @@ function ts(fd: FormData, date: string, key: string) {
   return localToISO(d, t);
 }
 
+/** « anniversaire:formule » = anniversaire avec une formule (gâteau + déco) ; sinon champs formule vidés. */
+function formulaFields(fd: FormData): { formula_id: string | null; kids: number | null } | null {
+  const formule = str(fd, "event_type") === "anniversaire:formule";
+  const fid = str(fd, "formula_id");
+  const kids = Number(str(fd, "kids"));
+  if (!formule) return fd.has("formula_id") ? { formula_id: null, kids: null } : null;
+  return { formula_id: fid && /^[0-9a-f-]{36}$/i.test(fid) ? fid : null, kids: Number.isInteger(kids) && kids > 0 ? kids : null };
+}
+
 function payload(fd: FormData) {
   const date = str(fd, "event_date");
   if (!date) return null;
+  const type = str(fd, "event_type") ?? "autre";
   return {
+    ...(formulaFields(fd) ?? {}),
     name: str(fd, "name"),
-    event_type: str(fd, "event_type") ?? "autre",
+    event_type: type.startsWith("anniversaire") ? "anniversaire" : type,
     status: str(fd, "status") ?? "confirme",
     client_name: str(fd, "client_name"),
     client_phone: str(fd, "client_phone"),
@@ -64,7 +75,7 @@ export async function createEvent(_: ActionResult, fd: FormData): Promise<Action
   const supabase = await createClient();
   const p = await withClient(supabase, fd, p0);
   const { data, error } = await supabase.from("events").insert({ ...p, created_by: s.employee.id }).select("id").single();
-  if (error) return fail(error);
+  if (error) return /formula_id|kids/.test(error.message) ? { error: "Installez d'abord la mise à jour « anniversaires » dans Supabase." } : fail(error);
   revalidatePath("/evenements");
   return { redirect: `/evenements/${data.id}` };
 }
@@ -84,7 +95,7 @@ export async function updateEvent(_: ActionResult, fd: FormData): Promise<Action
   const supabase = await createClient();
   const p = await withClient(supabase, fd, p0);
   const { data, error } = await supabase.from("events").update(p).eq("id", id).select("id");
-  if (error) return fail(error);
+  if (error) return /formula_id|kids/.test(error.message) ? { error: "Installez d'abord la mise à jour « anniversaires » dans Supabase." } : fail(error);
   if (!data?.length) return { error: "Modification non autorisée." };
   revalidatePath(`/evenements/${id}`);
   return { redirect: `/evenements/${id}` };

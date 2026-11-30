@@ -23,6 +23,7 @@ import { saveGuests } from "../actions";
 import { ServicesCard } from "./services-card";
 import { PrintCard } from "./impression/print-card";
 import { EventAlerts } from "./event-alerts";
+import { FormulaBox } from "./formula-box";
 import { ClientDocsCard } from "./client-docs-card";
 import { MaterialsCard } from "./materials-card";
 import { TeamCard } from "./team-card";
@@ -116,6 +117,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           </Fact>
         </dl>
         <EventAlerts eventId={id} />
+        <div className="mt-4 empty:hidden"><FormulaBox formulaId={e.formula_id} kids={e.kids} /></div>
       </header>
 
       <div className="grid gap-5 xl:grid-cols-3">

@@ -85,3 +85,9 @@ const FORMULA_PHOTOS: Record<string, string[]> = {
 export function formulaPhotos(code: string | null | undefined): string[] {
   return (code ? FORMULA_PHOTOS[code] ?? [] : []).map((f) => `/formules/${f}`);
 }
+
+/** Formules anniversaire sans prix (visible par toute l'équipe). Vide si la mise à jour n'est pas installée. */
+export async function loadFormulaPacks(supabase: { rpc: (fn: string) => PromiseLike<{ data: unknown }> }) {
+  const { data } = await supabase.rpc("formula_packs");
+  return (Array.isArray(data) ? data : []) as { id: string; code: string | null; name: string; description: string | null; included: { section: string; items: string[] }[]; made_by: string | null }[];
+}

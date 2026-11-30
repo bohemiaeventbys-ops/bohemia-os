@@ -1,3 +1,4 @@
+import { FormulaBox } from "../formula-box";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eventCalc } from "@/lib/calc";
@@ -222,6 +223,8 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
             </ul>
           </section>
         )}
+
+        <div className="empty:hidden"><FormulaBox formulaId={e.formula_id} kids={e.kids} photos={false} /></div>
 
         {services.length > 0 && (
           <section>

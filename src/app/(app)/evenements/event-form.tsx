@@ -13,17 +13,25 @@ function d(v: string | null | undefined, fallback?: string) {
   return v ? toLocalISODate(v) : fallback ?? "";
 }
 
-export function EventFields({ e, employees, clients = [], clientId, lang = "fr" }: { e?: EventRow; employees: Employee[]; clients?: { id: string; name: string; phone: string | null }[]; clientId?: string; lang?: Lang }) {
+export type FormulaPack = { id: string; code: string | null; name: string; description: string | null; included: { section: string; items: string[] }[]; made_by: string | null };
+
+export function EventFields({ e, employees, clients = [], clientId, lang = "fr", packs = [] }: { e?: EventRow; employees: Employee[]; clients?: { id: string; name: string; phone: string | null }[]; clientId?: string; lang?: Lang; packs?: FormulaPack[] }) {
   const L = (fr: string, ar: string) => (lang === "ar" ? ar : fr);
   const moments: [string, string, string | null | undefined][] = [
     ["load", L("Chargement au dépôt", "التحميل من المخزن"), e?.load_at], ["delivery", L("Livraison", "التوصيل"), e?.delivery_at], ["setup", L("Installation", "التركيب"), e?.setup_at], ["start", L("Début", "البداية"), e?.start_at],
     ["end", L("Fin", "النهاية"), e?.end_at], ["teardown", L("Démontage", "التفكيك"), e?.teardown_at],
   ];
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 [&:has(option[value='anniversaire:formule']:checked)_.formule-bloc]:block">
       <section className="grid gap-4 md:grid-cols-3">
         <Field label={L("Nom de l'événement", "اسم الحفل")} className="md:col-span-2"><Input name="name" defaultValue={e?.name} required placeholder="Ex. Mariage Salma & Youssef" /></Field>
-        <Field label={L("Type", "النوع")}><Select name="event_type" defaultValue={e?.event_type ?? "mariage"}>{Object.entries(EVENT_TYPE).map(([k, v]) => <option key={k} value={k}>{lang === "ar" ? TYPE_AR[k] ?? v : v}</option>)}</Select></Field>
+        <Field label={L("Type", "النوع")}>
+          <Select name="event_type" defaultValue={e?.event_type === "anniversaire" && e.formula_id ? "anniversaire:formule" : e?.event_type ?? "mariage"}>
+            {Object.entries(EVENT_TYPE).flatMap(([k, v]) => k === "anniversaire"
+              ? [<option key="af" value="anniversaire:formule">{L("Anniversaire — formule", "عيد ميلاد — باقة")}</option>, <option key="as" value="anniversaire">{L("Anniversaire — sur mesure", "عيد ميلاد — حسب الطلب")}</option>]
+              : [<option key={k} value={k}>{lang === "ar" ? TYPE_AR[k] ?? v : v}</option>])}
+          </Select>
+        </Field>
         <Field label={L("Client (fiche existante)", "الزبون (موجود)")}>
           <Select name="client_id" defaultValue={clientId ?? e?.client_id ?? ""}>
             <option value="">{L("Nouveau client : remplir à droite", "زبون جديد : عمر الخانات")}</option>
@@ -38,6 +46,29 @@ export function EventFields({ e, employees, clients = [], clientId, lang = "fr" 
         <Field label={L("Adresse / lieu", "العنوان / المكان")}><Input name="address" defaultValue={e?.address ?? ""} /></Field>
         <Field label={L("Responsable", "المسؤول")}><Select name="manager_id" defaultValue={e?.manager_id ?? ""}><option value="">—</option>{employees.map((x) => <option key={x.id} value={x.id}>{fullName(x)}</option>)}</Select></Field>
       </section>
+      {packs.length > 0 && (
+        <section className="formule-bloc hidden rounded-2xl border border-rose-200 bg-rose-50/60 p-4">
+          <p className="label">{L("Anniversaire formule : gâteau + déco", "عيد ميلاد باقة : الحلوى + الديكور")}</p>
+          <div className="grid gap-4 md:grid-cols-3">
+            <Field label={L("Formule", "الباقة")}>
+              <Select name="formula_id" defaultValue={e?.formula_id ?? ""}>
+                <option value="">{L("Choisir…", "اختر…")}</option>
+                {packs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </Select>
+            </Field>
+            <Field label={L("Nombre d'enfants", "عدد الأطفال")}><Input type="number" name="kids" min={1} inputMode="numeric" defaultValue={e?.kids ?? 20} /></Field>
+          </div>
+          <div className="mt-3 grid gap-3 md:grid-cols-3">
+            {packs.map((p) => (
+              <div key={p.id} className="rounded-xl bg-paper p-3 text-sm ring-1 ring-line">
+                <p className="font-bold">{p.name}</p>
+                {p.included.map((s) => <p key={s.section} className="mt-1 text-xs text-ink-600"><b>{s.section}</b> : {s.items.join(", ")}</p>)}
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-ink-500">{L("Animation, gonflables (Mouna) et ateliers : ajoutez-les plus bas dans « Prestataires ».", "التنشيط والألعاب والورشات : زيدهم لتحت ف « المزودين ».")}</p>
+        </section>
+      )}
       <section>
         <p className="label">{L("Horaires (heure de Casablanca)", "الأوقات (توقيت الدار البيضاء)")}</p>
         <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">

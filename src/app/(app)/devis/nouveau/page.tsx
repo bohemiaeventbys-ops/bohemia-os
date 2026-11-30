@@ -26,6 +26,9 @@ export default async function NewQuote({ searchParams }: { searchParams: Promise
   const packs = formulas.filter((f) => f.category === "Formules anniversaire");
   const others = FORMULA_CATEGORIES.filter((c) => c !== "Formules anniversaire").map((c) => ({ c, list: formulas.filter((f) => f.category === c) })).filter((g) => g.list.length);
   const events = (ev ?? []) as Pick<EventRow, "id" | "name" | "event_date" | "client_id">[];
+  // Anniversaire formule : la formule et le nombre d'enfants de l'événement sont pré-choisis
+  const { data: evF } = sp.evenement ? await supabase.from("events").select("formula_id, kids, guests").eq("id", sp.evenement).maybeSingle() : { data: null };
+  const evFormula = (evF as { formula_id?: string | null; kids?: number | null; guests?: number | null } | null) ?? null;
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader eyebrow={<Link href="/devis" className="hover:underline">Devis & factures</Link>} title="Nouveau devis" subtitle="Choisissez l'événement : le client et le titre sont repris automatiquement. Vous pouvez aussi joindre un devis déjà fait." />
@@ -46,9 +49,9 @@ export default async function NewQuote({ searchParams }: { searchParams: Promise
               <p className="font-bold">Depuis une formule (facultatif)</p>
               <div className="grid gap-3 sm:grid-cols-3">
                 <Field label="Formule">
-                  <Select name="formula" defaultValue=""><option value="">Aucune (sur mesure)</option>{packs.filter((f) => f.pricing.mode !== "sur_mesure").map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</Select>
+                  <Select name="formula" defaultValue={evFormula?.formula_id ?? ""}><option value="">Aucune (sur mesure)</option>{packs.filter((f) => f.pricing.mode !== "sur_mesure").map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</Select>
                 </Field>
-                <Field label="Nombre d'enfants"><Input name="kids" type="number" min={1} defaultValue={20} /></Field>
+                <Field label="Nombre d'enfants"><Input name="kids" type="number" min={1} defaultValue={evFormula?.kids ?? 20} /></Field>
                 <Field label="Personnes (stands)"><Input name="guests" type="number" min={1} placeholder="= enfants" /></Field>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">

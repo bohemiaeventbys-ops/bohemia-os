@@ -1,3 +1,4 @@
+import { loadFormulaPacks } from "@/lib/formulas";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/card";
@@ -18,7 +19,7 @@ export default async function EditEvent({ params }: { params: Promise<{ id: stri
   const supabase = await createClient();
   const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<EventRow>();
   if (!e) notFound();
-  const [employees, { data: clients }] = await Promise.all([loadEmployees(supabase), supabase.from("clients").select("id, name, phone").order("name")]);
+  const [employees, { data: clients }, packs] = await Promise.all([loadEmployees(supabase), supabase.from("clients").select("id, name, phone").order("name"), loadFormulaPacks(supabase)]);
   return (
     <>
       <PageHeader eyebrow={<Link href={`/evenements/${id}`} className="hover:underline">{e.name}</Link>} title={lang === "ar" ? "تعديل الحدث" : "Modifier l'événement"}
@@ -26,7 +27,7 @@ export default async function EditEvent({ params }: { params: Promise<{ id: stri
       <Card className="max-w-5xl"><CardBody className="py-6">
         <ActionForm action={updateEvent}>
           <input type="hidden" name="id" value={id} />
-          <EventFields e={e} employees={employees} clients={clients ?? []} lang={lang} />
+          <EventFields e={e} employees={employees} clients={clients ?? []} lang={lang} packs={packs} />
           <div className="mt-6 flex flex-wrap justify-end gap-2"><FormReset mode="edit" label={lang === "ar" ? "إلغاء التعديلات" : undefined} /><SubmitButton>{lang === "ar" ? "حفظ" : "Enregistrer"}</SubmitButton></div>
         </ActionForm>
       </CardBody></Card>

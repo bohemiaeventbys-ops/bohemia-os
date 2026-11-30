@@ -1,3 +1,4 @@
+import { loadFormulaPacks } from "@/lib/formulas";
 import { PageHeader } from "@/components/ui/page-header";
 import { requirePerm } from "@/lib/auth";
 import { loadSupplierPick } from "@/lib/supplier-pick";
@@ -35,7 +36,7 @@ export default async function NewEvent({ searchParams }: { searchParams: Promise
     const p = c.parent_id ? catMap.get(c.parent_id) : undefined;
     return p ? `${p.name} › ${c.name}` : c.name;
   };
-  const [pick, printSuppliers] = await Promise.all([loadSupplierPick(supabase, fin), loadPrintSuppliers(supabase)]);
+  const [pick, printSuppliers, packs] = await Promise.all([loadSupplierPick(supabase, fin), loadPrintSuppliers(supabase), loadFormulaPacks(supabase)]);
   const urls = await signedUrls(supabase, STOCK_BUCKET, items.map((i) => i.photo_path));
   const list: BasketItem[] = items.map((i) => ({
     id: i.id, name: i.name, code: i.code ?? null, cat: catName(i.category_id), catRoot: i.category_id ? (catMap.get(i.category_id)?.parent_id ?? i.category_id) : null,
@@ -51,7 +52,7 @@ export default async function NewEvent({ searchParams }: { searchParams: Promise
       <PageHeader eyebrow={ar ? "الأحداث" : "Événements"} title={ar ? "حدث جديد" : "Nouvel événement"}
         subtitle={ar ? "املأ البطاقة، أضف التصميم والأثاث، ثم اضغط « إنشاء الحدث »." : "Remplissez la fiche, ajoutez le design, le mobilier du dépôt et les prestataires, puis « Créer l'événement »."} />
       <NewEventForm items={list} cats={roots} lang={lang} suppliers={pick.suppliers} products={pick.products} fin={fin} printSuppliers={printSuppliers}>
-        <EventFields employees={employees} clients={clients ?? []} clientId={sp.client} lang={lang} />
+        <EventFields employees={employees} clients={clients ?? []} clientId={sp.client} lang={lang} packs={packs} />
       </NewEventForm>
     </>
   );

@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { Check, ChevronDown, Handshake, Loader2, Minus, Plus, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { formatMAD } from "@/lib/format";
+import { formulaPhotos } from "@/lib/formulas";
+import { PhotoStrip } from "@/components/ui/photo-strip";
 import { CAKE_CANDLES, CAKE_FILLINGS, isCake, unitPrices, type ProductPrice } from "@/lib/suppliers";
 import type { Lang } from "@/lib/i18n";
 import { addEventSuppliers, type PickedSupplier } from "../fournisseurs/actions";
 
 export type PickSupplier = { id: string; name: string; categories: string[] };
-export type PickProduct = { id: string; supplier_id: string; category: string | null; name: string; unit: string; description?: string | null; cost?: number | null; price?: number | null; pricing?: Partial<ProductPrice> | null };
+export type PickProduct = { id: string; supplier_id: string; category: string | null; name: string; unit: string; description?: string | null; formula_code?: string | null; cost?: number | null; price?: number | null; pricing?: Partial<ProductPrice> | null };
 type State = Record<string, { category: string | null; qty: Record<string, number>; notes?: Record<string, CakeNote>; extra: { label: string; qty: number }[] }>;
 
 type CakeNote = { theme?: string; filling?: string; child?: string; age?: string; candles?: string; delivery?: string };
@@ -148,6 +150,7 @@ export function SupplierPicker({ eventId, suppliers, products, fin, lang = "fr",
                         const q = state[x.id]?.qty[p.id] ?? 0;
                         return (
                           <div key={p.id} className={cn("flex flex-wrap items-center gap-2 rounded-xl px-3 py-2", q ? "bg-sage-50 ring-1 ring-sage-200" : "bg-sand-50")}>
+                            <PhotoStrip photos={formulaPhotos(p.formula_code).slice(0, 1)} alt={p.name} size="sm" />
                             <span className="min-w-[10rem] flex-1">
                               <span className="block font-semibold leading-tight">{p.name}</span>
                               <span className="block text-xs text-ink-500">{[!cat ? p.category : null, `par ${p.unit}`, priceLabel(p)].filter(Boolean).join(" · ")}</span>
