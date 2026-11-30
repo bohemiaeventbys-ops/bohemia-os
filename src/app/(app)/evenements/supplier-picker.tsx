@@ -162,20 +162,24 @@ export function SupplierPicker({ eventId, suppliers, products, fin, lang = "fr",
                               <button type="button" onClick={() => setQty(x.id, p.id, q + 1)} className="grid h-11 w-11 place-items-center rounded-xl bg-paper ring-1 ring-line" aria-label="plus"><Plus className="h-4 w-4" /></button>
                             </div>
                             {q > 0 && isCake(p) && (
-                              <div className="grid w-full gap-2 rounded-xl bg-paper p-2 ring-1 ring-line sm:grid-cols-2">
-                                <input value={state[x.id]?.notes?.[p.id]?.child ?? ""} onChange={(e) => setNote(x.id, p.id, "child", e.target.value)} placeholder={L("Prénom de l'enfant", "اسم الطفل")} className="field h-11" />
-                                <input value={state[x.id]?.notes?.[p.id]?.age ?? ""} onChange={(e) => setNote(x.id, p.id, "age", e.target.value)} inputMode="numeric" placeholder={L("Âge", "العمر")} className="field h-11" />
-                                <input value={state[x.id]?.notes?.[p.id]?.theme ?? ""} onChange={(e) => setNote(x.id, p.id, "theme", e.target.value)} placeholder={L("Thème (ex. Bluey, princesse…)", "الموضوع")} className="field h-11" />
-                                <select value={state[x.id]?.notes?.[p.id]?.filling ?? ""} onChange={(e) => setNote(x.id, p.id, "filling", e.target.value)} className="field h-11" aria-label={L("Fourrage", "الحشوة")}>
-                                  <option value="">{L("Fourrage…", "الحشوة…")}</option>
-                                  {CAKE_FILLINGS.map((f) => <option key={f} value={f}>{f}</option>)}
-                                </select>
-                                <select value={state[x.id]?.notes?.[p.id]?.candles ?? ""} onChange={(e) => setNote(x.id, p.id, "candles", e.target.value)} className="field h-11" aria-label={L("Bougies et flammes", "الشموع")}>
-                                  <option value="">{L("Bougies / flammes…", "الشموع…")}</option>
-                                  {CAKE_CANDLES.map((f) => <option key={f} value={f}>{f}</option>)}
-                                </select>
+                              <div className="grid w-full min-w-0 gap-2 rounded-xl bg-paper p-2 ring-1 ring-line sm:grid-cols-2 [&_input]:min-w-0 [&_select]:min-w-0 [&>label]:min-w-0">
+                                <label className="text-xs font-semibold text-ink-500">{L("Prénom de l'enfant", "اسم الطفل")}<input value={state[x.id]?.notes?.[p.id]?.child ?? ""} onChange={(e) => setNote(x.id, p.id, "child", e.target.value)} placeholder="Ex. Lina" className="field mt-1 h-11 w-full" /></label>
+                                <label className="text-xs font-semibold text-ink-500">{L("Âge", "العمر")}<input value={state[x.id]?.notes?.[p.id]?.age ?? ""} onChange={(e) => setNote(x.id, p.id, "age", e.target.value)} inputMode="numeric" placeholder="Ex. 6" className="field mt-1 h-11 w-full" /></label>
+                                <label className="text-xs font-semibold text-ink-500">{L("Thème", "الموضوع")}<input value={state[x.id]?.notes?.[p.id]?.theme ?? ""} onChange={(e) => setNote(x.id, p.id, "theme", e.target.value)} placeholder="Ex. Bluey, princesse…" className="field mt-1 h-11 w-full" /></label>
+                                <label className="text-xs font-semibold text-ink-500">{L("Fourrage", "الحشوة")}
+                                  <select value={state[x.id]?.notes?.[p.id]?.filling ?? ""} onChange={(e) => setNote(x.id, p.id, "filling", e.target.value)} className="field mt-1 h-11 w-full">
+                                    <option value="">—</option>
+                                    {CAKE_FILLINGS.map((f) => <option key={f} value={f}>{f}</option>)}
+                                  </select>
+                                </label>
+                                <label className="text-xs font-semibold text-ink-500">{L("Bougies et flammes", "الشموع")}
+                                  <select value={state[x.id]?.notes?.[p.id]?.candles ?? ""} onChange={(e) => setNote(x.id, p.id, "candles", e.target.value)} className="field mt-1 h-11 w-full">
+                                    <option value="">—</option>
+                                    {CAKE_CANDLES.map((f) => <option key={f} value={f}>{f}</option>)}
+                                  </select>
+                                </label>
                                 <label className="text-xs font-semibold text-ink-500">{L("Livraison (date et heure)", "التسليم")}
-                                  <input type="datetime-local" value={state[x.id]?.notes?.[p.id]?.delivery ?? ""} onChange={(e) => setNote(x.id, p.id, "delivery", e.target.value)} className="field mt-1 h-11" />
+                                  <input type="datetime-local" value={state[x.id]?.notes?.[p.id]?.delivery ?? ""} onChange={(e) => setNote(x.id, p.id, "delivery", e.target.value)} className="field mt-1 h-11 w-full" />
                                 </label>
                               </div>
                             )}

@@ -39,7 +39,7 @@ export async function ProductsCard({ x, s }: { x: Supplier; s: Session }) {
                   {fin && (px?.price_mode === "sur_devis"
                     ? <span className="rounded-full bg-mist-100 px-3 py-1 text-xs font-bold text-mist-700">Prix libre</span>
                     : <span className="text-end text-sm tabular-nums"><span className="block">Vente <b>{px?.price_mad != null ? formatMAD(Number(px.price_mad)) : "—"}</b></span><span className="block text-xs text-ink-500">Coût {px?.cost_mad != null ? formatMAD(Number(px.cost_mad)) : "—"}</span>
-                      {px?.price_mode === "degressif" && px.tier_from != null && <span className="block text-xs text-sage-700">au-delà de {Number(px.tier_from)} : {px.tier_price != null ? formatMAD(Number(px.tier_price)) : "—"} / coût {px.tier_cost != null ? formatMAD(Number(px.tier_cost)) : "—"}</span>}</span>)}
+                      {px?.price_mode === "degressif" && px.tier_from != null && <span className="block text-xs text-sage-700">au-delà de {Number(px.tier_from)} : {px.tier_price != null && Number(px.tier_price) !== Number(px.price_mad) ? `vente ${formatMAD(Number(px.tier_price))} · ` : ""}coût {px.tier_cost != null ? formatMAD(Number(px.tier_cost)) : "—"}</span>}</span>)}
                 </summary>
                 {canEdit && (
                   <div className="space-y-3 border-t border-line bg-sand-50/60 px-5 py-4">
