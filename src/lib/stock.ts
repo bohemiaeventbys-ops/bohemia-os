@@ -59,3 +59,9 @@ export interface ToolLoan {
 export function isLow(i: Pick<StockItem, "qty_good" | "min_qty">) {
   return i.min_qty > 0 && i.qty_good < i.min_qty;
 }
+
+/** Article sans mesures complètes (vide, « à mesurer », « à confirmer », ou pas de largeur × hauteur) */
+export function needsMeasures(i: Pick<StockItem, "dimensions">) {
+  const d = (i.dimensions ?? "").trim().toLowerCase();
+  return !d || d.includes("mesurer") || d.includes("confirmer") || !d.includes("×");
+}
