@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (22 fichiers).
+-- Généré à partir de supabase/migrations/ (25 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -1199,7 +1199,6 @@ grant execute on function public.kiosk_punch(text, uuid, text, public.punch_kind
 grant execute on function public.kiosk_employees(text) to service_role;
 grant execute on function public.notify_overdue_tasks() to service_role;
 
-
 -- ==================== 20261120000002_donnees_initiales.sql ====================
 -- =====================================================================
 -- BOHEMIA OS — Migration 2 : données de référence
@@ -1274,7 +1273,6 @@ with d as (select id, code from public.departments),
 insert into public.department_managers (department_id, employee_id)
 select department_id, id from ins;
 
-
 -- ==================== 20261120000003_stockage.sql ====================
 -- =====================================================================
 -- BOHEMIA OS — Migration 3 : stockage des fichiers (Supabase Storage)
@@ -1303,7 +1301,6 @@ create policy "taches depot" on storage.objects for insert to authenticated
 create policy "taches suppression" on storage.objects for delete to authenticated
   using (bucket_id = 'task-files' and public.can_manage_task(((storage.foldername(name))[1])::uuid));
 
-
 -- ==================== 20261120000004_automatisations.sql ====================
 -- =====================================================================
 -- BOHEMIA OS — Migration 4 : tâches planifiées (pg_cron)
@@ -1318,7 +1315,6 @@ begin
 exception when others then
   raise notice 'pg_cron indisponible : alerte des tâches en retard non planifiée (%).', sqlerrm;
 end $$;
-
 
 -- ==================== 20261120000005_finances_conges.sql ====================
 -- =====================================================================
@@ -1406,7 +1402,6 @@ update public.departments d set color = c.color
 from (values ('COM', '#C9707E'), ('GRA', '#5E86A6'), ('OMB', '#C9963A'), ('FLD', '#6E8A58'),
              ('ACH', '#8E6FB0'), ('DEP', '#C46A47'), ('TRA', '#4F9585')) as c(code, color)
 where d.code = c.code;
-
 
 -- ==================== 20261126000006_depot_stock.sql ====================
 -- =====================================================================
@@ -1812,7 +1807,6 @@ insert into public.stock_categories (name, icon, color, sort_order) values
   ('Outillage & machines', 'tool', 'neutral', 120),
   ('Papeterie & OHMYBOX', 'gift', 'sage', 130);
 
-
 -- ==================== 20261126000007_taches_automatiques.sql ====================
 -- =====================================================================
 -- BOHEMIA OS — Migration 7 : tâches automatiques
@@ -2028,7 +2022,6 @@ from (values
   ('Classer les figurines polypro par thème', null, 'OMB', 4, 'basse')
 ) as t(title, descr, code, wd, prio)
 join d on d.code = t.code;
-
 
 -- ==================== 20261126000008_fournisseurs_achats.sql ====================
 -- =====================================================================
@@ -2310,7 +2303,6 @@ insert into public.suppliers (name, kind, categories, notes) values
   ('Mouna — Animation', 'prestataire', '{Animation}', 'À compléter : téléphone, formules.'),
   ('Imprimerie (sous-traitance grand format)', 'sous_traitant', '{Imprimerie,Vinyle}', 'À compléter.');
 
-
 -- ==================== 20261126000009_fiche_employe_outillage.sql ====================
 -- =====================================================================
 -- BOHEMIA OS : fiche employé complète (données personnelles réservées
@@ -2426,7 +2418,6 @@ select v.name, c.id, 'pièce', v.min_qty, 'À compléter : quantité, emplacemen
 from (values ('Visseuse sans fil', 2), ('Perceuse', 1), ('Agrafeuse murale', 2), ('Escabeau', 1), ('Pistolet à colle', 2)) as v(name, min_qty)
 cross join public.stock_categories c where c.name = 'Outillage & machines'
   and not exists (select 1 from public.stock_items i where i.name = v.name);
-
 
 -- ==================== 20261127000010_circuit_client.sql ====================
 -- =====================================================================
@@ -2957,7 +2948,6 @@ select v.fn, v.jt, (select id from public.departments where code = 'COM'), 'mana
 from (values ('Ghita', 'Cheffe de projet'), ('Sara', 'Gérante')) as v(fn, jt)
 where not exists (select 1 from public.employees e where e.first_name = v.fn);
 
-
 -- ==================== 20261127000011_societe_fournisseurs.sql ====================
 -- =====================================================================
 -- BOHEMIA OS : en-tête des devis et factures + coordonnées bancaires
@@ -2987,7 +2977,6 @@ create trigger t_touch before update on public.supplier_bank for each row execut
 drop trigger if exists t_audit on public.supplier_bank;
 create trigger t_audit after insert or update or delete on public.supplier_bank for each row execute function public.audit_trigger();
 
-
 -- ==================== 20261127000012_factures_fournisseurs_tva.sql ====================
 -- =====================================================================
 -- BOHEMIA OS : factures fournisseurs (n°, date, TVA) pour la rubrique TVA
@@ -3005,7 +2994,6 @@ create index if not exists expenses_invoice_date_idx on public.expenses (invoice
 -- Justificatif de paiement (capture du virement, reçu…)
 alter table public.expenses add column if not exists proof_path text;
 alter table public.payments add column if not exists proof_path text;
-
 
 -- ==================== 20261127000013_terrain_bilingue.sql ====================
 -- =====================================================================
@@ -3131,7 +3119,6 @@ create policy "terrain lecture" on storage.objects for select to authenticated u
 drop policy if exists "terrain depot" on storage.objects;
 create policy "terrain depot" on storage.objects for insert to authenticated with check (bucket_id = 'field-docs');
 
-
 -- ==================== 20261128000014_fiche_evenement.sql ====================
 -- =====================================================================
 -- BOHEMIA OS : fiche événement complète
@@ -3172,7 +3159,6 @@ begin
 end $$;
 revoke execute on function public.stock_set_finish(uuid, text) from public, anon;
 grant execute on function public.stock_set_finish(uuid, text) to authenticated;
-
 
 -- ==================== 20261128000015_equipe_inspirations_calcul.sql ====================
 -- =====================================================================
@@ -3353,7 +3339,6 @@ alter table public.stock_categories add column if not exists parent_id uuid refe
 -- ---------------------------------------------------------------- Calcul : HT ou TTC selon le type de client
 alter table public.company_settings add column if not exists ttc_client_kinds text[] not null default '{entreprise}';
 
-
 -- ==================== 20261128000016_design_stock_agenda.sql ====================
 -- BOHEMIA OS : design validé deux fois, panneaux (forme, matière), couleur et vinyle par ligne, manques notés.
 -- Peut être relancé sans risque.
@@ -3496,7 +3481,6 @@ drop trigger if exists t_touch on public.agenda_entries;
 create trigger t_touch before update on public.agenda_entries for each row execute function public.touch_updated_at();
 grant select, insert, update, delete on public.agenda_entries to authenticated;
 
-
 -- ==================== 20261129000017_prestataires_articles.sql ====================
 -- =====================================================================
 -- BOHEMIA OS : articles des prestataires et commande par événement
@@ -3592,7 +3576,6 @@ end $$;
 revoke execute on function public.esl_copy_prices() from public, anon;
 drop trigger if exists t_esl_prices on public.event_service_lines;
 create trigger t_esl_prices after insert on public.event_service_lines for each row execute function public.esl_copy_prices();
-
 
 -- ==================== 20261129000018_commandes_impression.sql ====================
 -- =====================================================================
@@ -3709,7 +3692,6 @@ create policy "impression envoi" on storage.objects for insert to authenticated 
 drop policy if exists "impression suppression" on storage.objects;
 create policy "impression suppression" on storage.objects for delete to authenticated using (bucket_id = 'print-files' and public.can_order_print());
 
-
 -- ==================== 20261129000019_alertes_evenements.sql ====================
 -- =====================================================================
 -- BOHEMIA OS : alertes automatiques avant chaque événement
@@ -3818,7 +3800,6 @@ do $$ begin
   end if;
 end $$;
 
-
 -- ==================== 20261129000020_formules.sql ====================
 -- =====================================================================
 -- BOHEMIA OS : formules toutes prêtes (Bohemia Birthdays) pour faire un devis en 1 clic
@@ -3918,7 +3899,6 @@ update public.formulas f set supplier_id = s.id
 from public.suppliers s
 where f.supplier_id is null and f.made_by is not null and f.made_by not like 'Bohemia%'
   and s.name ilike split_part(f.made_by, ' ', 1) || '%';
-
 
 -- ==================== 20261130000021_prix_prestataires.sql ====================
 -- =====================================================================
@@ -4021,7 +4001,6 @@ begin
   end loop;
 end $$;
 
-
 -- ==================== 20261130000022_anniversaires_mouna_ateliers.sql ====================
 -- =====================================================================
 -- BOHEMIA OS : anniversaires « formule » ou « sur mesure », catalogue de Mouna, ateliers créatifs
@@ -4084,7 +4063,6 @@ begin
     end if;
   end loop;
 end $$;
-
 
 -- ==================== 20261201000023_catalogue_panneaux.sql ====================
 -- 23 · Catalogue des panneaux : 45 panneaux 3D gris (30 lettres A→P et A1→A14, 15 orientaux MDF)
@@ -4168,7 +4146,6 @@ from (values
   ('PAN-M14', 'Panneau MDF 14 — Niche festonnée rose et verte', 'arche à étagères', 'Rose et vert, papier peint fleuri', '/catalogue/panneaux/mdf-14.jpg')
 ) as v(code, name, shape, color, photo_path)
 where not exists (select 1 from public.stock_items s where upper(s.code) = upper(v.code));
-
 
 -- ==================== 20261201000024_catalogue_materiel.sql ====================
 -- 24 · Catalogue du matériel : tables, salons, estrades, déco, stands, chiffres & lettres, néons, panneaux
@@ -4297,3 +4274,102 @@ from (values
   ('NEO-12', 'Néon Congrats', 'Néons', 'Blanc chaud', 'Néon LED', 'à mesurer', '/catalogue/materiel/neo-12-1.jpg', '{}')
 ) as v(code, name, cat, color, material, dimensions, photo_path, photo_paths)
 where not exists (select 1 from public.stock_items s where upper(s.code) = upper(v.code));
+
+-- ==================== 20261201000025_chiffres_proprietaire.sql ====================
+-- =====================================================================
+-- BOHEMIA OS : les chiffres pour la propriétaire seule
+-- - « Voir les montants » (finance.view) = la propriétaire SEULE, même pas un autre compte admin.
+--   Factures, achats, paiements, prix d'achat, marges, TVA, contrats : elle seule.
+-- - Nouvelle permission « Faire les devis » (quotes.make) : Douae (et Ayman s'il existe)
+--   font les devis et voient leurs montants, rien d'autre en chiffres.
+-- - La propriétaire = le premier compte Direction (admin) créé. Rejouable sans risque.
+-- =====================================================================
+
+create table if not exists public.finance_owner (
+  employee_id uuid primary key references public.employees (id) on delete cascade
+);
+alter table public.finance_owner enable row level security;
+drop policy if exists finance_owner_read on public.finance_owner;
+create policy finance_owner_read on public.finance_owner for select to authenticated using (true);
+
+insert into public.finance_owner (employee_id)
+select id from public.employees
+where role = 'admin' and status = 'actif' and not exists (select 1 from public.finance_owner)
+order by created_at limit 1;
+
+-- finance.view : seulement la propriétaire. Le reste ne change pas.
+create or replace function public.has_perm(p text)
+returns boolean language sql stable security definer set search_path = public as $$
+  with me as (
+    select id, role from public.employees where user_id = auth.uid() and status = 'actif'
+  )
+  select coalesce((
+    select case
+      when p = 'finance.view' then exists (select 1 from public.finance_owner o where o.employee_id = me.id)
+      when me.role = 'admin' then true
+      else coalesce(
+        (select ep.granted from public.employee_permissions ep where ep.employee_id = me.id and ep.permission = p),
+        exists (select 1 from public.role_permissions rp where rp.role = me.role and rp.permission = p)
+      )
+    end
+    from me
+  ), false)
+$$;
+
+create or replace function public.emp_has_perm(p_emp uuid, p text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select case
+      when p = 'finance.view' then exists (select 1 from public.finance_owner o where o.employee_id = e.id)
+      when e.role = 'admin' then true
+      else coalesce(
+        (select ep.granted from public.employee_permissions ep where ep.employee_id = e.id and ep.permission = p),
+        exists (select 1 from public.role_permissions rp where rp.role = e.role and rp.permission = p))
+    end
+    from public.employees e where e.id = p_emp and e.status = 'actif'
+  ), false)
+$$;
+revoke execute on function public.emp_has_perm(uuid, text) from public, anon;
+
+-- Nouvelle permission : faire les devis
+insert into public.permissions (key, label, module, sort_order)
+values ('quotes.make', 'Faire les devis (voit les montants des devis seulement)', 'Finances', 56)
+on conflict (key) do nothing;
+update public.permissions set label = 'Tous les chiffres (propriétaire seule)' where key = 'finance.view';
+
+insert into public.employee_permissions (employee_id, permission, granted)
+select id, 'quotes.make', true from public.employees
+where status = 'actif' and (first_name ilike 'doua%' or first_name ilike 'ayman%')
+on conflict (employee_id, permission) do update set granted = true;
+
+-- Devis : propriétaire + « Faire les devis »
+drop policy if exists quotes_all on public.quotes;
+create policy quotes_all on public.quotes for all to authenticated
+  using (public.has_perm('finance.view') or public.has_perm('quotes.make'))
+  with check (public.has_perm('finance.view') or public.has_perm('quotes.make'));
+drop policy if exists qlines_all on public.quote_lines;
+create policy qlines_all on public.quote_lines for all to authenticated
+  using (public.has_perm('finance.view') or public.has_perm('quotes.make'))
+  with check (public.has_perm('finance.view') or public.has_perm('quotes.make'));
+
+-- Clients : visibles pour faire les devis
+drop policy if exists clients_read on public.clients;
+create policy clients_read on public.clients for select to authenticated
+  using (public.has_perm('clients.manage') or public.has_perm('events.manage') or public.has_perm('finance.view') or public.has_perm('quotes.make'));
+
+-- Formules : lecture pour faire un devis « depuis une formule » ; modification : propriétaire
+drop policy if exists formulas_all on public.formulas;
+drop policy if exists formulas_read on public.formulas;
+drop policy if exists formulas_write on public.formulas;
+create policy formulas_read on public.formulas for select to authenticated
+  using (public.has_perm('finance.view') or public.has_perm('quotes.make'));
+create policy formulas_write on public.formulas for all to authenticated
+  using (public.has_perm('finance.view')) with check (public.has_perm('finance.view'));
+
+-- Fichiers de devis signés (documents clients)
+drop policy if exists "documents clients lecture" on storage.objects;
+create policy "documents clients lecture" on storage.objects for select to authenticated
+  using (bucket_id = 'client-docs' and (public.has_perm('finance.view') or public.has_perm('quotes.make')));
+drop policy if exists "documents clients depot" on storage.objects;
+create policy "documents clients depot" on storage.objects for insert to authenticated
+  with check (bucket_id = 'client-docs' and (public.has_perm('finance.view') or public.has_perm('quotes.make')));

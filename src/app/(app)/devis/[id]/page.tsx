@@ -21,7 +21,8 @@ export const metadata = { title: "Devis" };
 
 export default async function QuotePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requirePerm("finance.view");
+  const s = await requirePerm(["finance.view", "quotes.make"]);
+  const owner = s.can("finance.view");
   const supabase = await createClient();
   const { data: q } = await supabase.from("quotes").select("*").eq("id", id).maybeSingle<Quote>();
   if (!q) notFound();
@@ -45,7 +46,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader eyebrow={<Link href="/devis" className="hover:underline">Devis & factures</Link>} title={`Devis ${q.number}`}
+      <PageHeader eyebrow={<Link href="/devis" className="hover:underline">{owner ? "Devis & factures" : "Devis"}</Link>} title={`Devis ${q.number}`}
         subtitle={<span className="flex flex-wrap items-center gap-2"><Badge tone={QUOTE_STATUS[q.status].tone}>{QUOTE_STATUS[q.status].label}</Badge>
           {event && <Link className="link" href={`/evenements/${event.id}`}>{event.name} · {formatDate(event.event_date)}</Link>}
           <span className="font-semibold tabular-nums">{formatMAD(q.total_mad)} TTC</span></span>}
@@ -68,14 +69,14 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
               <SubmitButton size="lg" variant="danger"><X className="h-4 w-4" /> Refusé</SubmitButton></ActionForm>
           </>}
           {q.status === "accepte" && <>
-            <p className="w-full text-sm text-ink-500">Accepté le {formatDate(q.decided_at?.slice(0, 10))}. Le montant est reporté sur l&apos;événement. Étape suivante : le contrat, puis les factures.</p>
-            <ActionForm action={makeContract}><input type="hidden" name="quote_id" value={id} />
+            <p className="w-full text-sm text-ink-500">Accepté le {formatDate(q.decided_at?.slice(0, 10))}. Le montant est reporté sur l&apos;événement.{owner ? " Étape suivante : le contrat, puis les factures." : " La propriétaire s'occupe du contrat et des factures."}</p>
+            {owner && <><ActionForm action={makeContract}><input type="hidden" name="quote_id" value={id} />
               <SubmitButton size="lg" variant="secondary"><FileSignature className="h-4 w-4" /> Créer le contrat</SubmitButton></ActionForm>
             <ActionForm action={makeInvoice} className="flex items-center gap-2"><input type="hidden" name="quote_id" value={id} /><input type="hidden" name="kind" value="acompte" />
               <Input name="pct" defaultValue={String(Number(q.deposit_pct))} inputMode="decimal" className="h-14 w-20 text-center" aria-label="Pourcentage d'acompte" />
               <SubmitButton size="lg" variant="secondary"><Receipt className="h-4 w-4" /> Facture d&apos;acompte (%)</SubmitButton></ActionForm>
             <ActionForm action={makeInvoice}><input type="hidden" name="quote_id" value={id} /><input type="hidden" name="kind" value={invoiced > 0 ? "solde" : "totale"} />
-              <SubmitButton size="lg" variant="secondary"><Receipt className="h-4 w-4" /> {invoiced > 0 ? "Facture de solde" : "Facture totale"}</SubmitButton></ActionForm>
+              <SubmitButton size="lg" variant="secondary"><Receipt className="h-4 w-4" /> {invoiced > 0 ? "Facture de solde" : "Facture totale"}</SubmitButton></ActionForm></>}
           </>}
           {(q.status === "refuse" || q.status === "envoye") && (
             <ActionForm action={setQuoteStatus}><input type="hidden" name="id" value={id} /><input type="hidden" name="status" value="brouillon" />

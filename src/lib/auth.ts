@@ -23,10 +23,11 @@ export const getSession = cache(async (): Promise<Session | null> => {
   const { data: employee } = await supabase.from("employees").select("*").eq("user_id", user.id).eq("status", "actif").maybeSingle<Employee>();
   if (!employee) return null;
 
-  const [{ data: rolePerms }, { data: overrides }, { data: managed }] = await Promise.all([
+  const [{ data: rolePerms }, { data: overrides }, { data: managed }, owners] = await Promise.all([
     supabase.from("role_permissions").select("permission").eq("role", employee.role),
     supabase.from("employee_permissions").select("permission, granted").eq("employee_id", employee.id),
     supabase.from("department_managers").select("department_id").eq("employee_id", employee.id),
+    supabase.from("finance_owner").select("employee_id"),
   ]);
 
   const perms = new Set<string>((rolePerms ?? []).map((r) => r.permission as string));
@@ -35,6 +36,9 @@ export const getSession = cache(async (): Promise<Session | null> => {
     else perms.delete(o.permission as string);
   }
   const isAdmin = employee.role === "admin";
+  // Tous les chiffres : la propriétaire seule (si la mise à jour SQL est installée ; sinon comme avant)
+  const ownerReady = !owners.error;
+  const isOwner = ownerReady ? (owners.data ?? []).some((o) => o.employee_id === employee.id) : isAdmin || perms.has("finance.view");
   return {
     userId: user.id,
     email: user.email ?? null,
@@ -42,7 +46,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
     isAdmin,
     perms,
     managedDepartmentIds: (managed ?? []).map((m) => m.department_id as string),
-    can: (p: string) => isAdmin || perms.has(p),
+    can: (p: string) => (p === "finance.view" ? isOwner : isAdmin || perms.has(p)),
   };
 });
 

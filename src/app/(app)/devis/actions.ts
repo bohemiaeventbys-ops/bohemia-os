@@ -10,9 +10,16 @@ import { CLIENT_DOCS_BUCKET, money2, type Company, type Quote } from "@/lib/clie
 import type { EventRow } from "@/lib/types";
 import { FORMULA_CATEGORIES, formulaLine, type Formula } from "@/lib/formulas";
 
+/** Tous les chiffres (factures, contrats, paiements) : la propriétaire seule. */
 async function guard() {
   const s = await requireSession();
-  if (!s.can("finance.view")) throw new Error("Réservé à la direction et à la commerciale.");
+  if (!s.can("finance.view")) throw new Error("Réservé à la propriétaire.");
+  return s;
+}
+/** Devis : la propriétaire, ou une personne qui a « Faire les devis ». */
+async function guardQuote() {
+  const s = await requireSession();
+  if (!s.can("finance.view") && !s.can("quotes.make")) throw new Error("Réservé à la propriétaire et aux personnes qui font les devis.");
   return s;
 }
 function num(v: string | null | undefined) {
@@ -26,7 +33,7 @@ function refresh(...paths: (string | null | undefined)[]) {
 }
 
 export async function createQuote(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  try { await guard(); } catch (e) { return { error: (e as Error).message }; }
+  try { await guardQuote(); } catch (e) { return { error: (e as Error).message }; }
   const supabase = await createClient();
   const eventId = str(fd, "event_id");
   let clientId = str(fd, "client_id");
@@ -122,7 +129,7 @@ async function linesFromFormulas(supabase: Awaited<ReturnType<typeof createClien
 }
 
 export async function attachQuoteFile(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  try { await guard(); } catch (e) { return { error: (e as Error).message }; }
+  try { await guardQuote(); } catch (e) { return { error: (e as Error).message }; }
   const id = str(fd, "id");
   if (!id) return { error: "Devis introuvable." };
   const supabase = await createClient();
@@ -135,7 +142,7 @@ export async function attachQuoteFile(_: ActionResult, fd: FormData): Promise<Ac
 
 /** Enregistre l'en-tête et toutes les lignes du devis (remplacement complet, simple et sûr). */
 export async function saveQuote(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  try { await guard(); } catch (e) { return { error: (e as Error).message }; }
+  try { await guardQuote(); } catch (e) { return { error: (e as Error).message }; }
   const id = str(fd, "id");
   if (!id) return { error: "Devis introuvable." };
   const supabase = await createClient();
@@ -175,7 +182,7 @@ export async function saveQuote(_: ActionResult, fd: FormData): Promise<ActionRe
 }
 
 export async function setQuoteStatus(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  try { await guard(); } catch (e) { return { error: (e as Error).message }; }
+  try { await guardQuote(); } catch (e) { return { error: (e as Error).message }; }
   const id = str(fd, "id");
   const status = str(fd, "status") as Quote["status"] | null;
   if (!id || !status || !["brouillon", "envoye", "accepte", "refuse", "annule"].includes(status)) return { error: "Action invalide." };
@@ -192,7 +199,7 @@ export async function setQuoteStatus(_: ActionResult, fd: FormData): Promise<Act
 }
 
 export async function duplicateQuote(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  try { await guard(); } catch (e) { return { error: (e as Error).message }; }
+  try { await guardQuote(); } catch (e) { return { error: (e as Error).message }; }
   const id = str(fd, "id");
   const supabase = await createClient();
   const { data: q } = await supabase.from("quotes").select("*").eq("id", id!).single<Quote>();

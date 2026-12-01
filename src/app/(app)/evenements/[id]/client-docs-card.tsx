@@ -11,10 +11,11 @@ import { INVOICE_KIND, INVOICE_STATUS, PROOF_STATUS, QUOTE_STATUS, type DesignPr
 export async function ClientDocsCard({ eventId, clientId, s }: { eventId: string; clientId: string | null; s: Session }) {
   const supabase = await createClient();
   const money = s.can("finance.view");
+  const doQuotes = money || s.can("quotes.make");
   const [{ data: client }, { data: proofs }, quotesRes, invoicesRes] = await Promise.all([
     clientId ? supabase.from("clients").select("id, name, phone").eq("id", clientId).maybeSingle<{ id: string; name: string; phone: string | null }>() : Promise.resolve({ data: null }),
     supabase.from("design_proofs").select("id, title, version, status").eq("event_id", eventId).neq("status", "annule").order("created_at", { ascending: false }).returns<Pick<DesignProof, "id" | "title" | "version" | "status">[]>(),
-    money ? supabase.from("quotes").select("id, number, title, status, total_mad").eq("event_id", eventId).order("created_at", { ascending: false }).returns<Pick<Quote, "id" | "number" | "title" | "status" | "total_mad">[]>() : Promise.resolve({ data: [] as Pick<Quote, "id" | "number" | "title" | "status" | "total_mad">[] }),
+    doQuotes ? supabase.from("quotes").select("id, number, title, status, total_mad").eq("event_id", eventId).order("created_at", { ascending: false }).returns<Pick<Quote, "id" | "number" | "title" | "status" | "total_mad">[]>() : Promise.resolve({ data: [] as Pick<Quote, "id" | "number" | "title" | "status" | "total_mad">[] }),
     money ? supabase.from("invoices").select("id, number, kind, status, total_mad, paid_mad").eq("event_id", eventId).order("created_at", { ascending: false }).returns<Pick<Invoice, "id" | "number" | "kind" | "status" | "total_mad" | "paid_mad">[]>() : Promise.resolve({ data: [] as Pick<Invoice, "id" | "number" | "kind" | "status" | "total_mad" | "paid_mad">[] }),
   ]);
   const quotes = quotesRes.data ?? [];
@@ -48,11 +49,11 @@ export async function ClientDocsCard({ eventId, clientId, s }: { eventId: string
           </ul>
         )}
 
-        {money && (
+        {doQuotes && (
           <div className="space-y-2 border-t border-line pt-4">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 font-semibold"><Receipt className="h-4 w-4 text-ochre-700" /> Devis & factures</span>
-              <span className="flex gap-2"><Link href={`/devis/nouveau?evenement=${eventId}`} className={buttonClass("primary", "sm")}><Plus className="h-3.5 w-3.5" /> Devis</Link><Link href={`/factures/nouvelle?evenement=${eventId}`} className={buttonClass("secondary", "sm")}><Plus className="h-3.5 w-3.5" /> Facture</Link></span>
+              <span className="flex items-center gap-2 font-semibold"><Receipt className="h-4 w-4 text-ochre-700" /> {money ? "Devis & factures" : "Devis"}</span>
+              <span className="flex gap-2"><Link href={`/devis/nouveau?evenement=${eventId}`} className={buttonClass("primary", "sm")}><Plus className="h-3.5 w-3.5" /> Devis</Link>{money && <Link href={`/factures/nouvelle?evenement=${eventId}`} className={buttonClass("secondary", "sm")}><Plus className="h-3.5 w-3.5" /> Facture</Link>}</span>
             </div>
             {quotes.length === 0 && invoices.length === 0 && <p className="text-ink-500">Pas encore de devis.</p>}
             {quotes.map((q) => (

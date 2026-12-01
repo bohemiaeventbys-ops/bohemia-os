@@ -19,14 +19,15 @@ export const metadata = { title: "Client" };
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const s = await requirePerm(["clients.manage", "events.manage", "finance.view"]);
+  const s = await requirePerm(["clients.manage", "events.manage", "finance.view", "quotes.make"]);
   const supabase = await createClient();
   const { data: c } = await supabase.from("clients").select("*").eq("id", id).maybeSingle<Client>();
   if (!c) notFound();
   const fin = s.can("finance.view");
+  const doQuotes = fin || s.can("quotes.make");
   const [{ data: ev }, { data: qu }, { data: inv }] = await Promise.all([
     supabase.from("events").select("*").eq("client_id", id).order("event_date", { ascending: false }),
-    fin ? supabase.from("quotes").select("*").eq("client_id", id).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+    doQuotes ? supabase.from("quotes").select("*").eq("client_id", id).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
     fin ? supabase.from("invoices").select("*").eq("client_id", id).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
   ]);
   const events = (ev ?? []) as EventRow[];
@@ -60,9 +61,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               </ul>
             )}
           </Card>
-          {fin && (
+          {doQuotes && (
             <Card>
-              <CardHeader icon={<FileText />} tone="ink" title="Devis et factures" subtitle="Confidentiel : Direction et commerciale" />
+              <CardHeader icon={<FileText />} tone="ink" title={fin ? "Devis et factures" : "Devis"} subtitle="Confidentiel" />
               {quotes.length + invoices.length === 0 ? <Empty title="Aucun document." /> : (
                 <ul className="divide-y divide-line">
                   {quotes.map((q) => (

@@ -15,7 +15,7 @@ export const metadata = { title: "Nouveau devis" };
 
 export default async function NewQuote({ searchParams }: { searchParams: Promise<{ evenement?: string; client?: string }> }) {
   const sp = await searchParams;
-  await requirePerm("finance.view");
+  await requirePerm(["finance.view", "quotes.make"]);
   const supabase = await createClient();
   const [{ data: ev }, { data: cl }, { data: fo }] = await Promise.all([
     supabase.from("events").select("id, name, event_date, client_id").gte("event_date", addDays(todayISO(), -30)).neq("status", "annule").order("event_date").limit(100),

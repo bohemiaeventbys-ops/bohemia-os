@@ -12,7 +12,7 @@ export const metadata = { title: "Devis" };
 
 export default async function PrintQuote({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requirePerm("finance.view");
+  await requirePerm(["finance.view", "quotes.make"]);
   const supabase = await createClient();
   const { data: q } = await supabase.from("quotes").select("*").eq("id", id).maybeSingle<Quote>();
   if (!q) notFound();

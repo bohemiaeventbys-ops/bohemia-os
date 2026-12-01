@@ -16,7 +16,7 @@ export const metadata = { title: "Clients" };
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const sp = await searchParams;
-  await requirePerm(["clients.manage", "events.manage", "finance.view"]);
+  await requirePerm(["clients.manage", "events.manage", "finance.view", "quotes.make"]);
   const supabase = await createClient();
   const [{ data }, { data: ev }] = await Promise.all([
     supabase.from("clients").select("*").order("created_at", { ascending: false }).limit(1000),

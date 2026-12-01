@@ -15,9 +15,10 @@ export const metadata = { title: "Devis & factures" };
 
 export default async function DocsPage({ searchParams }: { searchParams: Promise<{ vue?: string }> }) {
   const sp = await searchParams;
-  await requirePerm("finance.view");
+  const s = await requirePerm(["finance.view", "quotes.make"]);
+  const owner = s.can("finance.view");
   const supabase = await createClient();
-  const vue = sp.vue === "factures" || sp.vue === "encaisser" ? sp.vue : "devis";
+  const vue = owner && (sp.vue === "factures" || sp.vue === "encaisser") ? sp.vue : "devis";
   const [{ data: qu }, { data: inv }, { data: cl }, { data: ev }] = await Promise.all([
     supabase.from("quotes").select("*").order("created_at", { ascending: false }).limit(500),
     supabase.from("invoices").select("*").order("created_at", { ascending: false }).limit(500),
@@ -37,18 +38,18 @@ export default async function DocsPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHeader title="Devis & factures" subtitle="Confidentiel : visible par la Direction et la commerciale uniquement."
-        actions={<><ButtonLink href="/devis/nouveau" size="lg"><Plus className="h-5 w-5" /> Nouveau devis</ButtonLink><ButtonLink href="/factures/nouvelle" size="lg" variant="secondary"><Plus className="h-5 w-5" /> Nouvelle facture</ButtonLink><ButtonLink href="/formules" size="lg" variant="secondary">Formules et prix</ButtonLink></>} />
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+      <PageHeader title={owner ? "Devis & factures" : "Devis"} subtitle={owner ? "Confidentiel : vous seule voyez les factures et les encaissements." : "Vos devis. Les factures et les paiements sont réservés à la propriétaire."}
+        actions={<><ButtonLink href="/devis/nouveau" size="lg"><Plus className="h-5 w-5" /> Nouveau devis</ButtonLink>{owner && <><ButtonLink href="/factures/nouvelle" size="lg" variant="secondary"><Plus className="h-5 w-5" /> Nouvelle facture</ButtonLink><ButtonLink href="/formules" size="lg" variant="secondary">Formules et prix</ButtonLink></>}</>} />
+      {owner && <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <Stat label="Devis en attente de réponse" value={pending.length} tone="mist" icon={<FileText />} />
         <Stat label="Signé ce mois-ci" value={formatMAD(signed)} tone="sage" />
         <Stat label="Reste à encaisser" value={formatMAD(toCollect)} tone={toCollect > 0 ? "clay" : "sage"} />
-      </div>
-      <Tabs active={vue} items={[
+      </div>}
+      {owner && <Tabs active={vue} items={[
         { key: "devis", label: "Devis", href: "/devis", count: quotes.length },
         { key: "factures", label: "Factures", href: "/devis?vue=factures", count: invoices.length },
         { key: "encaisser", label: "À encaisser", href: "/devis?vue=encaisser", count: open.length },
-      ]} />
+      ]} />}
       {vue === "devis" && (
         <DataTable exportName="devis" empty="Aucun devis. Créez-le depuis un événement ou avec « Nouveau devis »."
           columns={[
