@@ -126,6 +126,7 @@ async function Inventory({ sp, all, cats, catMap }: { sp: SP; all: StockItem[]; 
                 </div>
                 <div className="space-y-1.5 p-3">
                   <p className="line-clamp-2 text-[15px] font-semibold leading-snug">{i.name}</p>
+                  {i.dimensions?.trim() && <p dir="ltr" className="inline-flex max-w-full items-center gap-1 truncate rounded-lg bg-olive-50 px-2 py-0.5 text-sm font-bold tabular-nums text-olive-800 ring-1 ring-olive-100">📏 {i.dimensions.trim()}</p>}
                   <p className="truncate text-xs text-ink-400">{c?.name ?? "Sans catégorie"}{i.location ? ` · ${i.location}` : ""}</p>
                   {(i.qty_repair > 0 || i.qty_broken > 0) && (
                     <div className="flex flex-wrap gap-1">

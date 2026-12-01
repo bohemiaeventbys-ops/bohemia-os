@@ -82,7 +82,7 @@ export async function CompactStock({ sp, all, cats, canManage }: { sp: SP; all: 
                 <tr key={i.id} className="hover:bg-sand-50">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <td className="w-12 px-2 py-1">{u ? <img src={u} alt="" loading="lazy" className="h-9 w-9 rounded-md object-cover" /> : <span className="block h-9 w-9 rounded-md bg-sand-100" />}</td>
-                  <td className="px-2 py-1"><Link href={`/stock/${i.id}`} className="font-semibold hover:underline">{i.name}</Link>{i.code && <span className="ms-2 font-mono text-xs text-ink-400">{i.code}</span>}</td>
+                  <td className="px-2 py-1"><Link href={`/stock/${i.id}`} className="font-semibold hover:underline">{i.name}</Link>{i.code && <span className="ms-2 font-mono text-xs text-ink-400">{i.code}</span>}{i.dimensions?.trim() && <span dir="ltr" className="ms-2 text-xs font-bold text-olive-800">📏 {i.dimensions.trim()}</span>}</td>
                   <td className="px-2 py-1 text-ink-500">{c ? label(c) : "—"}</td>
                   <td className="px-2 py-1 text-ink-500">{i.location ?? "—"}</td>
                   <td className="px-2 py-1 text-end tabular-nums">{total}</td>
