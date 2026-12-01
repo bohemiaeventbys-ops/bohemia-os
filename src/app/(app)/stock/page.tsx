@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Hammer, PackageCheck, Plus, Search, ShoppingCart, Truck, Undo2, Warehouse } from "lucide-react";
+import { Hammer, PackageCheck, Plus, Ruler, Search, ShoppingCart, Truck, Undo2, Warehouse } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
@@ -14,7 +14,7 @@ import { signedUrls } from "@/lib/storage";
 import { cn } from "@/lib/cn";
 import { addDays, diffDays, formatDayShort, todayISO } from "@/lib/dates";
 import { EVENT_TYPE } from "@/lib/labels";
-import { STOCK_BUCKET, isLow, type EventItem, type StockCategory, type StockItem } from "@/lib/stock";
+import { STOCK_BUCKET, isLow, needsMeasures, type EventItem, type StockCategory, type StockItem } from "@/lib/stock";
 import type { EventRow } from "@/lib/types";
 import { discardItem, repairedItem } from "./actions";
 import { CompactStock } from "./compact";
@@ -40,6 +40,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const all = (itemData ?? []) as StockItem[];
   const repairCount = all.filter((i) => i.qty_repair > 0 || i.qty_broken > 0).length;
   const low = all.filter(isLow);
+  const toMeasure = all.filter(needsMeasures).length;
 
   const tabs = [
     { key: "inventaire", label: "Inventaire", href: "/stock", count: all.length },
@@ -52,7 +53,10 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader title="Dépôt & Stock" subtitle="Tout le matériel, son état, et ce qui part sur chaque événement."
-        actions={canManage && <ButtonLink href="/stock/nouveau" size="lg"><Plus className="h-5 w-5" /> Ajouter un article</ButtonLink>} />
+        actions={<>
+          {canMove && toMeasure > 0 && <ButtonLink href="/stock/mesures" size="lg" variant="warning"><Ruler className="h-5 w-5" /> Mesures à prendre ({toMeasure})</ButtonLink>}
+          {canManage && <ButtonLink href="/stock/nouveau" size="lg"><Plus className="h-5 w-5" /> Ajouter un article</ButtonLink>}
+        </>} />
       <Tabs active={vue} items={tabs} />
       {vue === "inventaire" && <Inventory sp={sp} all={all} cats={cats} catMap={catMap} />}
       {vue === "compact" && <CompactStock sp={sp} all={all} cats={cats} canManage={canManage} />}
