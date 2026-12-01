@@ -10,6 +10,8 @@ export interface StockItem {
   qty_good: number; qty_repair: number; qty_broken: number; min_qty: number; location: string | null; dimensions: string | null;
   color: string | null; photo_path: string | null; notes: string | null; is_active: boolean; created_at: string; updated_at: string;
   code?: string | null; name_ar?: string | null; shape?: string | null; material?: string | null;
+  /** Photos en plus (carrousel), après la photo principale */
+  photo_paths?: string[];
 }
 export interface EventItem {
   id: string; event_id: string; item_id: string; qty: number; note: string | null; status: "reserve" | "prepare" | "charge" | "retourne";

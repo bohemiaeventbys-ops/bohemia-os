@@ -9,6 +9,7 @@ import { Empty } from "@/components/ui/empty";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Input } from "@/components/ui/field";
 import { PhotoInput } from "@/components/ui/photo-input";
+import { PhotoCarousel } from "@/components/ui/photo-carousel";
 import { NavIcon } from "@/components/layout/icon";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -41,8 +42,9 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const { data: evData } = evIds.length ? await supabase.from("events").select("*").in("id", evIds) : { data: [] };
   const events = new Map(((evData ?? []) as EventRow[]).map((e) => [e.id, e]));
   const people = new Map((staff ?? []).map((p) => [p.id, p]));
-  const urls = await signedUrls(supabase, STOCK_BUCKET, [item.photo_path, ...moves.map((m) => m.photo_path)]);
+  const urls = await signedUrls(supabase, STOCK_BUCKET, [item.photo_path, ...(item.photo_paths ?? []), ...moves.map((m) => m.photo_path)]);
   const photo = item.photo_path ? urls.get(item.photo_path) : undefined;
+  const gallery = [item.photo_path, ...(item.photo_paths ?? [])].map((p) => (p ? urls.get(p) : undefined)).filter((u): u is string => !!u);
   const canManage = s.can("stock.manage");
   const canMove = canManage || s.can("stock.move") || s.can("events.manage");
   const upcoming = lines.filter((l) => (events.get(l.event_id)?.event_date ?? "") >= addDays(today, -7))
@@ -62,9 +64,11 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         <div className="space-y-6 lg:col-span-2">
           <Card className="overflow-hidden">
             <div className={cn("aspect-[4/3] w-full", !photo && toneTile[cat?.color ?? "neutral"])}>
-              {photo
+              {gallery.length > 1
+                ? <PhotoCarousel urls={gallery} alt={item.name} />
+                : photo
                 // eslint-disable-next-line @next/next/no-img-element
-                ? <a href={photo} target="_blank" rel="noreferrer"><img src={photo} alt={item.name} className="h-full w-full object-cover" /></a>
+                ? <a href={photo} target="_blank" rel="noreferrer"><img src={photo} alt={item.name} className={cn("h-full w-full", photo.startsWith("/catalogue/") ? "bg-white object-contain" : "object-cover")} /></a>
                 : <span className="flex h-full w-full flex-col items-center justify-center gap-2 text-sm"><NavIcon name={cat?.icon ?? "box"} className="h-14 w-14 opacity-60" />Pas encore de photo</span>}
             </div>
             <div className="grid grid-cols-3 divide-x divide-line border-t border-line text-center">
