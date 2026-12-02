@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { getLang } from "@/lib/lang";
@@ -12,7 +12,9 @@ export const metadata: Metadata = {
   title: { default: "BOHEMIA OS", template: "%s · BOHEMIA OS" },
   description: "Plateforme de gestion interne de Bohemia Events",
   robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: "Bohemia", statusBarStyle: "default" },
 };
+export const viewport: Viewport = { themeColor: "#2E4434" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();

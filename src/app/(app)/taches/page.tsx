@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
+import { TaskItem } from "@/components/tasks/task-item";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { Empty } from "@/components/ui/empty";
 import { Select } from "@/components/ui/field";
@@ -49,6 +50,22 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     return `/taches?${p.toString()}`;
   };
   const open = all.filter((t) => OPEN_STATUSES.includes(t.status) || t.status === "a_verifier");
+
+  if (s.simple) {
+    const mine = vue === "terminees" ? list : sortTasks(all.filter((t) => OPEN_STATUSES.includes(t.status) || t.status === "a_verifier"));
+    return (
+      <>
+        <PageHeader title="Mes tâches" />
+        <Tabs active={vue === "terminees" ? "terminees" : "ouvertes"} items={[
+          { key: "ouvertes", label: "À faire", href: "/taches", count: open.length },
+          { key: "terminees", label: "Terminées", href: "/taches?vue=terminees" },
+        ]} />
+        <Card>{mine.length === 0 ? <Empty title={vue === "terminees" ? "Aucune tâche terminée." : "Rien à faire pour l'instant."} /> : (
+          <ul className="divide-y divide-line">{mine.map((t) => <TaskItem key={t.id} t={t} evName={evMap} />)}</ul>
+        )}</Card>
+      </>
+    );
+  }
 
   return (
     <>

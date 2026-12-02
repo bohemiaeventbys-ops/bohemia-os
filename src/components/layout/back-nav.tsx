@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, House, RotateCw } from "lucide-react";
 
 const KEY = "bo-nav";
 const read = (): string[] => { try { return JSON.parse(sessionStorage.getItem(KEY) ?? "[]"); } catch { return []; } };
@@ -15,7 +16,7 @@ const pathOf = (u: string) => u.split("?")[0];
  * Ramène à l'écran d'où l'on vient (liste, calendrier, « Cette semaine »…) avec ses filtres,
  * en sautant les formulaires et les sous-pages de l'écran actuel. Sinon : l'écran parent.
  */
-export function BackNav({ label }: { label: string }) {
+export function BackNav({ label, home = "/", homeLabel = "Accueil", restartLabel = "Recommencer" }: { label: string; home?: string; homeLabel?: string; restartLabel?: string }) {
   const pathname = usePathname();
   const search = useSearchParams();
   const router = useRouter();
@@ -27,7 +28,7 @@ export function BackNav({ label }: { label: string }) {
   }, [here]);
 
   const parts = pathname.split("/").filter(Boolean);
-  if (parts.length < 2) return null;
+  const atHome = pathname === home;
 
   function back() {
     const s = read();
@@ -39,12 +40,16 @@ export function BackNav({ label }: { label: string }) {
       router.push(u);
       return;
     }
-    router.push("/" + parts.slice(0, -1).join("/"));
+    router.push(parts.length > 1 ? "/" + parts.slice(0, -1).join("/") : home);
   }
 
+  if (atHome) return null;
+  const btn = "inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-paper px-4 text-[15px] font-bold text-ink ring-1 ring-line-strong hover:bg-sand-100";
   return (
-    <button type="button" onClick={back} className="mb-4 inline-flex h-11 items-center gap-2 rounded-xl bg-paper px-4 text-[15px] font-bold text-ink ring-1 ring-line-strong transition hover:bg-sand-100 active:scale-[0.98] print:hidden">
-      <ArrowLeft className="h-5 w-5 rtl:rotate-180" /> {label}
-    </button>
+    <div className="mb-4 flex flex-wrap gap-2 print:hidden">
+      {<button type="button" onClick={back} className={btn}><ArrowLeft className="h-5 w-5 rtl:rotate-180" /> {label}</button>}
+      {<Link href={home} className={btn} aria-label={homeLabel}><House className="h-5 w-5" /> <span className="max-sm:sr-only">{homeLabel}</span></Link>}
+      <button type="button" onClick={() => window.location.reload()} className={btn} aria-label={restartLabel}><RotateCw className="h-5 w-5" /> <span className="max-sm:sr-only">{restartLabel}</span></button>
+    </div>
   );
 }

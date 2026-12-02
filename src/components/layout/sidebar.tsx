@@ -34,7 +34,7 @@ export function Sidebar({ main, upcoming, bottom, unread }: { main: NavItem[]; u
   const pathname = usePathname();
   return (
     <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 print:!hidden lg:flex flex-col bg-olive-700 text-ivory">
-      <Link href="/" className="flex items-baseline gap-2 px-6 pb-6 pt-7">
+      <Link href="/semaine" className="flex items-baseline gap-2 px-6 pb-6 pt-7">
         <span className="font-display text-2xl font-semibold tracking-[0.14em] text-butter">BOHEMIA</span>
         <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-rose-300">OS</span>
       </Link>
@@ -55,13 +55,13 @@ export function Sidebar({ main, upcoming, bottom, unread }: { main: NavItem[]; u
 }
 
 /** Sur téléphone et tablette : grosse barre d'onglets en bas (4 raccourcis + « Plus »). */
-export function MobileNav({ main, bottom, unread, moreLabel = "Plus" }: { main: NavItem[]; bottom: NavItem[]; unread: number; moreLabel?: string }) {
+export function MobileNav({ main, bottom, unread, moreLabel = "Plus", keepOrder = false }: { main: NavItem[]; bottom: NavItem[]; unread: number; moreLabel?: string; keepOrder?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const SHORT: Record<string, string> = { dashboard: "Accueil", "ma-journee": "Ma journée", calendrier: "Agenda", evenements: "Événements", taches: "Tâches", equipe: "Équipe", pointage: "Pointage", stock: "Stock", conges: "Congés", achats: "Achats", fournisseurs: "Fournisseurs", clients: "Clients", devis: "Devis", tva: "TVA" };
-  const PRIORITY = ["semaine", "terrain", "dashboard", "ma-journee", "taches", "stock", "evenements", "calendrier", "conges", "pointage", "equipe"];
+  const PRIORITY = ["semaine", "evenements", "devis", "stock", "calendrier", "taches", "ma-journee", "terrain", "dashboard", "conges", "pointage", "equipe"];
   const rank = (k: string) => (PRIORITY.includes(k) ? PRIORITY.indexOf(k) : 99);
-  const sorted = [...main].sort((a, b) => rank(a.key) - rank(b.key));
+  const sorted = keepOrder ? main : [...main].sort((a, b) => rank(a.key) - rank(b.key));
   const visible = sorted.slice(0, 4);
   const rest = [...sorted.slice(4), ...bottom];
   const restActive = rest.some((i) => isActive(pathname, i.href));

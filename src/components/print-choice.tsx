@@ -10,8 +10,8 @@ export function PrintChoice({ eventId, className, compact, direction }: { eventI
   return (
     <details className={cn("group relative", className)}>
       <summary className={cn("flex cursor-pointer list-none items-center justify-center gap-2 rounded-xl bg-olive-700 font-bold text-white shadow-card transition hover:bg-olive-800 [&::-webkit-details-marker]:hidden",
-        compact ? "h-10 px-3 text-sm" : "min-h-12 px-5 text-[15px]")}>
-        <Printer className={compact ? "h-4 w-4" : "h-5 w-5"} /> Imprimer / PDF
+        compact ? "h-12 w-12 sm:w-auto sm:px-3 text-sm" : "min-h-12 px-5 text-[15px]")}>
+        <Printer className={compact ? "h-5 w-5" : "h-5 w-5"} /> <span className={compact ? "max-sm:sr-only" : undefined}>Imprimer / PDF</span>
       </summary>
       <div className="absolute end-0 z-20 mt-2 grid w-56 gap-1 rounded-2xl bg-paper p-2 shadow-pop ring-1 ring-line">
         {opts.map((o) => (

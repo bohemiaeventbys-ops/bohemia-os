@@ -16,7 +16,7 @@ import { addDays, formatDate, formatDayLong, formatDayShort, formatMinutes, hhmm
 import { DAY_STATUS, EVENT_TYPE, PRIORITY, TASK_STATUS } from "@/lib/labels";
 import { isDone, isOverdue, sortTasks } from "@/lib/tasks";
 import type { AttendanceDay, EventRow, NotificationRow, Task } from "@/lib/types";
-import { changeStatus } from "../taches/actions";
+import { TaskItem } from "@/components/tasks/task-item";
 
 export const metadata = { title: "Ma journée" };
 
@@ -58,10 +58,22 @@ export default async function MaJournee({ searchParams }: { searchParams: Promis
   const waiting = tasks.filter((t) => t.status === "a_verifier");
   const sched = scheduleFor(me, schedules, today);
 
+  const tiles = (
+      <div className={cn(s.simple ? "mt-8" : "mb-8", "grid grid-cols-2 gap-3 md:grid-cols-4")}>
+        <QuickTile href="/taches?vue=miennes" tone="sage" icon={<ListChecks />} label="Mes tâches" hint={`${tasks.length} en cours`} />
+        <QuickTile href="/conges?nouveau=1" tone="clay" icon={<Plane />} label="Demander un congé" hint="Congé, maladie, absence…" />
+        <QuickTile href="/pointage" tone="teal" icon={<Clock />} label="Mon pointage" hint="Mes heures" />
+        {s.can("stock.move") || s.can("stock.manage")
+          ? <QuickTile href="/stock?vue=sorties" tone="ochre" icon={<Warehouse />} label="Matériel" hint="À préparer, charger, faire revenir" />
+          : <QuickTile href="/calendrier" tone="mist" icon={<CalendarDays />} label="Calendrier" hint={`${events.length} événement(s) à venir`} />}
+      </div>
+
+  );
+
   return (
     <>
       {sp.acces === "refuse" && <p className="mb-6 rounded-lg bg-ochre-100 px-4 py-2.5 text-sm text-ochre-700">Cette page n&apos;est pas accessible avec votre profil.</p>}
-      <div className="mb-6 overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-rose-50 via-ivory to-ochre-50 px-6 py-6 sm:px-8">
+      <div className={cn("mb-6 overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-rose-50 via-ivory to-ochre-50 sm:px-8", s.simple ? "px-5 py-4" : "px-6 py-6")}>
         <p className="mb-1 text-sm font-medium text-rose-600">{formatDayLong(today)}</p>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl sm:text-5xl">Bonjour {me.first_name}</h1>
         <p className="mt-2 text-base text-ink-500">
@@ -76,24 +88,18 @@ export default async function MaJournee({ searchParams }: { searchParams: Promis
         </div>
       </div>
 
-      <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <QuickTile href="/taches?vue=miennes" tone="sage" icon={<ListChecks />} label="Mes tâches" hint={`${tasks.length} en cours`} />
-        <QuickTile href="/conges?nouveau=1" tone="clay" icon={<Plane />} label="Demander un congé" hint="Congé, maladie, absence…" />
-        <QuickTile href="/pointage" tone="teal" icon={<Clock />} label="Mon pointage" hint="Mes heures" />
-        {s.can("stock.move") || s.can("stock.manage")
-          ? <QuickTile href="/stock?vue=sorties" tone="ochre" icon={<Warehouse />} label="Matériel" hint="À préparer, charger, faire revenir" />
-          : <QuickTile href="/calendrier" tone="mist" icon={<CalendarDays />} label="Calendrier" hint={`${events.length} événement(s) à venir`} />}
-      </div>
-
+      {!s.simple && tiles}
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           {overdue.length > 0 && (
             <Section title="En retard" icon={<AlertTriangle />} tone="clay" tasks={overdue} evName={evName} alert />
           )}
           <Section title="Mes tâches du jour" icon={<Sun />} tone="ochre" tasks={todayTasks} evName={evName} empty="Aucune tâche planifiée aujourd'hui." />
-          {urgent.length > 0 && <Section title="Urgentes et prioritaires" icon={<Flame />} tone="rose" tasks={urgent} evName={evName} />}
-          <Section title="Cette semaine" icon={<CalendarDays />} tone="mist" tasks={upcoming} evName={evName} empty="Rien de planifié cette semaine." compact />
-          {waiting.length > 0 && <Section title="En attente de validation" icon={<Clock />} tone="plum" tasks={waiting} evName={evName} compact />}
+          {!s.simple && urgent.length > 0 && <Section title="Urgentes et prioritaires" icon={<Flame />} tone="rose" tasks={urgent} evName={evName} />}
+          {s.simple
+            ? (urgent.length + upcoming.length > 0 && <Section title="Les prochains jours" icon={<CalendarDays />} tone="mist" tasks={sortTasks([...urgent, ...upcoming])} evName={evName} compact />)
+            : <Section title="Cette semaine" icon={<CalendarDays />} tone="mist" tasks={upcoming} evName={evName} empty="Rien de planifié cette semaine." compact />}
+          {!s.simple && waiting.length > 0 && <Section title="En attente de validation" icon={<Clock />} tone="plum" tasks={waiting} evName={evName} compact />}
         </div>
 
         <div className="space-y-6">
@@ -112,7 +118,7 @@ export default async function MaJournee({ searchParams }: { searchParams: Promis
               </ul>
             )}
           </Card>
-          <Card>
+          {!s.simple && <Card>
             <CardHeader title="Mes notifications" icon={<Bell />} tone="clay" action={<Link href="/notifications" className="link text-xs">Tout voir</Link>} />
             {!notifs?.length ? <Empty title="Aucune notification non lue." /> : (
               <ul className="divide-y divide-line">
@@ -126,8 +132,8 @@ export default async function MaJournee({ searchParams }: { searchParams: Promis
                 ))}
               </ul>
             )}
-          </Card>
-          <Card>
+          </Card>}
+          {!s.simple && <Card>
             <CardHeader title="Mes documents" subtitle="Fichiers joints à mes tâches" icon={<FileText />} tone="mist" />
             {!docs?.length ? <Empty title="Aucun document." /> : (
               <ul className="divide-y divide-line">
@@ -139,9 +145,10 @@ export default async function MaJournee({ searchParams }: { searchParams: Promis
                 ))}
               </ul>
             )}
-          </Card>
+          </Card>}
         </div>
       </div>
+      {s.simple && tiles}
     </>
   );
 }
@@ -165,37 +172,5 @@ function Section({ title, icon, tone, tasks, evName, empty, alert, compact }: { 
         </ul>
       )}
     </Card>
-  );
-}
-
-function TaskItem({ t, evName, compact }: { t: Task; evName: Map<string, string>; compact?: boolean }) {
-  const late = isOverdue(t);
-  // Un seul gros bouton, la prochaine étape évidente : Commencer → J'ai terminé (ou Envoyer pour vérification)
-  const next = t.status === "en_cours"
-    ? t.requires_validation ? { s: "a_verifier", l: "Envoyer pour vérification", icon: <Send className="h-4 w-4" />, v: "warning" as const } : { s: "termine", l: "J'ai terminé", icon: <Check className="h-4 w-4" />, v: "success" as const }
-    : ["a_faire", "en_attente", "a_corriger", "bloque"].includes(t.status) ? { s: "en_cours", l: t.status === "a_faire" ? "Commencer" : "Reprendre", icon: <Play className="h-4 w-4" />, v: "primary" as const } : null;
-  return (
-    <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/taches/${t.id}`} className="text-[15px] font-semibold hover:underline">{t.title}</Link>
-          {t.priority !== "normale" && <Badge tone={PRIORITY[t.priority].tone} dot={false}>{PRIORITY[t.priority].label}</Badge>}
-          <Badge tone={TASK_STATUS[t.status].tone}>{TASK_STATUS[t.status].label}</Badge>
-        </div>
-        <p className="mt-1 text-[13px] text-ink-400">
-          {t.event_id && evName.get(t.event_id) ? <span className="font-medium text-rose-600">{evName.get(t.event_id)} · </span> : null}
-          {t.planned_time ? `À ${hhmm(t.planned_time)} · ` : ""}
-          <span className={late ? "font-semibold text-clay-700" : ""}>{t.due_date ? `Pour le ${formatDate(t.due_date)}${t.due_time ? ` ${hhmm(t.due_time)}` : ""}` : "Sans deadline"}</span>
-        </p>
-        {!compact && t.expected_result && <p className="mt-1.5 text-sm text-ink-500"><span className="text-ink-400">Résultat attendu :</span> {t.expected_result}</p>}
-        {t.status === "a_corriger" && <p className="mt-1 text-sm font-medium text-clay-700">Correction demandée : voir les commentaires.</p>}
-      </div>
-      {next && !isDone(t) && (
-        <ActionForm action={changeStatus}>
-          <input type="hidden" name="id" value={t.id} /><input type="hidden" name="status" value={next.s} />
-          <SubmitButton variant={next.v} className="w-full sm:w-auto">{next.icon}{next.l}</SubmitButton>
-        </ActionForm>
-      )}
-    </li>
   );
 }
