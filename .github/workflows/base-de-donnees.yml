@@ -1,0 +1,16 @@
+name: Base de données (mises à jour automatiques)
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", "scripts/apply-migrations.sh"]
+  workflow_dispatch:
+concurrency: { group: migrations, cancel-in-progress: false }
+jobs:
+  appliquer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Appliquer les nouvelles mises à jour dans Supabase
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: bash scripts/apply-migrations.sh
