@@ -19,7 +19,7 @@ export default async function ThemePage({ params }: { params: Promise<{ id: stri
   const s = await requireSession();
   const supabase = await createClient();
   const [{ data: t }, { data: ph }] = await Promise.all([
-    supabase.from("figurine_themes").select("id, name, created_by").eq("id", id).maybeSingle(),
+    supabase.from("figurine_themes").select("id, name, created_by, kind").eq("id", id).maybeSingle(),
     supabase.from("figurine_photos").select("id, path, caption, created_by").eq("theme_id", id).order("created_at", { ascending: false }),
   ]);
   if (!t) notFound();
@@ -30,9 +30,9 @@ export default async function ThemePage({ params }: { params: Promise<{ id: stri
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <div>
-        <Link href="/figurines" className="text-sm font-bold text-rose-700">← Tous les thèmes</Link>
-        <h1 className="text-3xl font-bold tracking-tight">🧸 {t.name}</h1>
-        <p className="text-base text-ink-500">{photos.length} photo{photos.length > 1 ? "s" : ""} de figurines</p>
+        <Link href={`/figurines?type=${t.kind ?? "theme"}`} className="text-sm font-bold text-rose-700">← Retour</Link>
+        <h1 className="text-3xl font-bold tracking-tight">{t.kind === "prenom" ? "🔤" : t.kind === "pancarte" ? "🪧" : "🧸"} {t.name}</h1>
+        <p className="text-base text-ink-500">{photos.length} photo{photos.length > 1 ? "s" : ""} </p>
       </div>
       <FigurineUpload themeId={id} />
       {photos.length === 0 ? <p className="rounded-2xl bg-paper p-6 text-center text-base text-ink-500 ring-1 ring-line">Pas encore de photo. Touchez « Ajouter des photos ».</p> : (
