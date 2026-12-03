@@ -24,6 +24,9 @@ export default async function ConnexionPage({ searchParams }: { searchParams: Pr
   const lang = await getLang();
   return (
     <BrandPanel title={t(lang, "login.title")} subtitle={t(lang, "login.subtitle")}>
+      {sp.erreur === "lien" && (
+        <p className="mb-5 rounded-lg bg-clay-50 px-3 py-2 text-sm text-clay-700">Ce lien ne marche plus. Redemandez-en un avec « Mot de passe oublié ? ».</p>
+      )}
       {sp.erreur === "compte" && (
         <p className="mb-5 rounded-lg bg-ochre-100 px-3 py-2 text-sm text-ochre-700">Votre compte n&apos;est relié à aucune fiche employé active. Contactez la direction.</p>
       )}
@@ -34,6 +37,7 @@ export default async function ConnexionPage({ searchParams }: { searchParams: Pr
         <Field label={t(lang, "login.password")}><Input name="password" type="password" autoComplete="current-password" required /></Field>
         <SubmitButton className="w-full" size="lg">{t(lang, "login.submit")}</SubmitButton>
       </ActionForm>
+      <p className="mt-4 text-center"><Link href="/mot-de-passe-oublie" className="link text-[15px] font-semibold">Mot de passe oublié ?</Link></p>
       {needsSetup && (
         <div className="mt-8 rounded-xl border border-line bg-paper p-4 text-sm text-ink-500">
           Première utilisation ? <Link href="/installation" className="link font-medium">Créer le compte Direction</Link>

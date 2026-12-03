@@ -26,11 +26,13 @@ export function Topbar({ employee, unread, photoUrl, lang = "fr" }: { employee: 
           {unread > 0 && <span className="absolute end-1 top-1 h-2 w-2 rounded-full bg-clay-500 ring-2 ring-ivory" />}
         </Link>
         <div className="flex items-center gap-3 sm:border-s sm:border-line sm:ps-4">
-          <Avatar person={employee} url={photoUrl} size={34} />
-          <div className="hidden leading-tight sm:block">
-            <p className="text-sm font-medium text-ink">{fullName(employee)}</p>
-            <p className="text-xs text-ink-400">{employee.job_title ?? ROLE[employee.role]}</p>
-          </div>
+          <Link href="/profil" className="flex items-center gap-3 rounded-xl" aria-label="Mon profil">
+            <Avatar person={employee} url={photoUrl} size={34} />
+            <div className="hidden leading-tight sm:block">
+              <p className="text-sm font-medium text-ink">{fullName(employee)}</p>
+              <p className="text-xs text-ink-400">{employee.job_title ?? ROLE[employee.role]}</p>
+            </div>
+          </Link>
           <form action={signOut}>
             <button className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-medium text-ink-400 transition hover:bg-sand-100 hover:text-ink" title="Se déconnecter">
               <LogOut className="h-4 w-4" strokeWidth={1.8} /> <span className="hidden sm:inline">{t(lang, "top.logout")}</span>

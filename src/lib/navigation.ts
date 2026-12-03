@@ -62,7 +62,10 @@ export function buildNav(s: Session, lang: Lang = "fr") {
     ? Object.entries(UPCOMING).map(([key, u]) => ({ key, label: u.label, href: `/modules/${key}`, icon: u.icon, phase: u.phase }))
     : [];
 
-  const bottom: NavItem[] = [{ key: "notifications", label: "Notifications", href: "/notifications", icon: "bell", tone: "clay" }];
+  const bottom: NavItem[] = [
+    { key: "profil", label: "Mon profil", href: "/profil", icon: "users", tone: "rose" },
+    { key: "notifications", label: "Notifications", href: "/notifications", icon: "bell", tone: "clay" },
+  ];
   if (s.can("settings.manage") || s.can("audit.view")) bottom.push({ key: "parametres", label: "Paramètres", href: "/parametres", icon: "settings", tone: "neutral" });
   const tr = (i: NavItem): NavItem => {
     const own = i.label === "Mes tâches" ? "nav.mes-taches" : i.label === "Mon pointage" ? "nav.mon-pointage" : i.label === "Mes congés" ? "nav.mes-conges" : `nav.${i.key}`;

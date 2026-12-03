@@ -18,6 +18,7 @@ import { OPEN_STATUSES, PRIORITY, ROLE, TASK_STATUS } from "@/lib/labels";
 import type { AttendanceDay, Employee, Task } from "@/lib/types";
 import { EmployeeFields } from "../employee-form";
 import { PrivateCard, type EmployeePrivate } from "../private-card";
+import { listEmployeeDocs } from "@/lib/employee-docs";
 import { createAccount, resetPassword, revokeAccount, saveAccess, setPin, updateEmployee, uploadPhoto } from "../actions";
 
 export default async function EmployeePage({ params }: { params: Promise<{ id: string }> }) {
@@ -40,6 +41,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
   ]);
   const urls = await signedUrls(supabase, "avatars", [e.photo_path]);
   const { data: priv } = s.isAdmin ? await supabase.from("employee_private").select("*").eq("employee_id", id).maybeSingle<EmployeePrivate>() : { data: null };
+  const docs = s.isAdmin ? await listEmployeeDocs(id) : [];
   const canEdit = s.can("employees.manage");
   const dept = departments.find((d) => d.id === e.department_id);
   const monthDays = (days ?? []) as AttendanceDay[];
@@ -82,6 +84,20 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
           </Card>
 
           {s.isAdmin && <PrivateCard id={e.id} p={priv} />}
+          {s.isAdmin && (
+            <Card>
+              <CardHeader title="Contrat et papiers" subtitle="Envoyés par l'employé depuis « Mon profil »" />
+              {docs.length === 0 ? <Empty title="Aucun document pour l'instant." /> : (
+                <ul className="divide-y divide-line">
+                  {docs.map((d) => (
+                    <li key={d.name}><a href={d.url ?? "#"} target="_blank" rel="noreferrer" className="flex items-center justify-between px-5 py-3 font-semibold hover:bg-sand-50">
+                      <span>{d.kind}</span><span className="text-sm font-normal text-ink-400">{d.date}</span>
+                    </a></li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
 
           <Card>
             <CardHeader title="Tâches en cours" subtitle={`${tasks?.length ?? 0} tâche(s) ouverte(s)`} action={<Link href={`/taches?responsable=${e.id}`} className="link text-xs">Toutes ses tâches</Link>} />

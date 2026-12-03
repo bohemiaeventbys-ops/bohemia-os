@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
-const PUBLIC_PATHS = ["/connexion", "/installation", "/kiosque", "/validation"];
+const PUBLIC_PATHS = ["/connexion", "/installation", "/kiosque", "/validation", "/mot-de-passe-oublie", "/auth"];
 const MOBILE_UA = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|webOS|BlackBerry/i;
 
 export async function middleware(request: NextRequest) {
@@ -44,6 +44,12 @@ export async function middleware(request: NextRequest) {
     user = null; // Supabase injoignable : on traite comme « non connecté ».
   }
 
+  // Lien « mot de passe oublié » renvoyé sur l'accueil : on le fait suivre
+  if (pathname === "/" && request.nextUrl.searchParams.get("code")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/retour";
+    return NextResponse.redirect(url);
+  }
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/")) || pathname === "/pointage-ordinateur";
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
