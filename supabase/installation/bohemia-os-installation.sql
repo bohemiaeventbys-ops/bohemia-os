@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (30 fichiers).
+-- Généré à partir de supabase/migrations/ (31 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -4600,3 +4600,14 @@ drop policy if exists web_orders_update on public.web_orders;
 create policy web_orders_update on public.web_orders for update to authenticated
   using (public.has_perm('finance.view') or public.has_perm('quotes.make') or public.has_perm('events.manage'))
   with check (public.has_perm('finance.view') or public.has_perm('quotes.make') or public.has_perm('events.manage'));
+
+-- ==================== 20261203000031_agenda_types.sql ====================
+-- =====================================================================
+-- BOHEMIA OS : plus de sortes d'entrées dans l'agenda (chacune sa couleur)
+-- rendez-vous, visite repérage, sortie pour achat, livraison, appel, rappel, note.
+-- Rejouable sans risque.
+-- =====================================================================
+alter table public.agenda_entries drop constraint if exists agenda_entries_kind_check;
+alter table public.agenda_entries add constraint agenda_entries_kind_check
+  check (kind in ('rdv', 'reperage', 'achat', 'livraison', 'appel', 'rappel', 'note'));
+alter table public.agenda_entries add column if not exists place text check (place is null or length(place) <= 200);

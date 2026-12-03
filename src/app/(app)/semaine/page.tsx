@@ -3,12 +3,18 @@ import { PrintChoice } from "@/components/print-choice";
 import { ChevronLeft, ChevronRight, FileText, ListChecks, MapPin, Users } from "lucide-react";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { addDays, addMonths, endOfMonth, startOfMonth, startOfWeek, toLocalISODate, toLocalTime, todayISO, isValidISODate } from "@/lib/dates";
+import { addDays, addMonths, endOfMonth, startOfMonth, startOfWeek, toLocalISODate, toLocalTime, todayISO, isValidISODate, hhmm } from "@/lib/dates";
 import { getLang } from "@/lib/lang";
 import { ROLES, type Assignment, type RoleKey } from "@/lib/team";
 import type { EventRow, Task } from "@/lib/types";
 import { DONE_STATUSES, EVENT_TYPE } from "@/lib/labels";
 import { cn } from "@/lib/cn";
+import { AGENDA_KINDS, AGENDA_STYLE, type AgendaKind } from "@/lib/agenda";
+import { ActionForm, SubmitButton } from "@/components/ui/action-form";
+import { Input, Textarea } from "@/components/ui/field";
+import { addAgenda, deleteAgenda } from "../calendrier/actions";
+
+type Agenda = { id: string; day: string; start_time: string | null; end_time: string | null; kind: AgendaKind; title: string; details: string | null; phone: string | null; place?: string | null; created_by: string | null };
 
 export const metadata = { title: "Agenda" };
 export const dynamic = "force-dynamic";
@@ -39,11 +45,14 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
   const supabase = await createClient();
 
   const seesAll = s.isAdmin || s.can("events.manage") || s.can("stock.move") || s.can("stock.manage");
-  const [{ data: evData }, { data: mineData }, { data: myTasks }] = await Promise.all([
+  const [{ data: evData }, { data: mineData }, { data: myTasks }, { data: agData }] = await Promise.all([
     supabase.from("events").select("*").gte("event_date", addDays(monday, -1)).lte("event_date", addDays(sunday, 1)).not("status", "in", "(annule,prospect)").order("event_date"),
     supabase.from("event_assignments").select("*").eq("employee_id", s.employee.id),
     supabase.from("tasks").select("id, status, planned_date, due_date").eq("assignee_id", s.employee.id).not("status", "in", `(${DONE_STATUSES.join(",")})`).limit(200),
+    supabase.from("agenda_entries").select("*").gte("day", monday).lte("day", sunday).order("start_time", { nullsFirst: true }).limit(1000),
   ]);
+  const agenda = ((agData ?? []) as Agenda[]).filter((a) => a.kind in AGENDA_STYLE);
+  const agOn = (d: string) => agenda.filter((a) => a.day === d);
   const tasksNow = ((myTasks ?? []) as Pick<Task, "id" | "status" | "planned_date" | "due_date">[])
     .filter((t) => (t.planned_date ?? t.due_date ?? "9999") <= today).length;
   const mine = (mineData ?? []) as Assignment[];
@@ -94,7 +103,7 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
   const dayLabel = (d: string) => new Intl.DateTimeFormat(ar ? "ar-MA" : "fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(d + "T12:00:00Z"));
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-5xl space-y-4">
       {sp.acces === "refuse" && <p className="rounded-xl bg-clay-50 px-4 py-2.5 text-sm text-clay-700">Cette page n&apos;est pas accessible avec votre profil.</p>}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-olive-700 via-olive-700 to-plum-700 px-5 py-5 text-ivory shadow-pop sm:px-8">
         <span aria-hidden className="absolute -end-12 -top-16 h-40 w-40 rounded-full bg-rose-300/20" />
@@ -113,37 +122,87 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
         </Link>
       )}
 
-      {/* Le calendrier du mois */}
-      <section className="rounded-3xl bg-paper p-3 shadow-card ring-1 ring-line sm:p-5">
-        <div className="mb-3 flex items-center justify-between gap-2" dir="ltr">
-          <Link href={href({ du: addMonths(first, -1) })} className="grid h-12 w-12 place-items-center rounded-2xl bg-sand-100" aria-label="Mois précédent"><ChevronLeft className="h-6 w-6" /></Link>
+      {/* Le calendrier du mois : semaines × jours, une couleur par sorte */}
+      <section className="overflow-hidden rounded-3xl bg-paper shadow-card ring-1 ring-line">
+        <div className="flex items-center justify-between gap-2 bg-rose-50 px-3 py-3 sm:px-5" dir="ltr">
+          <Link href={href({ du: addMonths(first, -1) })} className="grid h-12 w-12 place-items-center rounded-2xl bg-white ring-1 ring-rose-200" aria-label="Mois précédent"><ChevronLeft className="h-6 w-6" /></Link>
           <div className="text-center">
-            <p className="text-xl font-bold capitalize">{monthName}</p>
+            <p className="text-2xl font-bold capitalize text-rose-700">{monthName}</p>
             {!isThisMonth && <Link href="/semaine" className="text-sm font-semibold text-rose-700 underline">{ar ? "رجع لهاد الشهر" : "Revenir à ce mois"}</Link>}
           </div>
-          <Link href={href({ du: addMonths(first, 1) })} className="grid h-12 w-12 place-items-center rounded-2xl bg-sand-100" aria-label="Mois suivant"><ChevronRight className="h-6 w-6" /></Link>
+          <Link href={href({ du: addMonths(first, 1) })} className="grid h-12 w-12 place-items-center rounded-2xl bg-white ring-1 ring-rose-200" aria-label="Mois suivant"><ChevronRight className="h-6 w-6" /></Link>
         </div>
-        <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-ink-400">{WEEK.map((w, i) => <span key={i} className="py-1">{w}</span>)}</div>
-        <div className="grid grid-cols-7 gap-1">
-          {gridDays.map((d) => {
-            const inMonth = d >= first && d <= last;
-            const evs = evsOn(d);
-            const isToday = d === today;
-            const isPicked = d === picked;
-            return (
-              <Link key={d} href={href({ du: first, jour: d }) + "#jour"} scroll={false}
-                className={cn("flex min-h-[64px] min-w-0 flex-col gap-0.5 rounded-xl p-1 text-start ring-1 sm:min-h-[92px] sm:p-1.5",
-                  isPicked ? "bg-white ring-2 ring-olive-700" : "bg-white/60 ring-line", !inMonth && "opacity-40")}>
-                <span className={cn("grid h-6 w-6 place-items-center rounded-full text-[13px] font-bold tabular-nums", isToday ? "bg-rose-500 text-white" : "text-ink")}>{dayNum(d)}</span>
-                {evs.slice(0, 2).map((e) => (
-                  <span key={e.id} className="truncate rounded-md px-1 text-[10px] font-semibold leading-4 text-white sm:text-[11px]" style={{ background: TYPE_COLOR[e.event_type] ?? TYPE_COLOR.autre }}>{e.name}</span>
-                ))}
-                {evs.length > 2 && <span className="text-[10px] font-bold text-ink-500">+{evs.length - 2}</span>}
-              </Link>
-            );
-          })}
+
+        {/* Les couleurs */}
+        <div className="flex flex-wrap gap-1.5 border-b border-line px-3 py-2.5 sm:px-5">
+          <span className="rounded-full bg-rose-500 px-2.5 py-1 text-xs font-bold text-white">🎉 Événement</span>
+          {AGENDA_KINDS.filter((k) => k !== "note").map((k) => <span key={k} className={cn("rounded-full px-2.5 py-1 text-xs font-bold", AGENDA_STYLE[k].pill)}>{AGENDA_STYLE[k].emoji} {AGENDA_STYLE[k].label}</span>)}
+        </div>
+
+        <div className="p-1.5 sm:p-3">
+          <div className="grid grid-cols-[1.4rem_repeat(7,minmax(0,1fr))] gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line sm:grid-cols-[3.2rem_repeat(7,minmax(0,1fr))]">
+            <span className="bg-rose-100" />
+            {(ar ? WEEK : ["LUN", "MAR", "MER", "JEU", "VEN", "SAM", "DIM"]).map((w, i) => <span key={i} className="bg-rose-100 py-2 text-center text-[10px] font-bold tracking-wide text-rose-700 sm:text-xs">{w}</span>)}
+            {Array.from({ length: gridDays.length / 7 }, (_, wk) => (
+              <div key={wk} className="contents">
+                <span className="grid place-items-center bg-rose-50 text-[9px] font-bold text-rose-700 [writing-mode:vertical-rl] sm:text-[11px] sm:[writing-mode:horizontal-tb]">{ar ? `أ${wk + 1}` : `SEM ${wk + 1}`}</span>
+                {gridDays.slice(wk * 7, wk * 7 + 7).map((d) => {
+                  const inMonth = d >= first && d <= last;
+                  const evs = evsOn(d);
+                  const ags = agOn(d);
+                  const all = evs.length + ags.length;
+                  const isToday = d === today;
+                  const isPicked = d === picked;
+                  return (
+                    <Link key={d} href={href({ du: first, jour: d }) + "#jour"} scroll={false}
+                      className={cn("flex min-h-[76px] min-w-0 flex-col gap-0.5 p-0.5 text-start sm:min-h-[104px] sm:gap-1 sm:p-1.5",
+                        isPicked ? "bg-white ring-2 ring-inset ring-rose-500" : "bg-white", !inMonth && "bg-sand-50 opacity-50")}>
+                      <span className={cn("grid h-6 w-6 place-items-center rounded-full text-[12px] font-bold tabular-nums", isToday ? "bg-rose-500 text-white" : "text-ink")}>{dayNum(d)}</span>
+                      {evs.slice(0, 2).map((e) => (
+                        <span key={e.id} className="block min-w-0 rounded-md bg-rose-500 px-1 py-0.5 text-white sm:rounded-lg sm:px-1.5 sm:py-1">
+                          <span className="hidden text-[10px] font-bold uppercase leading-3 opacity-90 sm:block">{TYPE_EMOJI[e.event_type] ?? "✨"} {EVENT_TYPE[e.event_type] ?? ""}</span>
+                          <span className="block truncate text-[9px] font-bold leading-3 sm:text-[11px] sm:leading-4"><span className="sm:hidden">{TYPE_EMOJI[e.event_type] ?? "✨"}</span>{e.name}</span>
+                        </span>
+                      ))}
+                      {ags.slice(0, Math.max(0, 3 - Math.min(2, evs.length))).map((a) => (
+                        <span key={a.id} className={cn("block min-w-0 rounded-md px-1 py-0.5 sm:rounded-lg sm:px-1.5 sm:py-1", AGENDA_STYLE[a.kind].pill)}>
+                          <span className="hidden text-[10px] font-bold leading-3 sm:block">{AGENDA_STYLE[a.kind].emoji} {AGENDA_STYLE[a.kind].short}</span>
+                          <span className="block truncate text-[9px] font-semibold leading-3 sm:text-[11px] sm:leading-4"><span className="sm:hidden">{AGENDA_STYLE[a.kind].emoji}</span>{a.title}</span>
+                        </span>
+                      ))}
+                      {all > 3 && <span className="text-[9px] font-bold text-rose-700 sm:text-[11px]">+{all - 3}</span>}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </div>
       </section>
+
+      {/* Ajouter au calendrier */}
+      <details id="ajouter" className="scroll-mt-20 rounded-3xl bg-white shadow-card ring-2 ring-rose-300">
+        <summary className="flex cursor-pointer list-none items-center justify-center gap-2 px-5 py-4 text-lg font-bold text-rose-700">＋ {ar ? "زيد فالأجندة" : "Ajouter au calendrier"}</summary>
+        <ActionForm action={addAgenda} resetOnSuccess className="space-y-3 border-t border-rose-200 p-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {AGENDA_KINDS.map((k, i) => (
+              <label key={k} className={cn("flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl px-2 text-center text-base font-bold ring-1 ring-line has-[:checked]:ring-4 has-[:checked]:ring-ink", AGENDA_STYLE[k].pill)}>
+                <input type="radio" name="kind" value={k} defaultChecked={i === 0} className="sr-only" /><span className="text-xl">{AGENDA_STYLE[k].emoji}</span>{AGENDA_STYLE[k].label}
+              </label>
+            ))}
+          </div>
+          <Input name="title" required placeholder="Quoi ? ex. Repérage salle Mme Alami" className="h-12 text-base" />
+          <Input name="day" type="date" defaultValue={picked} required className="h-12 text-base" aria-label="Jour" />
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-sm font-semibold text-ink-600">Début<Input name="start_time" type="time" className="mt-1 h-12" /></label>
+            <label className="text-sm font-semibold text-ink-600">Fin<Input name="end_time" type="time" className="mt-1 h-12" /></label>
+          </div>
+          <Input name="place" placeholder="Où ? (facultatif)" className="h-12 text-base" />
+          <Input name="phone" type="tel" inputMode="tel" placeholder="Téléphone (facultatif)" className="h-12 text-base" />
+          <Textarea name="details" rows={2} placeholder="Détails (facultatif)" />
+          <SubmitButton size="lg" className="w-full">Ajouter</SubmitButton>
+        </ActionForm>
+      </details>
 
       {/* Le jour touché */}
       <section id="jour" className="scroll-mt-20 rounded-3xl bg-rose-50 p-4 ring-1 ring-rose-200">
@@ -168,8 +227,29 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
             })}
           </ul>
         )}
-        {pickedEvents.length === 0 ? <p className="text-ink-500">{ar ? "ما كاين حتى حفلة" : "Aucun événement ce jour-là."}</p>
+        {pickedEvents.length === 0 && agOn(picked).length === 0 ? <p className="text-ink-500">{ar ? "ما كاين والو" : "Rien ce jour-là."}</p>
           : <ul className="space-y-2.5">{pickedEvents.map((e) => <EventCard key={e.id} e={e} />)}</ul>}
+        {agOn(picked).length > 0 && (
+          <ul className="mt-2.5 space-y-2">
+            {agOn(picked).map((a) => {
+              const st = AGENDA_STYLE[a.kind];
+              return (
+                <li key={a.id} className="flex items-center gap-3 rounded-2xl bg-white px-3 py-3 shadow-card ring-1 ring-line" style={{ borderInlineStart: `6px solid ${st.color}` }}>
+                  <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-2xl", st.pill)} aria-hidden>{st.emoji}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[17px] font-bold leading-tight" dir="auto">{a.title}</span>
+                    <span className="block text-sm text-ink-500"><b style={{ color: st.color }}>{st.label}</b>{a.start_time ? ` · ${hhmm(a.start_time)}${a.end_time ? `–${hhmm(a.end_time)}` : ""}` : ""}{a.place ? ` · ${a.place}` : ""}</span>
+                    {a.details && <span className="block text-sm text-ink-600" dir="auto">{a.details}</span>}
+                    {a.phone && <a href={`tel:${a.phone.replace(/\s/g, "")}`} className="text-sm font-semibold text-mist-700 underline">{a.phone}</a>}
+                  </span>
+                  {(a.created_by === s.employee.id || s.isAdmin) && (
+                    <ActionForm action={deleteAgenda}><input type="hidden" name="id" value={a.id} /><button className="rounded-lg px-2 py-1 text-xs font-semibold text-ink-400 underline">Supprimer</button></ActionForm>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       {upcoming.length > 0 && (

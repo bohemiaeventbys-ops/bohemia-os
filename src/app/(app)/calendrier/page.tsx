@@ -17,7 +17,7 @@ import type { EventRow, LeaveRequest, Task } from "@/lib/types";
 
 export const metadata = { title: "Calendrier" };
 
-type Kind = "evenement" | "livraison" | "installation" | "demontage" | "impression" | "tache" | "conge" | "rdv" | "appel" | "note" | "rappel";
+type Kind = "evenement" | "livraison" | "installation" | "demontage" | "impression" | "tache" | "conge" | "rdv" | "appel" | "note" | "rappel" | "reperage" | "achat";
 interface Item { date: string; time?: string; end?: string; kind: Kind; title: string; href?: string; meta?: string; agendaId?: string; canDelete?: boolean; phone?: string | null; color: string }
 type SP = { vue?: string; date?: string; employe?: string; departement?: string; type?: string; statut?: string; afficher?: string };
 
@@ -28,10 +28,12 @@ const KIND_STYLE: Record<Kind, { label: string; cls: string }> = {
   demontage: { label: "Démontage", cls: "bg-plum-100 text-plum-700" },
   tache: { label: "Tâche", cls: "bg-sage-50 text-sage-700 border border-sage-200" },
   conge: { label: "Congé", cls: "bg-mist-100 text-mist-700" },
-  rdv: { label: "Rendez-vous", cls: "bg-olive-100 text-olive-800" },
-  appel: { label: "Appel", cls: "bg-clay-100 text-clay-700" },
+  rdv: { label: "Rendez-vous", cls: "bg-mist-100 text-mist-700" },
+  reperage: { label: "Visite repérage", cls: "bg-teal-100 text-teal-700" },
+  achat: { label: "Sortie achat", cls: "bg-ochre-100 text-ochre-700" },
+  appel: { label: "Appel", cls: "bg-plum-100 text-plum-700" },
   note: { label: "Note", cls: "bg-sand-200 text-ink-600" },
-  rappel: { label: "Rappel", cls: "bg-ochre-200 text-ochre-700" },
+  rappel: { label: "Rappel", cls: "bg-clay-100 text-clay-700" },
   impression: { label: "Impression", cls: "bg-plum-100 text-plum-700" },
 };
 /** Couleurs franches, comme Google Agenda : une couleur par type d'événement, une par sorte d'élément. Jamais de jaune. */
@@ -41,9 +43,9 @@ const TYPE_COLOR: Record<string, string> = {
 };
 const KIND_COLOR: Record<Kind, string> = {
   evenement: "#A8577A", livraison: "#4D7667", installation: "#7A8F6A", demontage: "#736D91", impression: "#55657C",
-  tache: "#647957", conge: "#8799B0", rdv: "#2E4434", appel: "#C98F84", note: "#9C978A", rappel: "#8C5A51",
+  tache: "#647957", conge: "#8799B0", rdv: "#3B6FC0", appel: "#5058C4", note: "#8D948F", rappel: "#C4392C", reperage: "#17857C", achat: "#7452B8",
 };
-const AGENDA_KINDS = ["rdv", "appel", "note", "rappel"] as const;
+const AGENDA_KINDS = ["rdv", "reperage", "achat", "livraison", "appel", "rappel", "note"] as const;
 const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -284,7 +286,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             const start = startOfWeek(first);
             const days = Array.from({ length: 42 }, (_, i) => addDays(start, i));
             const inMonth = items.filter((i) => i.date.slice(0, 7) === first.slice(0, 7));
-            const main = inMonth.filter((i) => i.kind === "evenement" || i.kind === "rdv" || i.kind === "appel" || i.kind === "conge" || i.kind === "rappel");
+            const main = inMonth.filter((i) => i.kind === "evenement" || i.kind === "rdv" || i.kind === "appel" || i.kind === "conge" || i.kind === "rappel" || i.kind === "reperage" || i.kind === "achat");
             const count = inMonth.filter((i) => i.kind === "evenement").length;
             return (
               <div key={m} className={cn("card p-1.5 sm:p-3", first.slice(0, 7) === today.slice(0, 7) && "ring-2 ring-ink/30")}>

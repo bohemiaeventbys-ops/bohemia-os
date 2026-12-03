@@ -7,14 +7,14 @@ const config: Config = {
     extend: {
       colors: {
         // Palette Bohemia (28 nov) : Forest, Spring, Blueberry, Rose, Sage, Lavande sur fond clair (jamais de jaune).
-        ivory: { DEFAULT: "#F7F4F3", 50: "#FDFBFB" },
+        ivory: { DEFAULT: "#F3EEF0", 50: "#FBF8F9" },
         paper: { DEFAULT: "#FFFFFF" },
         butter: { DEFAULT: "#FDF0F5" },
-        sand: { 50: "#F8F5F4", 100: "#F1ECEA", 200: "#E5DEDB", 300: "#D4CAC6" },
+        sand: { 50: "#F7F3F4", 100: "#EFE9EA", 200: "#E3DBDC", 300: "#D2C8C9" },
         nude: { 100: "#F5E6E1", 200: "#ECCFC7", 300: "#E0B0A6" },
         taupe: { 300: "#B8B3A6", 400: "#9C978A", 500: "#7F7B70", 600: "#646156", 700: "#4D4B43" },
         ink: { DEFAULT: "#1E2823", 600: "#343F39", 500: "#4A544E", 400: "#5E6862", 300: "#8D948F" },
-        line: { DEFAULT: "#E8E2DF", strong: "#D5CCC8" },
+        line: { DEFAULT: "#DCD3CF", strong: "#C7BCB7" },
         // Forest : actions principales
         olive: { 50: "#EEF2EC", 100: "#DCE5D8", 200: "#BCCBB6", 500: "#4F6B55", 600: "#3B5442", 700: "#2E4434", 800: "#223428" },
         // Spring : validé, bon état
