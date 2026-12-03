@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (27 fichiers).
+-- Généré à partir de supabase/migrations/ (28 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -4439,3 +4439,27 @@ from (values
 where not exists (select 1 from public.stock_items s where upper(s.code) = upper(v.code));
 
 select count(*) as ajoutes from public.stock_items where code in ('STA-04','STA-05','STA-06','STA-07','STA-08','SAL-11','SAL-12');
+
+-- ==================== 20261203000028_ayman_acces.sql ====================
+-- =====================================================================
+-- BOHEMIA OS : Ayman a les mêmes accès que Douae, surtout le stock.
+-- Rejouable sans risque. Si Ayman n'a pas encore de compte, rien ne change.
+-- =====================================================================
+
+-- 1) Les mêmes cases cochées que Douae
+insert into public.employee_permissions (employee_id, permission, granted)
+select distinct on (a.id, ep.permission) a.id, ep.permission, ep.granted
+from public.employees a
+join public.employees d on d.first_name ilike 'doua%' and d.status = 'actif'
+join public.employee_permissions ep on ep.employee_id = d.id
+where a.first_name ilike 'ayman%' and a.status = 'actif'
+on conflict (employee_id, permission) do update set granted = excluded.granted;
+
+-- 2) Le stock (gérer + sortir/rentrer le matériel), les événements, les tâches, le calendrier
+insert into public.employee_permissions (employee_id, permission, granted)
+select a.id, p.key, true
+from public.employees a
+cross join (values ('stock.manage'), ('stock.move'), ('events.manage'), ('tasks.create'), ('calendar.view_all'), ('quotes.make')) as p(key)
+where a.first_name ilike 'ayman%' and a.status = 'actif'
+  and exists (select 1 from public.permissions where key = p.key)
+on conflict (employee_id, permission) do update set granted = true;

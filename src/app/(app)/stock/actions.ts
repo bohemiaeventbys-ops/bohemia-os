@@ -108,6 +108,22 @@ export async function adjustStock(_: ActionResult, fd: FormData): Promise<Action
   return { ok: sign > 0 ? `${n} ajouté(s) au stock.` : `${n} retiré(s) du stock.` };
 }
 
+/** Mettre directement le nombre exact en bon état (ex. 20 chaises) */
+export async function setStockCount(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const id = str(fd, "id");
+  const n = int(fd, "qty");
+  if (!id || Number.isNaN(n) || n < 0) return { error: "Écrivez un nombre." };
+  const supabase = await createClient();
+  const { data: item, error: e1 } = await supabase.from("stock_items").select("qty_good").eq("id", id).single();
+  if (e1 || !item) return fail(e1 ?? { message: "Article introuvable" });
+  const delta = n - Number(item.qty_good);
+  if (delta === 0) return { ok: "C'est déjà le bon nombre." };
+  const { error } = await supabase.rpc("stock_adjust", { p_item: id, p_delta: delta, p_note: "Nombre corrigé" });
+  if (error) return fail(error);
+  refresh(id);
+  return { ok: `C'est noté : ${n}.` };
+}
+
 /** Signaler un article abîmé ou cassé au dépôt (hors événement) */
 export async function flagItem(_: ActionResult, fd: FormData): Promise<ActionResult> {
   const id = str(fd, "id");

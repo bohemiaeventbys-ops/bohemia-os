@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, CalendarDays, Hammer, History, Minus, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarDays, Hammer, History, Pencil, Plus, Trash2 } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge, toneTile } from "@/components/ui/badge";
@@ -19,7 +19,7 @@ import { formatDateTime, formatDayShort, todayISO, addDays } from "@/lib/dates";
 import { fullName } from "@/lib/format";
 import { LINE_STATUS, MOVE_KIND, STOCK_BUCKET, totalQty, type EventItem, type StockCategory, type StockItem, type StockMovement } from "@/lib/stock";
 import type { EventRow } from "@/lib/types";
-import { adjustStock, archiveItem, discardItem, flagItem, repairedItem } from "../actions";
+import { adjustStock, archiveItem, setStockCount, discardItem, flagItem, repairedItem } from "../actions";
 import { LoansCard } from "./loans-card";
 import { isLow } from "@/lib/stock";
 
@@ -100,6 +100,15 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
               <CardHeader title="Que voulez-vous faire ?" icon={<Hammer />} tone="ochre" />
               <div className="divide-y divide-line">
                 {canManage && (
+                  <Action icon={<Pencil />} tone="sage" title="Changer le nombre" hint="Écrivez combien il y en a en bon état (ex. 20 chaises)">
+                    <ActionForm action={setStockCount} className="flex flex-wrap gap-2">
+                      <input type="hidden" name="id" value={id} />
+                      <Input name="qty" type="number" min={0} inputMode="numeric" defaultValue={item.qty_good} className="h-12 w-28 text-center text-lg font-bold" aria-label="Nombre en bon état" />
+                      <SubmitButton variant="primary">Enregistrer</SubmitButton>
+                    </ActionForm>
+                  </Action>
+                )}
+                {canManage && (
                   <Action icon={<Plus />} tone="sage" title="Ajouter au stock" hint="Achat, fabrication, article retrouvé">
                     <ActionForm action={adjustStock} resetOnSuccess className="flex flex-wrap gap-2">
                       <input type="hidden" name="id" value={id} /><input type="hidden" name="sign" value="+" />
@@ -139,16 +148,6 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
                       <input type="hidden" name="from" value={item.qty_broken > 0 ? "broken" : "repair"} />
                       <Input name="qty" type="number" min={1} max={item.qty_broken || item.qty_repair} defaultValue={item.qty_broken || item.qty_repair} className="h-11 w-24 text-center text-base" aria-label="Combien" />
                       <SubmitButton variant="danger"><Trash2 className="h-4 w-4" /> Jeter {item.qty_broken > 0 ? "les cassés" : "les irréparables"}</SubmitButton>
-                    </ActionForm>
-                  </Action>
-                )}
-                {canManage && item.qty_good > 0 && (
-                  <Action icon={<Minus />} tone="neutral" title="Corriger l'inventaire" hint="On en a compté moins que prévu">
-                    <ActionForm action={adjustStock} resetOnSuccess className="flex flex-wrap gap-2">
-                      <input type="hidden" name="id" value={id} /><input type="hidden" name="sign" value="-" />
-                      <Input name="qty" type="number" min={1} max={item.qty_good} defaultValue={1} className="h-11 w-24 text-center text-base" aria-label="Combien en moins" />
-                      <Input name="note" required placeholder="Pourquoi ? (obligatoire)" className="h-11 min-w-0 flex-1" />
-                      <SubmitButton variant="secondary">Retirer</SubmitButton>
                     </ActionForm>
                   </Action>
                 )}
