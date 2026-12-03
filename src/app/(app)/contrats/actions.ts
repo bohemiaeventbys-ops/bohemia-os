@@ -7,6 +7,7 @@ import { fail, str, type ActionResult } from "@/lib/action";
 import { formatDateTime } from "@/lib/dates";
 import type { Company, Quote } from "@/lib/clients";
 import type { EventRow } from "@/lib/types";
+import { CONTRACT_BOXES } from "./boxes";
 
 async function guard() {
   const s = await requireSession();
@@ -62,4 +63,33 @@ export async function saveContractAmounts(_: ActionResult, fd: FormData): Promis
   if (error) return fail(error);
   revalidatePath(`/contrats/${id}`);
   return { ok: "Montant enregistré." };
+}
+
+/** Cases modifiées à la main : on garde seulement celles qui diffèrent de ce que l'événement donne. */
+export async function saveContractFields(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  try { await guard(); } catch (e) { return { error: (e as Error).message }; }
+  const id = str(fd, "id");
+  if (!id) return { error: "Contrat introuvable." };
+  const fields: Record<string, string> = {};
+  for (const b of CONTRACT_BOXES) {
+    const v = String(fd.get(b.key) ?? "").replace(/\r\n/g, "\n").trim().slice(0, 2000);
+    const a = String(fd.get(`auto_${b.key}`) ?? "").replace(/\r\n/g, "\n").trim();
+    if (v !== a) fields[b.key] = v;
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.from("contracts").update({ fields }).eq("id", id);
+  if (error) return fail(error);
+  revalidatePath(`/contrats/${id}`);
+  return { ok: "Cases enregistrées." };
+}
+
+export async function resetContractFields(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  try { await guard(); } catch (e) { return { error: (e as Error).message }; }
+  const id = str(fd, "id");
+  if (!id) return { error: "Contrat introuvable." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("contracts").update({ fields: {} }).eq("id", id);
+  if (error) return fail(error);
+  revalidatePath(`/contrats/${id}`);
+  return { ok: "Infos de l'événement reprises." };
 }

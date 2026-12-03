@@ -13,7 +13,7 @@ export interface QuoteLine { id: string; quote_id: string; section: string | nul
 export interface Contract {
   id: string; number: string; quote_id: string | null; event_id: string | null; client_id: string | null; body: string;
   status: "brouillon" | "envoye" | "signe" | "annule"; signed_at: string | null; signed_file_path: string | null; created_at: string;
-  total_mad?: number | null; deposit_mad?: number | null;
+  total_mad?: number | null; deposit_mad?: number | null; fields?: Record<string, string> | null;
 }
 export interface Invoice {
   id: string; number: string; kind: "acompte" | "solde" | "totale"; quote_id: string | null; event_id: string | null; client_id: string | null;
