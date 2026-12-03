@@ -235,7 +235,7 @@ function fillTerms(tpl: string, vars: Record<string, string>) {
 }
 
 export async function makeContract(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  try { await guard(); } catch (e) { return { error: (e as Error).message }; }
+  try { await guardQuote(); } catch (e) { return { error: (e as Error).message }; }
   const id = str(fd, "quote_id");
   const supabase = await createClient();
   const { data: q } = await supabase.from("quotes").select("*").eq("id", id!).single<Quote>();
@@ -255,7 +255,7 @@ export async function makeContract(_: ActionResult, fd: FormData): Promise<Actio
 }
 
 export async function saveContract(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  try { await guard(); } catch (e) { return { error: (e as Error).message }; }
+  try { await guardQuote(); } catch (e) { return { error: (e as Error).message }; }
   const id = str(fd, "id");
   const body = str(fd, "body");
   if (!id || !body) return { error: "Le texte du contrat est vide." };
@@ -277,7 +277,7 @@ async function upload(supabase: SupabaseClient, prefix: string, f: FormDataEntry
 }
 
 export async function setContractStatus(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  try { await guard(); } catch (e) { return { error: (e as Error).message }; }
+  try { await guardQuote(); } catch (e) { return { error: (e as Error).message }; }
   const id = str(fd, "id");
   const status = str(fd, "status");
   if (!id || !status) return { error: "Action invalide." };

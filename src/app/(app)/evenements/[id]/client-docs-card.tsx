@@ -1,23 +1,27 @@
 import Link from "next/link";
-import { Palette, Plus, Receipt, ScrollText, UserRound } from "lucide-react";
+import { FileSignature, Palette, Plus, Receipt, ScrollText, UserRound } from "lucide-react";
+import { ActionForm, SubmitButton } from "@/components/ui/action-form";
+import { makeEventContract } from "../../contrats/actions";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import type { Session } from "@/lib/auth";
 import { formatMAD } from "@/lib/format";
-import { INVOICE_KIND, INVOICE_STATUS, PROOF_STATUS, QUOTE_STATUS, type DesignProof, type Invoice, type Quote } from "@/lib/clients";
+import { CONTRACT_STATUS, INVOICE_KIND, INVOICE_STATUS, PROOF_STATUS, QUOTE_STATUS, type Contract, type DesignProof, type Invoice, type Quote } from "@/lib/clients";
 
 export async function ClientDocsCard({ eventId, clientId, s }: { eventId: string; clientId: string | null; s: Session }) {
   const supabase = await createClient();
   const money = s.can("finance.view");
   const doQuotes = money || s.can("quotes.make");
-  const [{ data: client }, { data: proofs }, quotesRes, invoicesRes] = await Promise.all([
+  const [{ data: client }, { data: proofs }, quotesRes, invoicesRes, contractsRes] = await Promise.all([
     clientId ? supabase.from("clients").select("id, name, phone").eq("id", clientId).maybeSingle<{ id: string; name: string; phone: string | null }>() : Promise.resolve({ data: null }),
     supabase.from("design_proofs").select("id, title, version, status").eq("event_id", eventId).neq("status", "annule").order("created_at", { ascending: false }).returns<Pick<DesignProof, "id" | "title" | "version" | "status">[]>(),
     doQuotes ? supabase.from("quotes").select("id, number, title, status, total_mad").eq("event_id", eventId).order("created_at", { ascending: false }).returns<Pick<Quote, "id" | "number" | "title" | "status" | "total_mad">[]>() : Promise.resolve({ data: [] as Pick<Quote, "id" | "number" | "title" | "status" | "total_mad">[] }),
     money ? supabase.from("invoices").select("id, number, kind, status, total_mad, paid_mad").eq("event_id", eventId).order("created_at", { ascending: false }).returns<Pick<Invoice, "id" | "number" | "kind" | "status" | "total_mad" | "paid_mad">[]>() : Promise.resolve({ data: [] as Pick<Invoice, "id" | "number" | "kind" | "status" | "total_mad" | "paid_mad">[] }),
+    doQuotes ? supabase.from("contracts").select("id, number, status").eq("event_id", eventId).neq("status", "annule").order("created_at", { ascending: false }).returns<Pick<Contract, "id" | "number" | "status">[]>() : Promise.resolve({ data: [] as Pick<Contract, "id" | "number" | "status">[] }),
   ]);
+  const contracts = contractsRes.data ?? [];
   const quotes = quotesRes.data ?? [];
   const invoices = invoicesRes.data ?? [];
   const toValidate = (proofs ?? []).filter((p) => p.status === "a_valider").length;
@@ -68,6 +72,19 @@ export async function ClientDocsCard({ eventId, clientId, s }: { eventId: string
                 <span className="flex items-center gap-2"><span className="tabular-nums">{formatMAD(f.total_mad)}</span><Badge tone={INVOICE_STATUS[f.status].tone}>{INVOICE_STATUS[f.status].label}</Badge></span>
               </Link>
             ))}
+            <div className="mt-2 border-t border-line pt-3">
+              {contracts.length === 0 ? (
+                <ActionForm action={makeEventContract}>
+                  <input type="hidden" name="event_id" value={eventId} />
+                  <SubmitButton size="lg" variant="secondary" className="w-full justify-center"><FileSignature className="h-4 w-4" /> Contrat client</SubmitButton>
+                </ActionForm>
+              ) : contracts.map((c) => (
+                <Link key={c.id} href={`/contrats/${c.id}`} className="flex items-center justify-between gap-2 rounded-lg bg-plum-50 px-3 py-2 hover:bg-plum-100">
+                  <span className="flex items-center gap-2 font-semibold"><FileSignature className="h-4 w-4 text-plum-700" /> Contrat {c.number}</span>
+                  <Badge tone={CONTRACT_STATUS[c.status].tone}>{CONTRACT_STATUS[c.status].label}</Badge>
+                </Link>
+              ))}
+            </div>
           </div>
         )}
       </CardBody>

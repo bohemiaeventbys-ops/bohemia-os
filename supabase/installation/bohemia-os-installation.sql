@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (35 fichiers).
+-- Généré à partir de supabase/migrations/ (38 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -4769,3 +4769,95 @@ select v.kind, v.name, null from (values
   ('pancarte', 'Poké'), ('pancarte', 'Tiramisu'), ('pancarte', 'Fromagerie'), ('pancarte', 'Candy bar'), ('pancarte', 'Boissons')
 ) as v(kind, name)
 where not exists (select 1 from public.figurine_themes t where t.kind = v.kind and lower(trim(t.name)) = lower(trim(v.name)));
+
+-- ==================== 20261203000036_figurines_corrections.sql ====================
+-- BOHEMIA OS : corrections du tri des figurines (3 déc, demandées par la propriétaire)
+-- - Dior bleu = Dior : un seul thème « Dior »
+-- - Cars = Hot Wheels : un seul thème « Hot Wheels »
+-- - Lapin : on retire les photos importées le 3 déc (elles sont renvoyées triées : Lapin / Canard / Princesse)
+do $$
+declare d uuid; db uuid; hw uuid; ca uuid; la uuid;
+begin
+  select id into d  from public.figurine_themes where kind = 'theme' and lower(trim(name)) = 'dior';
+  select id into db from public.figurine_themes where kind = 'theme' and lower(trim(name)) = 'dior bleu';
+  if db is not null then
+    if d is null then update public.figurine_themes set name = 'Dior' where id = db;
+    else update public.figurine_photos set theme_id = d where theme_id = db; delete from public.figurine_themes where id = db; end if;
+  end if;
+  select id into hw from public.figurine_themes where kind = 'theme' and lower(trim(name)) = 'hot wheels';
+  select id into ca from public.figurine_themes where kind = 'theme' and lower(trim(name)) = 'cars (flash mcqueen)';
+  if ca is not null then
+    if hw is null then update public.figurine_themes set name = 'Hot Wheels' where id = ca;
+    else update public.figurine_photos set theme_id = hw where theme_id = ca; delete from public.figurine_themes where id = ca; end if;
+  end if;
+  select id into la from public.figurine_themes where kind = 'theme' and lower(trim(name)) = 'lapin';
+  if la is not null then
+    delete from public.figurine_photos
+    where theme_id = la and path like '%/import-%' and created_at >= '2026-12-03 15:00+00' and created_at < '2026-12-03 15:30+00';
+  end if;
+end $$;
+
+-- ==================== 20261203000037_figurines_cirque.sql ====================
+-- BOHEMIA OS : la fenêtre mauve rayée va dans Princesse (3 déc). On retire les 2 photos Cirque importées le 3 déc ;
+-- elles sont renvoyées triées (décor -> Cirque, fenêtre -> Princesse).
+delete from public.figurine_photos p using public.figurine_themes t
+where p.theme_id = t.id and t.kind = 'theme' and lower(trim(t.name)) = 'cirque'
+  and p.path like '%/import-%' and p.created_at >= '2026-12-03 15:00+00' and p.created_at < '2026-12-03 15:30+00';
+
+-- ==================== 20261203000038_fichiers_contrat_client.sql ====================
+-- BOHEMIA OS : espace « Fichiers » (Oh My Box / Bohemia) et contrat client depuis l'événement (3 déc)
+-- 1) shared_files : catalogues, fiches de prix, gabarits Oh My Box… partagés avec l'équipe.
+--    « restricted » = fiche avec des prix : visible seulement par la propriétaire et les personnes qui font les devis.
+-- 2) contracts : montant total et acompte saisis à la main (le contrat liste les prestations SANS prix).
+--    Les personnes qui font les devis (Douae) peuvent aussi préparer les contrats.
+
+create table if not exists public.shared_files (
+  id uuid primary key default gen_random_uuid(),
+  section text not null check (section in ('ohmybox', 'bohemia')),
+  category text not null default 'autre' check (category in ('catalogue', 'prix', 'gabarit', 'contrat', 'autre')),
+  title text not null check (length(trim(title)) between 1 and 160),
+  path text not null unique,
+  mime text,
+  size_bytes bigint,
+  restricted boolean not null default false,
+  created_by uuid references public.employees (id) on delete set null default public.current_employee_id(),
+  created_at timestamptz not null default now()
+);
+create index if not exists shared_files_section_idx on public.shared_files (section, category, created_at desc);
+alter table public.shared_files enable row level security;
+
+drop policy if exists shared_files_read on public.shared_files;
+create policy shared_files_read on public.shared_files for select to authenticated
+  using (public.current_employee_id() is not null and (not restricted or public.has_perm('finance.view') or public.has_perm('quotes.make')));
+drop policy if exists shared_files_insert on public.shared_files;
+create policy shared_files_insert on public.shared_files for insert to authenticated
+  with check (public.current_employee_id() is not null and (not restricted or public.has_perm('finance.view') or public.has_perm('quotes.make')));
+drop policy if exists shared_files_update on public.shared_files;
+create policy shared_files_update on public.shared_files for update to authenticated
+  using (created_by = public.current_employee_id() or public.is_admin())
+  with check (not restricted or public.has_perm('finance.view') or public.has_perm('quotes.make'));
+drop policy if exists shared_files_delete on public.shared_files;
+create policy shared_files_delete on public.shared_files for delete to authenticated
+  using (created_by = public.current_employee_id() or public.is_admin());
+
+-- Stockage privé : les fichiers « prix » sont rangés sous prive/…
+insert into storage.buckets (id, name, public, file_size_limit) values ('shared-files', 'shared-files', false, 52428800)
+on conflict (id) do update set file_size_limit = 52428800;
+drop policy if exists "fichiers lecture" on storage.objects;
+create policy "fichiers lecture" on storage.objects for select to authenticated
+  using (bucket_id = 'shared-files' and (name not like 'prive/%' or public.has_perm('finance.view') or public.has_perm('quotes.make')));
+drop policy if exists "fichiers depot" on storage.objects;
+create policy "fichiers depot" on storage.objects for insert to authenticated
+  with check (bucket_id = 'shared-files' and public.current_employee_id() is not null
+    and (name not like 'prive/%' or public.has_perm('finance.view') or public.has_perm('quotes.make')));
+drop policy if exists "fichiers retrait" on storage.objects;
+create policy "fichiers retrait" on storage.objects for delete to authenticated
+  using (bucket_id = 'shared-files' and public.is_admin());
+
+-- Contrat client
+alter table public.contracts add column if not exists total_mad numeric(12,2);
+alter table public.contracts add column if not exists deposit_mad numeric(12,2);
+drop policy if exists contracts_all on public.contracts;
+create policy contracts_all on public.contracts for all to authenticated
+  using (public.has_perm('finance.view') or public.has_perm('quotes.make'))
+  with check (public.has_perm('finance.view') or public.has_perm('quotes.make'));
