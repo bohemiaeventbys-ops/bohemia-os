@@ -30,6 +30,7 @@ function simpleNav(s: Session): NavItem[] {
   main.push({ key: "conges", label: "Mes congés", href: "/conges", icon: "plane", tone: "clay" });
   main.push({ key: "pointage", label: "Mon pointage", href: "/pointage", icon: "clock", tone: "teal" });
   main.push({ key: "achats", label: "Demander un achat", href: "/achats", icon: "shopping", tone: "teal" });
+  main.push({ key: "figurines", label: "Figurines", href: "/figurines", icon: "sparkles", tone: "rose" });
   if (s.can("design.manage")) main.push({ key: "evenements", label: "Événements", href: "/evenements", icon: "sparkles", tone: "rose" });
   return main;
 }
@@ -46,6 +47,7 @@ export function buildNav(s: Session, lang: Lang = "fr") {
     if (fin || s.can("quotes.make")) main.push({ key: "devis", label: fin ? "Devis & factures" : "Devis", href: "/devis", icon: "receipt", tone: "ink" });
     if (s.can("clients.manage") || s.can("events.manage") || fin || s.can("quotes.make")) main.push({ key: "clients", label: "Clients", href: "/clients", icon: "contact", tone: "rose" });
     main.push({ key: "stock", label: "Dépôt & Stock", href: "/stock", icon: "warehouse", tone: "ochre" });
+    main.push({ key: "figurines", label: "Figurines", href: "/figurines", icon: "sparkles", tone: "rose" });
     main.push({ key: "fournisseurs", label: "Fournisseurs", href: "/fournisseurs", icon: "store", tone: "plum" });
     main.push({ key: "achats", label: "Achats", href: "/achats", icon: "shopping", tone: "teal" });
     main.push({ key: "taches", label: managerish ? "Tâches" : "Mes tâches", href: "/taches", icon: "check", tone: "sage" });
