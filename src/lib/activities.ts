@@ -26,3 +26,15 @@ export function activityPrice(a: Activity, qty: number): number {
   if (a.category === "stand") return p + Math.max(0, qty - 20) * Number(a.per_person);
   return p;
 }
+
+/** Les activités choisies pour un événement, dans l'ordre, avec leur fiche (pour récap et fiche technique) */
+export async function loadEventActivities(supabase: { from: (t: string) => any }, eventId: string): Promise<{ a: Activity; qty: number }[]> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [{ data: mine, error }, { data: cat }] = await Promise.all([
+    supabase.from("event_activities").select("code, qty").eq("event_id", eventId),
+    supabase.from("activity_catalog").select("*"),
+  ]);
+  if (error) return [];
+  const byCode = new Map(((cat ?? []) as Activity[]).map((a) => [a.code, a]));
+  return ((mine ?? []) as { code: string; qty: number }[]).flatMap((m) => { const a = byCode.get(m.code); return a ? [{ a, qty: m.qty }] : []; })
+    .sort((x, y) => x.a.sort_order - y.a.sort_order);
+}

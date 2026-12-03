@@ -10,6 +10,7 @@ import { PROOF_BUCKET, money2, type Client, type Company, type DesignProof, type
 import { SERVICE_STATUS, type EventService, type Supplier } from "@/lib/suppliers";
 import type { Employee, EventRow } from "@/lib/types";
 import { DocFooter, DocShell } from "../../../devis/doc";
+import { ACTIVITY_CATS, activityPrice, loadEventActivities, usesQty } from "@/lib/activities";
 
 export const metadata = { title: "Récap client" };
 
@@ -31,6 +32,7 @@ export default async function RecapPage({ params, searchParams }: { params: Prom
     e.manager_id ? supabase.from("employees").select("*").eq("id", e.manager_id).maybeSingle<Employee>() : Promise.resolve({ data: null }),
     fin ? supabase.from("quotes").select("*").eq("event_id", id).eq("status", "accepte").order("decided_at", { ascending: false }).limit(1) : Promise.resolve({ data: [] }),
   ]);
+  const acts = await loadEventActivities(supabase, id);
   const proofs = (pr ?? []) as DesignProof[];
   const services = (sv ?? []) as EventService[];
   const quote = ((qs ?? []) as Quote[])[0];
@@ -82,6 +84,18 @@ export default async function RecapPage({ params, searchParams }: { params: Prom
               {sections.map((sec) => (
                 <div key={sec}><p className="mb-1 font-semibold text-rose-700">{sec}</p>
                   <ul className="space-y-0.5">{lines.filter((l) => (l.section ?? "Prestations") === sec).map((l) => <li key={l.id}>• {Number(l.qty) > 1 ? `${Number(l.qty)} × ` : ""}{l.label}{l.details ? <span className="text-ink-500"> ({l.details})</span> : ""}</li>)}</ul>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        {acts.length > 0 && (
+          <section>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-400">Activités & stands</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {ACTIVITY_CATS.filter((c) => acts.some((x) => x.a.category === c.key)).map((c) => (
+                <div key={c.key}><p className="mb-1 font-semibold text-rose-700">{c.emoji} {c.label}</p>
+                  <ul className="space-y-0.5">{acts.filter((x) => x.a.category === c.key).map((x) => <li key={x.a.code}>• {x.a.name}{usesQty(x.a) ? ` · ${x.qty} ${c.qtyLabel}` : ""}{showMoney ? <b className="tabular-nums"> · {money2(activityPrice(x.a, x.qty))}</b> : null}</li>)}</ul>
                 </div>
               ))}
             </div>

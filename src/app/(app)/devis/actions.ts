@@ -1,5 +1,6 @@
 "use server";
 
+import { ACTIVITY_CATS, activityPrice, loadEventActivities } from "@/lib/activities";
 import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
@@ -357,4 +358,35 @@ export async function createInvoice(_: ActionResult, fd: FormData): Promise<Acti
   if (e2) return fail(e2);
   refresh(eventId ? `/evenements/${eventId}` : null);
   return { redirect: `/factures/${data.id}` };
+}
+
+/** Ajoute au devis les activités & stands choisis pour l'événement (ceux qui n'y sont pas encore) */
+export async function addEventActivitiesToQuote(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  await guardQuote();
+  const id = str(fd, "id");
+  if (!id) return { error: "Devis introuvable." };
+  const supabase = await createClient();
+  const { data: q } = await supabase.from("quotes").select("id, event_id, status").eq("id", id).maybeSingle();
+  if (!q?.event_id) return { error: "Ce devis n'est relié à aucun événement." };
+  if (q.status === "accepte" || q.status === "annule") return { error: "Devis accepté : dupliquez-le pour le modifier." };
+  const [acts, { data: ex }] = await Promise.all([
+    loadEventActivities(supabase, q.event_id),
+    supabase.from("quote_lines").select("label, sort_order").eq("quote_id", id),
+  ]);
+  const have = new Set((ex ?? []).map((l) => String(l.label).trim().toLowerCase()));
+  let order = Math.max(0, ...(ex ?? []).map((l) => Number(l.sort_order) + 1));
+  const rows = acts.filter((x) => !have.has(x.a.name.trim().toLowerCase())).map(({ a, qty }) => {
+    const cat = ACTIVITY_CATS.find((c) => c.key === a.category);
+    const perKid = a.category === "atelier" && !a.flat;
+    return {
+      quote_id: id, section: cat?.label ?? "Animations", label: a.name,
+      details: a.category === "stand" ? `Pour ${qty} personnes` : perKid ? `${qty} enfants` : null,
+      qty: perKid ? qty : 1, unit_price: perKid ? Number(a.price ?? 0) : activityPrice(a, qty), sort_order: order++,
+    };
+  });
+  if (!rows.length) return { ok: "Tout est déjà dans le devis." };
+  const { error } = await supabase.from("quote_lines").insert(rows);
+  if (error) return fail(error);
+  refresh(`/devis/${id}`);
+  return { ok: `${rows.length} ligne(s) ajoutée(s) au devis.` };
 }

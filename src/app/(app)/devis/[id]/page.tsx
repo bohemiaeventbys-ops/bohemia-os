@@ -14,8 +14,9 @@ import { formatMAD } from "@/lib/format";
 import { signedUrls } from "@/lib/storage";
 import { CLIENT_DOCS_BUCKET, CONTRACT_STATUS, INVOICE_KIND, INVOICE_STATUS, QUOTE_STATUS, type Client, type Contract, type Invoice, type Quote, type QuoteLine } from "@/lib/clients";
 import type { EventRow } from "@/lib/types";
-import { attachQuoteFile, duplicateQuote, makeContract, makeInvoice, saveQuote, setQuoteStatus } from "../actions";
+import { addEventActivitiesToQuote, attachQuoteFile, duplicateQuote, makeContract, makeInvoice, saveQuote, setQuoteStatus } from "../actions";
 import { QuoteLines } from "./quote-lines";
+import { loadEventActivities } from "@/lib/activities";
 
 export const metadata = { title: "Devis" };
 
@@ -42,6 +43,9 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const invoices = (inv ?? []) as Invoice[];
   const contracts = (ct ?? []) as Contract[];
   const locked = q.status === "accepte" || q.status === "annule";
+  const evActs = event ? await loadEventActivities(supabase, event.id) : [];
+  const lineLabels = new Set(((ln ?? []) as QuoteLine[]).map((l) => l.label.trim().toLowerCase()));
+  const missingActs = evActs.filter((x) => !lineLabels.has(x.a.name.trim().toLowerCase()));
   const invoiced = invoices.filter((i) => i.status !== "annulee").reduce((a, i) => a + Number(i.subtotal_mad), 0);
 
   return (
@@ -99,6 +103,13 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
           </ul>
         )}
       </Card>
+
+      {!locked && missingActs.length > 0 && (
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl bg-rose-50 px-5 py-4 ring-2 ring-rose-300">
+          <span className="min-w-0 flex-1 text-base"><b>{missingActs.length} activité(s) & stand(s)</b> choisis pour l&apos;événement ne sont pas encore dans ce devis : {missingActs.map((x) => `${x.a.emoji ?? ""} ${x.a.name}`).join(", ")}</span>
+          <ActionForm action={addEventActivitiesToQuote}><input type="hidden" name="id" value={id} /><SubmitButton size="lg">Les ajouter au devis</SubmitButton></ActionForm>
+        </div>
+      )}
 
       <Card className="mb-6">
         <CardHeader title={<span className="flex items-center gap-2"><Paperclip className="h-4 w-4 text-ochre-700" /> Devis joint (PDF ou photo)</span>}

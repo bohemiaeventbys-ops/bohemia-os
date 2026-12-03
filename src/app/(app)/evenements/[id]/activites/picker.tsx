@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { cn } from "@/lib/cn";
 import { formatMAD } from "@/lib/format";
 import { ACTIVITY_CATS, activityPrice, usesQty, type Activity, type ActivityCat } from "@/lib/activities";
-import { saveActivities } from "./actions";
+import { autoSaveActivities, saveActivities } from "./actions";
 
 /** Grosses tuiles à toucher : une touche = choisi. Les stands demandent le nombre de personnes, les ateliers le nombre d'enfants. */
 export function ActivityPicker({ eventId, catalog, initial, guests, showPrices }: {
@@ -13,6 +13,17 @@ export function ActivityPicker({ eventId, catalog, initial, guests, showPrices }
 }) {
   const [picked, setPicked] = useState<Record<string, number>>(initial);
   const [cat, setCat] = useState<ActivityCat>("stand");
+  const [saved, setSaved] = useState<"" | "saving" | "ok" | "err">("");
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    setSaved("saving");
+    const t = setTimeout(() => {
+      autoSaveActivities(eventId, Object.entries(picked).map(([code, qty]) => ({ code, qty })))
+        .then((r) => setSaved(r.ok ? "ok" : "err")).catch(() => setSaved("err"));
+    }, 600);
+    return () => clearTimeout(t);
+  }, [picked, eventId]);
   const byCode = useMemo(() => new Map(catalog.map((a) => [a.code, a])), [catalog]);
   const total = Object.entries(picked).reduce((s, [c, q]) => { const a = byCode.get(c); return a ? s + activityPrice(a, q) : s; }, 0);
   const count = (k: ActivityCat) => Object.keys(picked).filter((c) => byCode.get(c)?.category === k).length;
@@ -76,8 +87,8 @@ export function ActivityPicker({ eventId, catalog, initial, guests, showPrices }
 
       <div className="sticky bottom-20 z-20 rounded-2xl bg-paper/95 px-4 py-3 shadow-card ring-2 ring-teal-500 backdrop-blur lg:bottom-4">
         <div className="flex items-center gap-3">
-          <span className="min-w-0 flex-1 text-base font-bold">{Object.keys(picked).length} choisi(s){showPrices && total > 0 && <span className="block text-sm font-semibold text-ink-600">Total brochure : {formatMAD(total)}</span>}</span>
-          <SubmitButton size="lg">Enregistrer</SubmitButton>
+          <span className="min-w-0 flex-1 text-base font-bold">{Object.keys(picked).length} choisi(s){saved && <span className={cn("ms-2 text-sm", saved === "err" ? "text-clay-700" : "text-sage-700")}>{saved === "saving" ? "· enregistrement…" : saved === "ok" ? "· enregistré ✓" : "· pas enregistré, touchez Enregistrer"}</span>}{showPrices && total > 0 && <span className="block text-sm font-semibold text-ink-600">Total brochure : {formatMAD(total)}</span>}</span>
+          <SubmitButton size="lg">Terminé</SubmitButton>
         </div>
       </div>
     </ActionForm>

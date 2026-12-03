@@ -1,3 +1,4 @@
+import { ACTIVITY_CATS, loadEventActivities, usesQty } from "@/lib/activities";
 import { FormulaBox } from "../formula-box";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -53,6 +54,7 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
     supabase.from("event_service_lines").select("service_id, label, qty, unit, note").eq("event_id", id).order("created_at"),
     supabase.from("print_orders").select("id, number, status, needed_by, print_order_lines(support, finish, width_cm, height_cm, qty, meters, note)").eq("event_id", id).neq("status", "annule").order("created_at"),
   ]);
+  const acts = await loadEventActivities(supabase, id);
   const svcLines = new Map<string, { label: string; qty: number; unit: string | null; note?: string | null }[]>();
   for (const l of (slData ?? []) as { service_id: string; label: string; qty: number; unit: string | null; note?: string | null }[]) svcLines.set(l.service_id, [...(svcLines.get(l.service_id) ?? []), l]);
   const assignments = (team ?? []) as Assignment[];
@@ -225,6 +227,20 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
         )}
 
         <div className="empty:hidden"><FormulaBox formulaId={e.formula_id} kids={e.kids} photos={false} /></div>
+
+        {acts.length > 0 && (
+          <section>
+            <T>Activités & stands / الأنشطة والستاندات</T>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {acts.map((x) => { const c = ACTIVITY_CATS.find((k) => k.key === x.a.category); return (
+                <div key={x.a.code} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2">
+                  <span className="text-2xl">{x.a.emoji}</span>
+                  <span className="min-w-0 flex-1"><span className="block font-bold">{x.a.name}</span><span className="block text-sm text-ink-500">{c?.label}{usesQty(x.a) ? ` · ${x.qty} ${c?.qtyLabel}` : ""}</span></span>
+                </div>
+              ); })}
+            </div>
+          </section>
+        )}
 
         {services.length > 0 && (
           <section>
