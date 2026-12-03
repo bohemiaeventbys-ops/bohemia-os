@@ -65,8 +65,9 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
       <ProductsCard x={x} s={s} />
 
       {fin && (
-        <section className="mb-6 space-y-3">
-          <h2 className="font-display text-xl font-semibold">Factures et paiements</h2>
+        <details className="group mb-6 rounded-2xl bg-paper ring-1 ring-line">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-lg font-bold">Factures et paiements ({sortedExp.length}){unpaid > 0 && <span className="text-sm font-bold text-clay-700">reste {formatMAD(unpaid)}</span>}</summary>
+          <section className="space-y-3 border-t border-line p-4">
           <DataTable exportName={`factures-${x.name}`} empty="Aucune facture enregistrée pour ce fournisseur."
             columns={[
               { key: "date", label: "Date", type: "date" },
@@ -144,7 +145,8 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
               </ActionForm>
             </CardBody>
           </Card>
-        </section>
+          </section>
+        </details>
       )}
 
       <div className="grid gap-6 xl:grid-cols-3">
@@ -185,7 +187,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
             )}
           </Card>
         </div>
-        <div className="space-y-6">
+        <div className="order-first space-y-6 xl:order-none">
           <Card>
             <CardHeader title="Coordonnées" />
             <CardBody className="space-y-3 text-sm">

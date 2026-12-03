@@ -47,6 +47,8 @@ export async function saveSupplier(_: ActionResult, fd: FormData): Promise<Actio
   const { data, error } = await supabase.from("suppliers").insert(p).select("id").single();
   if (error) return fail(error);
   revalidatePath("/fournisseurs");
+  const back = str(fd, "back");
+  if (back && /^\/evenements\/[0-9a-f-]{36}\/prestataires$/.test(back)) { revalidatePath(back); return { redirect: `${back}?ajoute=1` }; }
   return { redirect: `/fournisseurs/${data.id}` };
 }
 

@@ -92,8 +92,9 @@ function PriceFields({ px }: { px?: ProductPrice }) {
   const mode = px?.price_mode ?? "fixe";
   return (
     <div className="space-y-3 rounded-xl bg-ochre-50 p-3 [&:has(.mode-libre:checked)_.prix]:hidden [&:not(:has(.mode-palier:checked))_.palier]:hidden">
-      <p className="text-sm font-bold">Comment ce prix marche ?</p>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <details open={mode !== "fixe"}>
+      <summary className="cursor-pointer list-none text-sm font-bold text-plum-700">Prix différent selon la quantité, ou prix libre ? Touchez ici</summary>
+      <div className="mt-2 grid gap-2 sm:grid-cols-3">
         {MODE_ORDER.map((m) => (
           <label key={m} className="flex cursor-pointer flex-col rounded-xl bg-paper p-3 text-sm ring-1 ring-line has-[:checked]:ring-2 has-[:checked]:ring-ink">
             <span className="flex items-center gap-2 font-bold"><input type="radio" name="price_mode" value={m} defaultChecked={mode === m} className={m === "sur_devis" ? "mode-libre h-5 w-5" : m === "degressif" ? "mode-palier h-5 w-5" : "h-5 w-5"} />{PRICE_MODES[m].label}</span>
@@ -101,6 +102,7 @@ function PriceFields({ px }: { px?: ProductPrice }) {
           </label>
         ))}
       </div>
+      </details>
       <div className="prix grid gap-3 sm:grid-cols-2">
         <Field label="Prix d'achat HT (DH)"><Input name="cost_mad" inputMode="decimal" defaultValue={px?.cost_mad ?? ""} placeholder="Ce qu'il nous facture" /></Field>
         <Field label="Prix de vente HT (DH)"><Input name="price_mad" inputMode="decimal" defaultValue={px?.price_mad ?? ""} placeholder="Ce qu'on facture au client" /></Field>

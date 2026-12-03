@@ -41,6 +41,7 @@ export function buildNav(s: Session, lang: Lang = "fr") {
     const fin = s.can("finance.view");
     main.push({ key: "semaine", label: "Cette semaine", href: "/semaine", icon: "calendar", tone: "rose" });
     main.push({ key: "evenements", label: "Événements", href: "/evenements", icon: "sparkles", tone: "rose" });
+    if (fin || s.can("quotes.make") || s.can("events.manage")) main.push({ key: "commandes-site", label: "Commandes du site", href: "/commandes-site", icon: "shopping", tone: "rose" });
     main.push({ key: "calendrier", label: "Calendrier", href: "/calendrier", icon: "calendar", tone: "mist" });
     if (fin || s.can("quotes.make")) main.push({ key: "devis", label: fin ? "Devis & factures" : "Devis", href: "/devis", icon: "receipt", tone: "ink" });
     if (s.can("clients.manage") || s.can("events.manage") || fin || s.can("quotes.make")) main.push({ key: "clients", label: "Clients", href: "/clients", icon: "contact", tone: "rose" });

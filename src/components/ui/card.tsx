@@ -12,8 +12,8 @@ export function CardHeader({ title, subtitle, action, icon, tone }: { title: Rea
       <div className="flex min-w-[min(100%,14rem)] flex-1 items-center gap-3">
         {icon && <span className={cn("tile h-9 w-9 [&_svg]:h-[18px] [&_svg]:w-[18px]", toneTile[tone ?? "neutral"])}>{icon}</span>}
         <div className="min-w-0">
-          <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
-          {subtitle && <p className="mt-0.5 text-xs text-ink-400">{subtitle}</p>}
+          <h3 className="text-base font-bold text-ink">{title}</h3>
+          {subtitle && <p className="mt-0.5 text-sm text-ink-500">{subtitle}</p>}
         </div>
       </div>
       {action && <div className="shrink-0">{action}</div>}
