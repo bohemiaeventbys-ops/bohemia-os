@@ -70,12 +70,18 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
 async function Inventory({ sp, all, cats, catMap }: { sp: SP; all: StockItem[]; cats: StockCategory[]; catMap: Map<string, StockCategory> }) {
   const supabase = await createClient();
   const q = (sp.q ?? "").trim().toLowerCase();
-  const items = all.filter((i) => (!sp.cat || i.category_id === sp.cat) && (!sp.theme || i.themes.includes(sp.theme))
+  // Une catégorie à la fois : sans choix, on ouvre la première (Panneaux). Une recherche cherche partout.
+  const top = cats.filter((c) => !(c as StockCategory & { parent_id?: string | null }).parent_id);
+  const cat = sp.cat && catMap.has(sp.cat) ? sp.cat : q ? undefined : (top[0] ?? cats[0])?.id;
+  const inCat = (i: StockItem) => !cat || i.category_id === cat || (catMap.get(i.category_id ?? "") as (StockCategory & { parent_id?: string | null }) | undefined)?.parent_id === cat;
+  const isFigurines = !!cat && /figurine/i.test(catMap.get(cat)?.name ?? "");
+  const theme = isFigurines ? sp.theme : undefined;
+  const items = all.filter((i) => inCat(i) && (!theme || i.themes.includes(theme))
     && (!q || i.name.toLowerCase().includes(q) || (i.location ?? "").toLowerCase().includes(q) || i.themes.some((t) => t.toLowerCase().includes(q))));
-  const themes = Array.from(new Set(all.flatMap((i) => i.themes))).sort((a, b) => a.localeCompare(b, "fr"));
+  const themes = isFigurines ? Array.from(new Set(all.filter(inCat).flatMap((i) => i.themes))).sort((a, b) => a.localeCompare(b, "fr")) : [];
   const urls = await signedUrls(supabase, STOCK_BUCKET, items.map((i) => i.photo_path));
   const link = (p: Partial<SP>) => {
-    const u = new URLSearchParams(Object.entries({ cat: sp.cat, theme: sp.theme, q: sp.q, ...p }).filter(([, v]) => v) as [string, string][]);
+    const u = new URLSearchParams(Object.entries({ cat, theme, q: sp.q, ...p }).filter(([, v]) => v) as [string, string][]);
     return `/stock${u.size ? `?${u}` : ""}`;
   };
   const countByCat = new Map<string, number>();
@@ -84,19 +90,18 @@ async function Inventory({ sp, all, cats, catMap }: { sp: SP; all: StockItem[]; 
   return (
     <>
       <form className="relative mb-4 max-w-xl">
-        {sp.cat && <input type="hidden" name="cat" value={sp.cat} />}
-        {sp.theme && <input type="hidden" name="theme" value={sp.theme} />}
+        {theme && <input type="hidden" name="cat" value={cat} />}
+        {theme && <input type="hidden" name="theme" value={theme} />}
         <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-300" />
         <input name="q" defaultValue={sp.q} placeholder="Chercher : vase, arche, rallonge, doré…" className="field h-12 pl-12 text-base" />
       </form>
 
       <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-        <Link href={link({ cat: undefined })} className={cn("flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium", !sp.cat ? "border-ink bg-ink text-ivory" : "border-line bg-paper text-ink-600")}>Tout</Link>
         {cats.map((c) => (
-          <Link key={c.id} href={link({ cat: sp.cat === c.id ? undefined : c.id })}
-            className={cn("flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3.5 text-sm font-medium", sp.cat === c.id ? "border-ink bg-ink text-ivory" : "border-line bg-paper text-ink-600")}>
+          <Link key={c.id} href={`/stock?cat=${c.id}`}
+            className={cn("flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3.5 text-sm font-medium", cat === c.id ? "border-ink bg-ink text-ivory" : "border-line bg-paper text-ink-600")}>
             <span className={cn("tile h-7 w-7 rounded-full", toneTile[c.color])}><NavIcon name={c.icon} className="h-4 w-4" /></span>
-            {c.name}<span className={cn("text-xs", sp.cat === c.id ? "text-ivory/70" : "text-ink-300")}>{countByCat.get(c.id) ?? 0}</span>
+            {c.name}<span className={cn("text-xs", cat === c.id ? "text-ivory/70" : "text-ink-300")}>{countByCat.get(c.id) ?? 0}</span>
           </Link>
         ))}
       </div>
@@ -104,8 +109,8 @@ async function Inventory({ sp, all, cats, catMap }: { sp: SP; all: StockItem[]; 
         <div className="-mx-4 mb-6 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
           <span className="shrink-0 py-1 pr-1 text-xs font-medium text-ink-400">Thèmes :</span>
           {themes.map((t) => (
-            <Link key={t} href={link({ theme: sp.theme === t ? undefined : t })}
-              className={cn("shrink-0 rounded-full px-3 py-1 text-xs font-semibold", sp.theme === t ? "bg-rose-500 text-white" : "bg-rose-50 text-rose-700 ring-1 ring-rose-200")}>{t}</Link>
+            <Link key={t} href={link({ theme: theme === t ? undefined : t })}
+              className={cn("shrink-0 rounded-full px-3 py-1 text-xs font-semibold", theme === t ? "bg-rose-500 text-white" : "bg-rose-50 text-rose-700 ring-1 ring-rose-200")}>{t}</Link>
           ))}
         </div>
       )}
