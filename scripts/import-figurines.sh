@@ -7,13 +7,41 @@ REF="${SUPABASE_PROJECT_REF:-ixiidmyubrejmfqmargx}"
 API="https://api.supabase.com/v1/projects/$REF"
 [ -n "${SUPABASE_ACCESS_TOKEN:-}" ] || { echo "::warning::Secret SUPABASE_ACCESS_TOKEN absent"; exit 0; }
 packs=(import-figurines/*.tar.enc)
-[ ${#packs[@]} -gt 0 ] || { echo "Aucun envoi à importer."; exit 0; }
+[ ${#packs[@]} -gt 0 ] || echo "Aucun envoi à importer."
 
 q() { jq -Rs '{query: .}' | curl -sS -f -X POST "$API/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-; }
 SKEY=$(curl -sS -f "$API/api-keys?reveal=true" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '[.[] | select(.name == "service_role")][0].api_key')
 [ -n "$SKEY" ] && [ "$SKEY" != "null" ] || { echo "::error::Clé de service introuvable"; exit 1; }
 echo "::add-mask::$SKEY"
 sqls() { printf "%s" "$1" | sed "s/'/''/g"; }
+
+# Envoie un fichier dans le dépôt de photos du stock, et renvoie son chemin
+put_stock() { local p="figurines/import-$(date +%s%N | cut -c1-16)-$RANDOM.jpg"
+  curl -sS -f -X POST "https://$REF.supabase.co/storage/v1/object/stock-photos/$p" -H "Authorization: Bearer $SKEY" -H "apikey: $SKEY" -H "Content-Type: image/jpeg" --data-binary "@$1" >/dev/null
+  echo "$p"; }
+# Crée un article de stock : fichier, catégorie, nom, thèmes (séparés par des virgules), quantité, note
+add_item() { local path; path=$(put_stock "$1")
+  local cat; cat=$(sqls "$2"); local name; name=$(sqls "$3"); local note; note=$(sqls "$6")
+  local th="{}"; [ -n "$4" ] && th=$(printf '%s' "$4" | jq -Rr 'split(",") | map(gsub("^ +| +$";"")) | "{" + (map("\"" + . + "\"") | join(",")) + "}"'); th=$(sqls "$th")
+  echo "insert into public.stock_categories (name, icon, color, sort_order) select '$cat', 'box', 'sand', 200 where not exists (select 1 from public.stock_categories where name = '$cat');
+insert into public.stock_items (name, category_id, themes, qty_good, unit, photo_path, photo_paths, notes)
+values ('$name', (select id from public.stock_categories where name = '$cat'), '$th'::text[], ${5:-1}, 'pièce', '$path', array['$path'], nullif('$note',''));" | q >/dev/null; }
+
+# Les figurines sont dans le stock (catégorie « Figurines polypro ») : on y déplace ce qui reste dans l'ancien menu Figurines.
+# 1) les photos importées le 3 déc sont renvoyées avec un vrai nom : on les retire ici ; 2) le reste devient des articles.
+echo "delete from public.figurine_photos where path like '%/import-%' and created_at >= '2026-12-03 14:00+00' and created_at < '2026-12-03 16:00+00';" | q >/dev/null || true
+moved=0
+while IFS=$'\t' read -r pid ppath kind tname; do
+  [ -n "$pid" ] || continue
+  f=$(mktemp)
+  if curl -sS -f "https://$REF.supabase.co/storage/v1/object/figurines/$ppath" -H "Authorization: Bearer $SKEY" -H "apikey: $SKEY" -o "$f"; then
+    case "$kind" in prenom) th="Prénoms"; nm="Prénom $tname";; pancarte) th="Pancartes stands"; nm="Pancarte $tname";; theme) th="$tname"; nm="Figurine $tname";; *) th=""; nm="Figurine à ranger";; esac
+    add_item "$f" "Figurines polypro" "$nm" "$th" 1 "Figurine en polypro."
+    echo "delete from public.figurine_photos where id = '$pid';" | q >/dev/null; moved=$((moved + 1))
+  fi
+  rm -f "$f"
+done < <(echo "select p.id, p.path, coalesce(t.kind, '') as kind, coalesce(t.name, '') as tname from public.figurine_photos p left join public.figurine_themes t on t.id = p.theme_id;" | q | jq -r '.[] | [.id, .path, .kind, .tname] | @tsv' 2>/dev/null || true)
+echo "Anciennes figurines passées au stock : $moved"
 
 total=0
 for pack in "${packs[@]}"; do
@@ -22,20 +50,21 @@ for pack in "${packs[@]}"; do
   openssl pkeyutl -decrypt -inkey .fig-key/private.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in "$base.key.enc" -out "$work/k"
   openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 -pass "file:$work/k" -in "$pack" -out "$work/p.tar"
   mkdir "$work/x" && tar -xf "$work/p.tar" -C "$work/x"
+  # Articles de stock : stock/manifest.tsv (fichier, catégorie, nom, thèmes, quantité, note) + stock/<fichier>.jpg
+  if [ -f "$work/x/stock/manifest.tsv" ]; then
+    while IFS=$'\t' read -r f cat name th qty note; do
+      [ -n "$f" ] && [ -f "$work/x/stock/$f" ] || continue
+      add_item "$work/x/stock/$f" "$cat" "$name" "$th" "$qty" "$note"; total=$((total + 1))
+    done < "$work/x/stock/manifest.tsv"
+    rm -rf "$work/x/stock"
+  fi
   # Structure : <kind>/<nom du dossier>/<photo>.jpg  (kind = theme | prenom | pancarte | a-trier)
   while IFS= read -r -d '' f; do
-    rel=${f#"$work/x/"}; kind=${rel%%/*}; rest=${rel#*/}
-    if [ "$kind" = "a-trier" ]; then theme="null"; prefix="inbox"
-    else
-      name=${rest%/*}; name=$(sqls "$name")
-      tid=$(echo "insert into public.figurine_themes (kind, name) values ('$kind', '$name') on conflict (kind, lower(trim(name))) do update set name = public.figurine_themes.name returning id;" | q | jq -r '.[0].id')
-      theme="'$tid'"; prefix="$tid"
-    fi
-    path="$prefix/import-$(date +%s%N | cut -c1-16)-$RANDOM.jpg"
-    curl -sS -f -X POST "https://$REF.supabase.co/storage/v1/object/figurines/$path" -H "Authorization: Bearer $SKEY" -H "apikey: $SKEY" -H "Content-Type: image/jpeg" --data-binary "@$f" >/dev/null
-    echo "insert into public.figurine_photos (theme_id, path) values ($theme, '$path');" | q >/dev/null
+    rel=${f#"$work/x/"}; kind=${rel%%/*}; rest=${rel#*/}; name=${rest%/*}
+    case "$kind" in prenom) th="Prénoms"; nm="Prénom $name";; pancarte) th="Pancartes stands"; nm="Pancarte $name";; theme) th="$name"; nm="Figurine $name";; *) th=""; nm="Figurine à ranger";; esac
+    add_item "$f" "Figurines polypro" "$nm" "$th" 1 "Figurine en polypro."
     total=$((total + 1))
   done < <(find "$work/x" -type f \( -iname '*.jpg' -o -iname '*.jpeg' \) -print0)
   rm -rf "$work"
 done
-echo "Photos importées : $total"
+echo "Articles ajoutés au stock : $total"
