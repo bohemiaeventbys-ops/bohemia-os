@@ -17,18 +17,25 @@ sqls() { printf "%s" "$1" | sed "s/'/''/g"; }
 
 # Envoie un fichier dans le dépôt de photos du stock, et renvoie son chemin
 put_stock() { local p="figurines/import-$(date +%s%N | cut -c1-16)-$RANDOM.jpg"
-  curl -sS -f -X POST "https://$REF.supabase.co/storage/v1/object/stock-photos/$p" -H "Authorization: Bearer $SKEY" -H "apikey: $SKEY" -H "Content-Type: image/jpeg" --data-binary "@$1" >/dev/null
+  curl -sS -f -X POST "https://$REF.supabase.co/storage/v1/object/stock-photos/$p" -H "Authorization: Bearer $SKEY" -H "apikey: $SKEY" -H "Content-Type: image/jpeg" --data-binary "@$1" >/dev/null || return 1
   echo "$p"; }
-# Crée un article de stock : fichier, catégorie, nom, thèmes (séparés par des virgules), quantité, note
-add_item() { local path; path=$(put_stock "$1")
+# Crée un article de stock : fichier, catégorie, nom, thèmes (séparés par des virgules), quantité, note, code (facultatif, évite les doublons)
+add_item() {
+  if [ -n "${7:-}" ]; then
+    local n; n=$(echo "select count(*)::int as n from public.stock_items where upper(code) = upper('$(sqls "$7")');" | q | jq -r '.[0].n')
+    [ "$n" = "0" ] || return 0
+  fi
+  local path; path=$(put_stock "$1") || return 1
   local cat; cat=$(sqls "$2"); local name; name=$(sqls "$3"); local note; note=$(sqls "$6")
   local th="{}"; [ -n "$4" ] && th=$(printf '%s' "$4" | jq -Rr 'split(",") | map(gsub("^ +| +$";"")) | "{" + (map("\"" + . + "\"") | join(",")) + "}"'); th=$(sqls "$th")
   echo "insert into public.stock_categories (name, icon, color, sort_order) select '$cat', 'box', 'sand', 200 where not exists (select 1 from public.stock_categories where name = '$cat');
-insert into public.stock_items (name, category_id, themes, qty_good, unit, photo_path, photo_paths, notes)
-values ('$name', (select id from public.stock_categories where name = '$cat'), '$th'::text[], ${5:-1}, 'pièce', '$path', array['$path'], nullif('$note',''));" | q >/dev/null; }
+insert into public.stock_items (code, name, category_id, themes, qty_good, unit, photo_path, photo_paths, notes)
+values (nullif('$(sqls "${7:-}")', ''), '$name', (select id from public.stock_categories where name = '$cat'), '$th'::text[], ${5:-1}, 'pièce', '$path', array['$path'], nullif('$note',''));" | q >/dev/null; }
 
 # Les figurines sont dans le stock (catégorie « Figurines polypro ») : on y déplace ce qui reste dans l'ancien menu Figurines.
 # 1) les photos importées le 3 déc sont renvoyées avec un vrai nom : on les retire ici ; 2) le reste devient des articles.
+# essai du 3 déc 15h27 interrompu : on retire les articles créés sans code, ils sont recréés ci-dessous
+echo "delete from public.stock_items where photo_path like 'figurines/import-%' and code is null and created_at >= '2026-12-03 15:20+00' and created_at < '2026-12-03 15:40+00';" | q >/dev/null || true
 echo "delete from public.figurine_photos where path like '%/import-%' and created_at >= '2026-12-03 14:00+00' and created_at < '2026-12-03 16:00+00';" | q >/dev/null || true
 moved=0
 while IFS=$'\t' read -r pid ppath kind tname; do
@@ -43,7 +50,7 @@ while IFS=$'\t' read -r pid ppath kind tname; do
 done < <(echo "select p.id, p.path, coalesce(t.kind, '') as kind, coalesce(t.name, '') as tname from public.figurine_photos p left join public.figurine_themes t on t.id = p.theme_id;" | q | jq -r '.[] | [.id, .path, .kind, .tname] | @tsv' 2>/dev/null || true)
 echo "Anciennes figurines passées au stock : $moved"
 
-total=0
+total=0; fails=0
 for pack in "${packs[@]}"; do
   base=${pack%.tar.enc}
   work=$(mktemp -d)
@@ -52,9 +59,12 @@ for pack in "${packs[@]}"; do
   mkdir "$work/x" && tar -xf "$work/p.tar" -C "$work/x"
   # Articles de stock : stock/manifest.tsv (fichier, catégorie, nom, thèmes, quantité, note) + stock/<fichier>.jpg
   if [ -f "$work/x/stock/manifest.tsv" ]; then
+    ln=0
     while IFS=$'\t' read -r f cat name th qty note; do
-      [ -n "$f" ] && [ -f "$work/x/stock/$f" ] || continue
-      add_item "$work/x/stock/$f" "$cat" "$name" "$th" "$qty" "$note"; total=$((total + 1))
+      ln=$((ln + 1))
+      [ -n "$f" ] && [ -f "$work/x/stock/$f" ] || { echo "Ligne $ln : fichier absent"; continue; }
+      code=$(basename "$f" .jpg | tr '[:lower:]' '[:upper:]')
+      if add_item "$work/x/stock/$f" "$cat" "$name" "$th" "$qty" "$note" "$code"; then total=$((total + 1)); else echo "::warning::Échec ligne $ln"; fails=$((fails + 1)); fi
     done < "$work/x/stock/manifest.tsv"
     rm -rf "$work/x/stock"
   fi
@@ -62,9 +72,9 @@ for pack in "${packs[@]}"; do
   while IFS= read -r -d '' f; do
     rel=${f#"$work/x/"}; kind=${rel%%/*}; rest=${rel#*/}; name=${rest%/*}
     case "$kind" in prenom) th="Prénoms"; nm="Prénom $name";; pancarte) th="Pancartes stands"; nm="Pancarte $name";; theme) th="$name"; nm="Figurine $name";; *) th=""; nm="Figurine à ranger";; esac
-    add_item "$f" "Figurines polypro" "$nm" "$th" 1 "Figurine en polypro."
-    total=$((total + 1))
+    if add_item "$f" "Figurines polypro" "$nm" "$th" 1 "Figurine en polypro."; then total=$((total + 1)); else fails=$((fails + 1)); fi
   done < <(find "$work/x" -type f \( -iname '*.jpg' -o -iname '*.jpeg' \) -print0)
   rm -rf "$work"
 done
-echo "Articles ajoutés au stock : $total"
+echo "Articles ajoutés au stock : $total (échecs : $fails)"
+[ "$fails" -eq 0 ] || exit 1
