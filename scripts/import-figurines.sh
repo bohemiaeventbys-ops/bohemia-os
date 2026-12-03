@@ -32,7 +32,7 @@ add_item() {
   fi
   local path; path=$(put_stock "$1") || return 1
   local cat; cat=$(sqls "$2"); local name; name=$(sqls "$3"); local note; note=$(sqls "$6")
-  local th="{}"; [ -n "$4" ] && th=$(printf '%s' "$4" | jq -Rr 'split(",") | map(gsub("^ +| +$";"")) | "{" + (map("\"" + . + "\"") | join(",")) + "}"'); th=$(sqls "$th")
+  local th="{}"; [ -n "$4" ] && [ "$4" != "-" ] && th=$(printf '%s' "$4" | jq -Rr 'split(",") | map(gsub("^ +| +$";"")) | "{" + (map("\"" + . + "\"") | join(",")) + "}"'); th=$(sqls "$th")
   echo "insert into public.stock_categories (name, icon, color, sort_order) select '$cat', 'box', 'sand', 200 where not exists (select 1 from public.stock_categories where name = '$cat');
 insert into public.stock_items (code, name, category_id, themes, qty_good, unit, photo_path, photo_paths, notes)
 values (nullif('$(sqls "${7:-}")', ''), '$name', (select id from public.stock_categories where name = '$cat'), '$th'::text[], ${5:-1}, 'pièce', '$path', array['$path'], nullif('$note',''));" | q >/dev/null; }
@@ -62,7 +62,7 @@ for pack in "${packs[@]}"; do
   openssl pkeyutl -decrypt -inkey .fig-key/private.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in "$base.key.enc" -out "$work/k"
   openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 -pass "file:$work/k" -in "$pack" -out "$work/p.tar"
   mkdir "$work/x" && tar -xf "$work/p.tar" -C "$work/x"
-  # Articles de stock : stock/manifest.tsv (fichier, catégorie, nom, thèmes, quantité, note) + stock/<fichier>.jpg
+  # Articles de stock : stock/manifest.tsv (fichier, catégorie, nom, thèmes ou « - », quantité, note ; aucune colonne vide) + stock/<fichier>.jpg
   if [ -f "$work/x/stock/manifest.tsv" ]; then
     ln=0
     while IFS=$'\t' read -r f cat name th qty note; do
