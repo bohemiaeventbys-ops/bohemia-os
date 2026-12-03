@@ -1,4 +1,5 @@
 import { ACTIVITY_CATS, loadEventActivities, usesQty } from "@/lib/activities";
+import { loadEventExtras } from "@/lib/extras";
 import { FormulaBox } from "../formula-box";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -54,7 +55,7 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
     supabase.from("event_service_lines").select("service_id, label, qty, unit, note").eq("event_id", id).order("created_at"),
     supabase.from("print_orders").select("id, number, status, needed_by, print_order_lines(support, finish, width_cm, height_cm, qty, meters, note)").eq("event_id", id).neq("status", "annule").order("created_at"),
   ]);
-  const acts = await loadEventActivities(supabase, id);
+  const [acts, extras] = await Promise.all([loadEventActivities(supabase, id), loadEventExtras(supabase, id, false)]);
   const svcLines = new Map<string, { label: string; qty: number; unit: string | null; note?: string | null }[]>();
   for (const l of (slData ?? []) as { service_id: string; label: string; qty: number; unit: string | null; note?: string | null }[]) svcLines.set(l.service_id, [...(svcLines.get(l.service_id) ?? []), l]);
   const assignments = (team ?? []) as Assignment[];
@@ -239,6 +240,14 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
                 </div>
               ); })}
             </div>
+          </section>
+        )}
+
+        {(extras.length > 0 || e.extras_notes) && (
+          <section>
+            <T>Extras / إضافات</T>
+            {extras.length > 0 && <ul className="mb-2 space-y-1">{extras.map((x) => <li key={x.id} className="text-base">• {x.qty !== 1 ? `${x.qty} × ` : ""}<b>{x.label}</b>{x.note ? <span className="text-ink-500"> ({x.note})</span> : ""}</li>)}</ul>}
+            {e.extras_notes && <p className="whitespace-pre-line rounded-xl border border-line p-3">{e.extras_notes}</p>}
           </section>
         )}
 

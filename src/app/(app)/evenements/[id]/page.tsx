@@ -22,6 +22,7 @@ import { TaskTable } from "../../taches/task-row";
 import { saveGuests } from "../actions";
 import { ServicesCard } from "./services-card";
 import { ActivitiesCard } from "./activities-card";
+import { ExtrasCard } from "./extras-card";
 import { PrintCard } from "./impression/print-card";
 import { EventAlerts } from "./event-alerts";
 import { FormulaBox } from "./formula-box";
@@ -219,6 +220,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           <div id="equipe" className="scroll-mt-24"><TeamCard eventId={id} eventDate={e.event_date} canEdit={canEdit} people={people} /></div>
 
           <div id="activites" className="scroll-mt-24"><ActivitiesCard eventId={id} s={s} /></div>
+          <div id="extras" className="scroll-mt-24"><ExtrasCard eventId={id} notes={e.extras_notes ?? null} s={s} /></div>
           <div id="prestataires" className="scroll-mt-24"><ServicesCard eventId={id} eventDate={e.event_date} s={s} event={e} /></div>
           <div id="impression" className="scroll-mt-24"><PrintCard event={e} s={s} /></div>
 

@@ -1,6 +1,7 @@
 "use server";
 
 import { ACTIVITY_CATS, activityPrice, loadEventActivities } from "@/lib/activities";
+import { loadEventExtras } from "@/lib/extras";
 import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
@@ -369,8 +370,9 @@ export async function addEventActivitiesToQuote(_: ActionResult, fd: FormData): 
   const { data: q } = await supabase.from("quotes").select("id, event_id, status").eq("id", id).maybeSingle();
   if (!q?.event_id) return { error: "Ce devis n'est relié à aucun événement." };
   if (q.status === "accepte" || q.status === "annule") return { error: "Devis accepté : dupliquez-le pour le modifier." };
-  const [acts, { data: ex }] = await Promise.all([
+  const [acts, extras, { data: ex }] = await Promise.all([
     loadEventActivities(supabase, q.event_id),
+    loadEventExtras(supabase, q.event_id, true),
     supabase.from("quote_lines").select("label, sort_order").eq("quote_id", id),
   ]);
   const have = new Set((ex ?? []).map((l) => String(l.label).trim().toLowerCase()));
@@ -384,6 +386,9 @@ export async function addEventActivitiesToQuote(_: ActionResult, fd: FormData): 
       qty: perKid ? qty : 1, unit_price: perKid ? Number(a.price ?? 0) : activityPrice(a, qty), sort_order: order++,
     };
   });
+  for (const x of extras.filter((x) => !have.has(x.label.trim().toLowerCase()))) {
+    rows.push({ quote_id: id, section: "Extras", label: x.label, details: x.note, qty: x.qty, unit_price: x.price ?? 0, sort_order: order++ });
+  }
   if (!rows.length) return { ok: "Tout est déjà dans le devis." };
   const { error } = await supabase.from("quote_lines").insert(rows);
   if (error) return fail(error);

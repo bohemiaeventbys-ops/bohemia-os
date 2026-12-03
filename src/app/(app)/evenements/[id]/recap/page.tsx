@@ -11,6 +11,7 @@ import { SERVICE_STATUS, type EventService, type Supplier } from "@/lib/supplier
 import type { Employee, EventRow } from "@/lib/types";
 import { DocFooter, DocShell } from "../../../devis/doc";
 import { ACTIVITY_CATS, activityPrice, loadEventActivities, usesQty } from "@/lib/activities";
+import { loadEventExtras } from "@/lib/extras";
 
 export const metadata = { title: "Récap client" };
 
@@ -32,7 +33,7 @@ export default async function RecapPage({ params, searchParams }: { params: Prom
     e.manager_id ? supabase.from("employees").select("*").eq("id", e.manager_id).maybeSingle<Employee>() : Promise.resolve({ data: null }),
     fin ? supabase.from("quotes").select("*").eq("event_id", id).eq("status", "accepte").order("decided_at", { ascending: false }).limit(1) : Promise.resolve({ data: [] }),
   ]);
-  const acts = await loadEventActivities(supabase, id);
+  const [acts, extras] = await Promise.all([loadEventActivities(supabase, id), loadEventExtras(supabase, id, showMoney)]);
   const proofs = (pr ?? []) as DesignProof[];
   const services = (sv ?? []) as EventService[];
   const quote = ((qs ?? []) as Quote[])[0];
@@ -99,6 +100,13 @@ export default async function RecapPage({ params, searchParams }: { params: Prom
                 </div>
               ))}
             </div>
+          </section>
+        )}
+        {(extras.length > 0 || e.extras_notes) && (
+          <section>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-400">Extras</p>
+            {extras.length > 0 && <ul className="space-y-0.5">{extras.map((x) => <li key={x.id}>• {x.qty !== 1 ? `${x.qty} × ` : ""}{x.label}{x.note ? <span className="text-ink-500"> ({x.note})</span> : ""}{showMoney && x.price != null ? <b className="tabular-nums"> · {money2(x.price * x.qty)}</b> : null}</li>)}</ul>}
+            {e.extras_notes && <p className="mt-2 whitespace-pre-line">{e.extras_notes}</p>}
           </section>
         )}
         {services.length > 0 && (

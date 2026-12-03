@@ -17,6 +17,7 @@ import type { EventRow } from "@/lib/types";
 import { addEventActivitiesToQuote, attachQuoteFile, duplicateQuote, makeContract, makeInvoice, saveQuote, setQuoteStatus } from "../actions";
 import { QuoteLines } from "./quote-lines";
 import { loadEventActivities } from "@/lib/activities";
+import { loadEventExtras } from "@/lib/extras";
 
 export const metadata = { title: "Devis" };
 
@@ -45,7 +46,11 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const locked = q.status === "accepte" || q.status === "annule";
   const evActs = event ? await loadEventActivities(supabase, event.id) : [];
   const lineLabels = new Set(((ln ?? []) as QuoteLine[]).map((l) => l.label.trim().toLowerCase()));
-  const missingActs = evActs.filter((x) => !lineLabels.has(x.a.name.trim().toLowerCase()));
+  const evExtras = event ? await loadEventExtras(supabase, event.id, false) : [];
+  const missingActs = [
+    ...evActs.filter((x) => !lineLabels.has(x.a.name.trim().toLowerCase())).map((x) => `${x.a.emoji ?? ""} ${x.a.name}`),
+    ...evExtras.filter((x) => !lineLabels.has(x.label.trim().toLowerCase())).map((x) => `✨ ${x.label}`),
+  ];
   const invoiced = invoices.filter((i) => i.status !== "annulee").reduce((a, i) => a + Number(i.subtotal_mad), 0);
 
   return (
@@ -106,7 +111,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
 
       {!locked && missingActs.length > 0 && (
         <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl bg-rose-50 px-5 py-4 ring-2 ring-rose-300">
-          <span className="min-w-0 flex-1 text-base"><b>{missingActs.length} activité(s) & stand(s)</b> choisis pour l&apos;événement ne sont pas encore dans ce devis : {missingActs.map((x) => `${x.a.emoji ?? ""} ${x.a.name}`).join(", ")}</span>
+          <span className="min-w-0 flex-1 text-base"><b>{missingActs.length} choix de l&apos;événement</b> (activités, stands, extras) ne sont pas encore dans ce devis : {missingActs.join(", ")}</span>
           <ActionForm action={addEventActivitiesToQuote}><input type="hidden" name="id" value={id} /><SubmitButton size="lg">Les ajouter au devis</SubmitButton></ActionForm>
         </div>
       )}

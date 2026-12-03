@@ -43,6 +43,7 @@ function payload(fd: FormData) {
     teardown_at: ts(fd, date, "teardown"),
     manager_id: str(fd, "manager_id"),
     notes: str(fd, "notes"),
+    ...(fd.has("extras_notes") ? { extras_notes: str(fd, "extras_notes") } : {}),
     access_notes: str(fd, "access_notes"),
     guests: (() => { const n = Number(str(fd, "guests")); return Number.isInteger(n) && n > 0 ? n : null; })(),
     site_contact_name: str(fd, "site_contact_name"),

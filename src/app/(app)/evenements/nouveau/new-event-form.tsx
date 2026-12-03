@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, FileText, Handshake, Printer, ImagePlus, Loader2, PackagePlus, Palette, Upload, X } from "lucide-react";
+import { Check, FileText, Handshake, Sparkles, Printer, ImagePlus, Loader2, PackagePlus, Palette, Upload, X } from "lucide-react";
 import { FormReset } from "@/components/ui/action-form";
 import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -13,6 +13,9 @@ import { SupplierPicker, type PickProduct, type PickSupplier } from "../supplier
 import { PrintEditor, uploadPrintFiles, type PrintDraftWithFiles, type PrintSupplier } from "../[id]/impression/print-editor";
 import { savePrintOrder } from "../[id]/impression/actions";
 import { uploadDesignFile, uploadInspirationFiles } from "../[id]/design-upload";
+import { ExtrasEditor } from "../[id]/extras/extras-editor";
+import { saveEventExtras } from "../[id]/extras/actions";
+import type { ExtraRow } from "@/lib/extras";
 import { reserveBasket, StockBasket, type BasketItem, type Line } from "../[id]/materiel/choisir/stock-basket";
 
 const FORM_ID = "nouvel-evenement";
@@ -34,6 +37,8 @@ export function NewEventForm({ children, items, cats, lang, suppliers, products,
   const [print, setPrint] = useState<PrintDraftWithFiles | null>(null);
   const onPrint = useCallback((d: PrintDraftWithFiles | null) => setPrint(d), []);
   const onPicked = useCallback((p: PickedSupplier[]) => setPicked(p), []);
+  const [extras, setExtras] = useState<ExtraRow[]>([]);
+  const onExtras = useCallback((r: ExtraRow[]) => setExtras(r), []);
   const onBasket = useCallback((b: Record<string, Line>) => setBasket(b), []);
   const nItems = Object.keys(basket).length;
 
@@ -75,6 +80,13 @@ export function NewEventForm({ children, items, cats, lang, suppliers, products,
           else if (print.files.length) await uploadPrintFiles(id, rp.id, print.files, setBusy);
         } catch (e) { problems.push(`Impression : ${e instanceof Error ? e.message : "envoi impossible"}`); }
       }
+      if (extras.length) {
+        setBusy(L("Extras…", "الإضافات…"));
+        try {
+          const rx = await saveEventExtras(id, extras);
+          if (!rx.ok) problems.push(`Extras : ${rx.error}`);
+        } catch { problems.push("Extras : enregistrement impossible"); }
+      }
       if (problems.length) { setErr({ msg: `L'événement est créé, mais : ${problems.join(" · ")}. Vous pouvez réessayer depuis sa fiche.`, id }); return; }
       router.push(`/evenements/${id}${nItems ? `?reserve=${nItems}` : ""}`);
       router.refresh();
@@ -91,6 +103,7 @@ export function NewEventForm({ children, items, cats, lang, suppliers, products,
         <a href="#design" className="inline-flex h-11 items-center gap-2 rounded-full bg-paper px-4 font-bold ring-1 ring-line-strong"><Palette className="h-4 w-4 text-olive-700" /> {L("Design", "التصميم")}</a>
         <a href="#materiel" className="inline-flex h-11 items-center gap-2 rounded-full bg-paper px-4 font-bold ring-1 ring-line-strong"><PackagePlus className="h-4 w-4 text-olive-700" /> {L("Mobilier du dépôt", "أثاث المستودع")}</a>
         <a href="#prestataires" className="inline-flex h-11 items-center gap-2 rounded-full bg-paper px-4 font-bold ring-1 ring-line-strong"><Handshake className="h-4 w-4 text-olive-700" /> {L("Prestataires", "المزودون")}</a>
+        <a href="#extras" className="inline-flex h-11 items-center gap-2 rounded-full bg-paper px-4 font-bold ring-1 ring-line-strong"><Sparkles className="h-4 w-4 text-olive-700" /> {L("Extras", "إضافات")}</a>
         <a href="#impression" className="inline-flex h-11 items-center gap-2 rounded-full bg-paper px-4 font-bold ring-1 ring-line-strong"><Printer className="h-4 w-4 text-olive-700" /> {L("Impression", "الطباعة")}</a>
       </div>
       <form id={FORM_ID} onSubmit={onSubmit} className="rounded-2xl bg-paper p-4 shadow-card ring-1 ring-line sm:p-6">
@@ -143,6 +156,13 @@ export function NewEventForm({ children, items, cats, lang, suppliers, products,
         <PrintEditor key={`p${resetKey}`} eventId={null} suppliers={printSuppliers} fin={fin} onDraft={onPrint} />
       </section>
 
+      {/* Extras */}
+      <section id="extras" className="scroll-mt-24 rounded-2xl bg-paper p-4 shadow-card ring-1 ring-line sm:p-6">
+        <h2 className="flex items-center gap-2 text-lg font-bold"><Sparkles className="h-5 w-5 text-olive-700" /> {L("Extras", "إضافات")}</h2>
+        <p className="mb-3 mt-1 text-sm text-ink-500">{L("Ce qu'on ajoute en plus (avec la quantité" + (fin ? " et le prix" : "") + "), et toutes les notes.", "ما نضيفه، والملاحظات.")}</p>
+        <ExtrasEditor key={`x${resetKey}`} eventId={null} initial={[]} initialNotes={null} showPrices={fin} onChange={onExtras} notesForm={FORM_ID} />
+      </section>
+
       <div className="sticky bottom-20 z-10 rounded-2xl bg-paper/95 p-3 shadow-pop ring-1 ring-line backdrop-blur lg:bottom-4">
         {err && (
           <p className="mb-2 rounded-lg bg-clay-100 px-3 py-2 text-sm font-semibold text-clay-700">
@@ -150,8 +170,8 @@ export function NewEventForm({ children, items, cats, lang, suppliers, products,
           </p>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="me-auto text-sm text-ink-500">{[design && L("design", "تصميم"), nItems > 0 && `${nItems} ${L("article(s)", "قطعة")}`, picked.length > 0 && `${picked.length} ${L("prestataire(s)", "مزود")}`, print && print.draft.lines.length > 0 && L("impression", "طباعة")].filter(Boolean).join(" · ")}</span>
-          <FormReset mode="new" form={FORM_ID} label={L("Refaire à zéro", "البدء من جديد")} onReset={() => { setDesign(null); setInspi([]); setBasket({}); setPicked([]); setPrint(null); setResetKey((k) => k + 1); }} />
+          <span className="me-auto text-sm text-ink-500">{[design && L("design", "تصميم"), nItems > 0 && `${nItems} ${L("article(s)", "قطعة")}`, picked.length > 0 && `${picked.length} ${L("prestataire(s)", "مزود")}`, extras.length > 0 && `${extras.length} extra(s)`, print && print.draft.lines.length > 0 && L("impression", "طباعة")].filter(Boolean).join(" · ")}</span>
+          <FormReset mode="new" form={FORM_ID} label={L("Refaire à zéro", "البدء من جديد")} onReset={() => { setDesign(null); setInspi([]); setBasket({}); setPicked([]); setPrint(null); setExtras([]); setResetKey((k) => k + 1); }} />
           <button type="submit" form={FORM_ID} disabled={!!busy} className={cn(buttonClass("primary", "lg"), "min-w-48")}>
             {busy ? <><Loader2 className="h-5 w-5 animate-spin" /> {busy}</> : <><Check className="h-5 w-5" /> {L("Créer l'événement", "إنشاء الحدث")}</>}
           </button>
