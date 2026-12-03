@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# Usage : pack-figurines.sh <dossier source: kind/nom/*.jpg> <repo> <nom-envoi> <clé publique .pem (log du workflow)>
+# Usage : pack-figurines.sh <dossier source: kind/nom/*.jpg, ou stock/manifest.tsv + stock/*.jpg> <repo> <nom-envoi> <clé publique .pem (log du workflow)>
 set -euo pipefail
 SRC=$1; REPO=$2; NAME=$3; PUB=$4
 W=$(mktemp -d); mkdir "$W/t"
 python3 -I - "$SRC" "$W/t" <<'PY'
-import sys, os
+import sys, os, shutil
 from PIL import Image, ImageOps
 src, dst = sys.argv[1], sys.argv[2]
 n = 0
 for root, _, files in os.walk(src):
     for f in sorted(files):
-        if not f.lower().endswith(('.jpg', '.jpeg', '.png', '.heic', '.webp')): continue
         rel = os.path.relpath(root, src)
+        if f.endswith('.tsv'):  # manifeste du stock (stock/manifest.tsv)
+            os.makedirs(os.path.join(dst, rel), exist_ok=True); shutil.copy(os.path.join(root, f), os.path.join(dst, rel, f)); continue
+        if not f.lower().endswith(('.jpg', '.jpeg', '.png', '.heic', '.webp')): continue
         os.makedirs(os.path.join(dst, rel), exist_ok=True)
         im = ImageOps.exif_transpose(Image.open(os.path.join(root, f))).convert('RGB')
         im.thumbnail((1800, 1800))
