@@ -43,7 +43,7 @@ export default async function PointagePage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader eyebrow="Présences" title={team ? "Pointage" : "Mon pointage"}
-        subtitle={team ? "Suivi des arrivées et départs, enregistrés uniquement depuis le kiosque." : "Vos arrivées, départs et heures travaillées."}
+        subtitle={`${team ? "Suivi des arrivées et départs, enregistrés uniquement depuis le kiosque." : "Vos arrivées, départs et heures travaillées."} Horaire pour tous : 9 h – 18 h, avec 1 h de pause à prendre entre 11 h et 15 h. Les sorties (achat, déplacement, visite client) se déclarent au kiosque.`}
         actions={session.can("settings.manage") ? <Link href="/parametres/kiosques" className={buttonClass("secondary", "sm")}>Postes de pointage</Link> : undefined} />
       {tabs.length > 0 && <Tabs items={tabs} active={vue} />}
       {vue === "direct" && <Live employees={scope} departments={departments} schedules={schedules} dept={sp.departement} />}

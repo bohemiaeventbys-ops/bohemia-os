@@ -54,7 +54,7 @@ export default async function EquipePage({ searchParams }: { searchParams: Promi
       <Card>
         {list.length === 0 ? <Empty title="Aucun employé." /> : (
           <table className="table-base">
-            <thead><tr><th>Employé</th><th>Fonction</th><th>Département</th><th>Horaires</th><th>Téléphone</th><th>Accès</th><th>Statut</th></tr></thead>
+            <thead><tr><th>Employé</th><th>{s.isAdmin ? "Fonction" : ""}</th><th>Département</th><th>Horaires</th><th>Téléphone</th><th>Accès</th><th>Statut</th></tr></thead>
             <tbody>
               {list.map((e) => (
                 <tr key={e.id}>
@@ -67,7 +67,7 @@ export default async function EquipePage({ searchParams }: { searchParams: Promi
                       </div>
                     </Link>
                   </td>
-                  <td className="text-ink-500">{e.job_title ?? "—"}</td>
+                  <td className="text-ink-500">{s.isAdmin ? e.job_title ?? "—" : ""}</td>
                   <td>{e.department_id ? dept.get(e.department_id)?.name : "—"}</td>
                   <td className="text-ink-500">{e.schedule_id ? sched.get(e.schedule_id) : "Par défaut"}</td>
                   <td className="tabular-nums text-ink-500">{e.phone ? <a href={`tel:${e.phone.replace(/[^\d+]/g, "")}`} className="link">{e.phone}</a> : "—"}</td>

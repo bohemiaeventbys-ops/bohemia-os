@@ -77,7 +77,7 @@ export async function TeamCard({ eventId, eventDate, canEdit, people }: { eventI
               <label className="block text-xs font-semibold text-ink-500">Qui
                 <Select name="employee_id" required defaultValue="" className="mt-1 h-12">
                   <option value="" disabled>Choisir…</option>
-                  {people.map((p) => <option key={p.id} value={p.id}>{fullName(p)}{p.job_title ? ` · ${p.job_title}` : ""}</option>)}
+                  {people.map((p) => <option key={p.id} value={p.id}>{fullName(p)}</option>)}
                   <option value="externe">+ Renfort externe</option>
                 </Select>
               </label>

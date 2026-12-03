@@ -55,7 +55,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
     <>
       <PageHeader eyebrow={<Link href="/equipe" className="hover:underline">Équipe</Link>}
         title={<span className="flex items-center gap-4"><Avatar person={e} url={e.photo_path ? urls.get(e.photo_path) : null} size={56} />{fullName(e)}</span>}
-        subtitle={[e.job_title, dept?.name, managedNames.length ? `Responsable : ${managedNames.join(", ")}` : null].filter(Boolean).join(" · ")}
+        subtitle={[s.isAdmin ? e.job_title : null, dept?.name, managedNames.length ? `Responsable : ${managedNames.join(", ")}` : null].filter(Boolean).join(" · ")}
         actions={<>
           <Link href={`/pointage/${e.id}`} className={buttonClass("secondary", "sm")}>Pointage</Link>
           <Link href={`/taches?responsable=${e.id}`} className={buttonClass("secondary", "sm")}>Tâches</Link>
@@ -74,7 +74,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
                 </ActionForm>
               ) : (
                 <dl className="grid gap-4 text-sm md:grid-cols-2">
-                  {[["Fonction", e.job_title], ["Département", dept?.name], ["Téléphone", e.phone], ["Email", e.email], ["Date d'embauche", formatDate(e.hire_date)],
+                  {[...(s.isAdmin ? [["Fonction", e.job_title]] : []), ["Département", dept?.name], ["Téléphone", e.phone], ["Email", e.email], ["Date d'embauche", formatDate(e.hire_date)],
                     ["Horaires", schedules.find((x) => x.id === e.schedule_id)?.name ?? "Par défaut"]].map(([k, v]) => (
                     <div key={k}><dt className="label">{k}</dt><dd>{v || "—"}</dd></div>
                   ))}

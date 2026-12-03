@@ -13,7 +13,7 @@ import { loadSchedules } from "@/lib/queries";
 import { scheduleFor } from "@/lib/attendance";
 import { addDays, formatDateTime, formatDayLong, formatMinutes, isValidISODate, todayISO, toLocalTime } from "@/lib/dates";
 import { fullName } from "@/lib/format";
-import { DAY_STATUS, MANUAL_DAY_STATUSES, PUNCH_KIND } from "@/lib/labels";
+import { DAY_STATUS, MANUAL_DAY_STATUSES, PUNCH_KIND, PUNCH_MOTIF } from "@/lib/labels";
 import type { AttendanceDay, Employee, Punch } from "@/lib/types";
 import { correctPunch, setDayStatus } from "../actions";
 
@@ -69,7 +69,7 @@ export default async function EmployeeAttendance({ params, searchParams }: { par
                   {visible.map((p) => (
                     <tr key={p.id} className={p.voided ? "opacity-50" : ""}>
                       <td className={`tabular-nums font-medium ${p.voided ? "line-through" : ""}`}>{toLocalTime(p.punched_at)}</td>
-                      <td>{PUNCH_KIND[p.kind]}</td>
+                      <td>{PUNCH_KIND[p.kind]}{(p as { motif?: string | null }).motif ? ` (${PUNCH_MOTIF[(p as { motif?: string | null }).motif!] ?? ""})` : ""}</td>
                       <td className="text-ink-400">{p.source === "kiosque" ? "Kiosque" : "Correction"}</td>
                       <td>{p.voided ? <Badge tone="neutral">Annulé</Badge> : <Badge tone="sage">Valide</Badge>}</td>
                       {canCorrect && (

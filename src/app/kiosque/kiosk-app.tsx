@@ -24,9 +24,16 @@ const STATUS_TEXT: Record<string, string> = {
   journee_terminee: "Journée terminée",
 };
 // Une couleur par action : on reconnaît le bon bouton sans lire.
+const MOTIFS: { key: string; label: string }[] = [
+  { key: "pause", label: "🍽️ Pause déjeuner (1 h)" },
+  { key: "achat", label: "🛒 Sortie pour achat" },
+  { key: "deplacement", label: "🚗 Déplacement" },
+  { key: "visite_client", label: "🤝 Visite client" },
+  { key: "autre", label: "📝 Autre" },
+];
 const ACTIONS: { kind: PunchKind; label: string; icon: typeof LogIn; allowed: (last: PunchKind | null) => boolean; color: string }[] = [
   { kind: "arrivee", label: "ARRIVÉE", icon: LogIn, allowed: (l) => l === null, color: "bg-sage-600 hover:bg-sage-700 text-white" },
-  { kind: "sortie", label: "SORTIE AUTORISÉE", icon: PauseCircle, allowed: (l) => l === "arrivee" || l === "retour", color: "bg-ochre-500 hover:bg-ochre-600 text-white" },
+  { kind: "sortie", label: "SORTIE (PAUSE, ACHAT…)", icon: PauseCircle, allowed: (l) => l === "arrivee" || l === "retour", color: "bg-ochre-500 hover:bg-ochre-600 text-white" },
   { kind: "retour", label: "RETOUR", icon: PlayCircle, allowed: (l) => l === "sortie", color: "bg-mist-600 hover:bg-mist-700 text-white" },
   { kind: "depart", label: "DÉPART", icon: LogOut, allowed: (l) => l === "arrivee" || l === "retour", color: "bg-clay-500 hover:bg-clay-600 text-white" },
 ];
@@ -50,7 +57,9 @@ export function KioskApp({ initialEmployees }: { initialEmployees: KioskEmployee
   const [result, setResult] = useState<PunchResult | null>(null);
   const [pending, startTransition] = useTransition();
 
+  const [askMotif, setAskMotif] = useState(false);
   const reset = useCallback(() => {
+    setAskMotif(false);
     setSelected(null);
     setPin("");
     setResult(null);
@@ -91,10 +100,12 @@ export function KioskApp({ initialEmployees }: { initialEmployees: KioskEmployee
     return q ? employees.filter((e) => `${e.first_name} ${e.last_name}`.toLowerCase().includes(q)) : employees;
   }, [employees, query]);
 
-  function punch(kind: PunchKind) {
+  function punch(kind: PunchKind, motif?: string) {
     if (!selected) return;
+    if (kind === "sortie" && !motif) { setAskMotif(true); return; }
+    setAskMotif(false);
     startTransition(async () => {
-      const r = await kioskPunch(selected.id, pin, kind);
+      const r = await kioskPunch(selected.id, pin, kind, motif);
       setResult(r);
       if (r.ok) {
         setEmployees((prev) => prev.map((e) => (e.id === selected.id ? { ...e, last_kind: kind } : e)));
@@ -170,8 +181,7 @@ export function KioskApp({ initialEmployees }: { initialEmployees: KioskEmployee
             <div className="flex items-center gap-4">
               <Face e={selected} size={72} />
               <div>
-                <p className="font-display text-3xl leading-tight">{selected.first_name} {selected.last_name}</p>
-                <p className="text-sm text-ink-400">{selected.department ?? ""}</p>
+                <p className="font-display text-3xl leading-tight">{selected.first_name}</p>
               </div>
             </div>
             <p className="mt-10 text-xs uppercase tracking-[0.2em] text-ink-400">Code PIN personnel</p>
@@ -207,6 +217,16 @@ export function KioskApp({ initialEmployees }: { initialEmployees: KioskEmployee
                   </button>
                 );
               })}
+              {askMotif && (
+                <div className="space-y-2 rounded-2xl bg-ochre-50 p-4 ring-2 ring-ochre-200">
+                  <p className="text-sm font-semibold uppercase tracking-wider text-ochre-700">Pourquoi sortez-vous ?</p>
+                  {MOTIFS.map((m) => (
+                    <button key={m.key} disabled={pin.length < 4 || pending} onClick={() => punch("sortie", m.key)}
+                      className="w-full rounded-xl bg-paper px-4 py-4 text-left text-lg font-semibold shadow-card hover:bg-ochre-100 disabled:opacity-40">{m.label}</button>
+                  ))}
+                  <button onClick={() => setAskMotif(false)} className="w-full py-2 text-sm text-ink-500">Annuler</button>
+                </div>
+              )}
               {selected.last_kind === "depart" && <p className="rounded-2xl bg-sand-100 px-6 py-5 text-ink-500">Journée déjà terminée.</p>}
             </div>
             <p className="mt-6 text-xs text-ink-300">L&apos;heure enregistrée est celle du serveur, pas celle de cet ordinateur.</p>
@@ -227,8 +247,7 @@ export function KioskApp({ initialEmployees }: { initialEmployees: KioskEmployee
               <button key={e.id} onClick={() => { setSelected(e); setPin(""); }}
                 className="flex flex-col items-center rounded-2xl border border-line bg-paper px-4 py-6 text-center transition hover:border-taupe-300 hover:shadow-pop">
                 <Face e={e} size={64} />
-                <p className="mt-3 font-medium text-ink">{e.first_name} {e.last_name}</p>
-                <p className="mt-0.5 line-clamp-1 text-xs text-ink-400">{e.department ?? "—"}</p>
+                <p className="mt-3 font-medium text-ink">{e.first_name}</p>
                 <span className={cn("mt-3 rounded-full px-2.5 py-0.5 text-xs",
                   e.last_kind === null ? "bg-sand-100 text-ink-400" : e.last_kind === "depart" ? "bg-ink text-ivory" : e.last_kind === "sortie" ? "bg-ochre-100 text-ochre-700" : "bg-sage-100 text-sage-700")}>
                   {e.last_kind === null ? "Non pointé" : e.last_kind === "depart" ? "Parti" : e.last_kind === "sortie" ? "Sorti" : "Présent"}

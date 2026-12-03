@@ -35,9 +35,12 @@ export const DAY_STATUS: Record<DayStatus, { label: string; tone: Tone }> = {
 };
 export const MANUAL_DAY_STATUSES: DayStatus[] = ["absent", "conge", "maladie", "recuperation", "sortie_autorisee"];
 
+export const PUNCH_MOTIF: Record<string, string> = {
+  pause: "pause déjeuner", achat: "achat", deplacement: "déplacement", visite_client: "visite client", autre: "autre",
+};
 export const PUNCH_KIND: Record<PunchKind, string> = {
   arrivee: "Arrivée",
-  sortie: "Sortie autorisée",
+  sortie: "Sortie",
   retour: "Retour",
   depart: "Départ",
 };

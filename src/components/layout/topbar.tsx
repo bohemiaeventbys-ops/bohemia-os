@@ -30,7 +30,7 @@ export function Topbar({ employee, unread, photoUrl, lang = "fr" }: { employee: 
             <Avatar person={employee} url={photoUrl} size={34} />
             <div className="hidden leading-tight sm:block">
               <p className="text-sm font-medium text-ink">{fullName(employee)}</p>
-              <p className="text-xs text-ink-400">{employee.job_title ?? ROLE[employee.role]}</p>
+              {employee.role === "admin" && <p className="text-xs text-ink-400">{employee.job_title ?? ROLE[employee.role]}</p>}
             </div>
           </Link>
           <form action={signOut}>

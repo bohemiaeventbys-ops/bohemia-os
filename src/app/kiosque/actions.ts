@@ -18,14 +18,17 @@ export interface PunchResult {
 
 const KINDS: PunchKind[] = ["arrivee", "sortie", "retour", "depart"];
 
-export async function kioskPunch(employeeId: string, pin: string, kind: PunchKind): Promise<PunchResult> {
+const MOTIFS = ["pause", "achat", "deplacement", "visite_client", "autre"];
+
+export async function kioskPunch(employeeId: string, pin: string, kind: PunchKind, motif?: string): Promise<PunchResult> {
   if (await isMobileRequest()) return { ok: false, error: "Le pointage est interdit depuis un téléphone." };
   const token = await getKioskToken();
   if (!token) return { ok: false, error: "Ce poste n'est pas enregistré comme kiosque." };
   if (!KINDS.includes(kind) || !/^[0-9]{4,6}$/.test(pin)) return { ok: false, error: "Saisie invalide." };
+  if (kind === "sortie" && (!motif || !MOTIFS.includes(motif))) return { ok: false, error: "Choisissez le motif de la sortie." };
   const admin = createAdminClient();
   const { data, error } = await admin.rpc("kiosk_punch", {
-    p_token: token, p_employee: employeeId, p_pin: pin, p_kind: kind, p_ip: await clientIp(),
+    p_token: token, p_employee: employeeId, p_pin: pin, p_kind: kind, p_ip: await clientIp(), p_motif: kind === "sortie" ? motif : null,
   });
   if (error) return { ok: false, error: "Erreur d'enregistrement. Réessayez." };
   return data as PunchResult;
