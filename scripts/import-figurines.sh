@@ -9,7 +9,11 @@ API="https://api.supabase.com/v1/projects/$REF"
 packs=(import-figurines/*.tar.enc)
 [ ${#packs[@]} -gt 0 ] || echo "Aucun envoi à importer."
 
-q() { jq -Rs '{query: .}' | curl -sS -f -X POST "$API/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-; }
+q() { local out code
+  out=$(jq -Rs '{query: .}' | curl -sS -w '\n%{http_code}' -X POST "$API/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-)
+  code=$(tail -n1 <<<"$out"); out=$(sed '$d' <<<"$out")
+  if [ "$code" -ge 300 ]; then echo "Erreur base $code : $(printf '%s' "$out" | jq -r '.message // .' 2>/dev/null | head -c 200)" >&2; return 1; fi
+  printf '%s' "$out"; }
 SKEY=$(curl -sS -f "$API/api-keys?reveal=true" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '[.[] | select(.name == "service_role")][0].api_key')
 [ -n "$SKEY" ] && [ "$SKEY" != "null" ] || { echo "::error::Clé de service introuvable"; exit 1; }
 echo "::add-mask::$SKEY"
@@ -17,7 +21,8 @@ sqls() { printf "%s" "$1" | sed "s/'/''/g"; }
 
 # Envoie un fichier dans le dépôt de photos du stock, et renvoie son chemin
 put_stock() { local p="figurines/import-$(date +%s%N | cut -c1-16)-$RANDOM.jpg"
-  curl -sS -f -X POST "https://$REF.supabase.co/storage/v1/object/stock-photos/$p" -H "Authorization: Bearer $SKEY" -H "apikey: $SKEY" -H "Content-Type: image/jpeg" --data-binary "@$1" >/dev/null || return 1
+  local c; c=$(curl -sS -o /tmp/put.out -w '%{http_code}' -X POST "https://$REF.supabase.co/storage/v1/object/stock-photos/$p" -H "Authorization: Bearer $SKEY" -H "apikey: $SKEY" -H "Content-Type: image/jpeg" --data-binary "@$1")
+  if [ "$c" -ge 300 ]; then echo "Erreur photo $c : $(head -c 200 /tmp/put.out)" >&2; return 1; fi
   echo "$p"; }
 # Crée un article de stock : fichier, catégorie, nom, thèmes (séparés par des virgules), quantité, note, code (facultatif, évite les doublons)
 add_item() {
