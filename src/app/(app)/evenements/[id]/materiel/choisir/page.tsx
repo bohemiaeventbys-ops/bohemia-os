@@ -7,6 +7,7 @@ import { eventSlot } from "@/lib/slot";
 import { STOCK_BUCKET, type StockCategory, type StockItem } from "@/lib/stock";
 import type { EventRow } from "@/lib/types";
 import { StockBasket, type BasketItem } from "./stock-basket";
+import { loadSheetLock } from "@/lib/sheet-lock";
 
 export const metadata = { title: "Ajouter depuis le stock" };
 
@@ -17,6 +18,8 @@ export default async function ChooseStock({ params, searchParams }: { params: Pr
   const s = await requireSession();
   if (!(s.can("stock.manage") || s.can("stock.move") || s.can("events.manage"))) redirect(`/evenements/${id}`);
   const supabase = await createClient();
+  const lock = await loadSheetLock(supabase, id);
+  if (lock.state !== "ouverte" && !lock.canApprove) redirect(`/evenements/${id}/materiel`);
   const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<EventRow>();
   if (!e) notFound();
   const slot = eventSlot(e);

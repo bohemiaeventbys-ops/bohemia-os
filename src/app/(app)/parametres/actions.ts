@@ -123,6 +123,7 @@ export async function saveCompany(_: ActionResult, fd: FormData): Promise<Action
     legal_name: str(fd, "legal_name") ?? str(fd, "company_name") ?? "Bohemia Events", address: str(fd, "address"), phone: str(fd, "phone"), email: str(fd, "email"),
     ice: str(fd, "ice"), rc: str(fd, "rc"), if_number: str(fd, "if_number"), patente: str(fd, "patente"), bank_name: str(fd, "bank_name"), rib: str(fd, "rib"), website: str(fd, "website"), signatory: str(fd, "signatory"),
     vat_rate: n("vat_rate", 20), deposit_pct: n("deposit_pct", 50), quote_validity_days: Math.round(n("quote_validity_days", 15)),
+    sheet_lock_hour: Math.min(23, Math.max(0, Math.round(n("sheet_lock_hour", 18)))),
     ...(str(fd, "quote_terms") ? { quote_terms: str(fd, "quote_terms") } : {}), ...(str(fd, "contract_terms") ? { contract_terms: str(fd, "contract_terms") } : {}),
   }).eq("id", true);
   if (error) return fail(error);

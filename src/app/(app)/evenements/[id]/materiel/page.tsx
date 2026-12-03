@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Check, PackageCheck, PackagePlus, Truck, Undo2 } from "lucide-react";
+import { Check, ClipboardCheck, Lock, PackageCheck, PackagePlus, Send, Truck, Undo2 } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge, toneTile } from "@/components/ui/badge";
@@ -18,6 +18,11 @@ import { fullName } from "@/lib/format";
 import { LINE_STATUS, STOCK_BUCKET, type EventItem, type StockCategory, type StockItem } from "@/lib/stock";
 import type { EventRow } from "@/lib/types";
 import { reserveItem, returnLine, saveLineDetails, setLineStep } from "../../../stock/actions";
+import { loadSheetLock } from "@/lib/sheet-lock";
+import { decideSheetChange, requestSheetChange, setLoadingDone } from "./actions";
+
+type Req = { id: string; item_id: string | null; label: string | null; qty: number; note: string | null; status: "en_attente" | "acceptee" | "refusee"; requested_by: string | null; created_at: string; decided_by: string | null; decided_at: string | null };
+type Late = { late_kind?: "apres_verrou" | "apres_chargement" | null; late_at?: string | null; late_by?: string | null; created_by?: string | null; created_at?: string };
 
 export const metadata = { title: "Matériel de l'événement" };
 
@@ -35,6 +40,11 @@ export default async function EventMaterial({ params }: { params: Promise<{ id: 
   const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<EventRow>();
   if (!e) notFound();
   const canMove = s.can("stock.manage") || s.can("stock.move") || s.can("events.manage");
+  const lock = await loadSheetLock(supabase, id);
+  const editable = canMove && (lock.state === "ouverte" || lock.canApprove);
+  const ev = e as EventRow & { loading_done_at?: string | null; loading_done_by?: string | null };
+  const { data: reqData } = await supabase.from("sheet_change_requests").select("*").eq("event_id", id).order("created_at", { ascending: false });
+  const reqs = (reqData ?? []) as Req[];
 
   const [{ data: lineData }, { data: itemData }, { data: catData }, { data: staff }] = await Promise.all([
     supabase.from("event_items").select("*").eq("event_id", id).order("created_at"),
@@ -76,7 +86,68 @@ export default async function EventMaterial({ params }: { params: Promise<{ id: 
         ))}
       </div>
 
-      {canMove && (
+      <SheetBanner lockState={lock.state} lockAt={lock.lockAt} loadedAt={ev.loading_done_at ?? null} loadedBy={ev.loading_done_by ? fullName(people.get(ev.loading_done_by)) : null} />
+
+      {(reqs.some((r) => r.status === "en_attente") || (lock.state !== "ouverte" && !editable)) && (
+        <Card className="mb-6 border-clay-200">
+          <CardHeader title="Demandes de modification" icon={<Send />} tone="clay"
+            subtitle={lock.canApprove ? "Vous pouvez accepter ou refuser" : "La propriétaire, Douae ou Ayoub valident"} />
+          {reqs.length > 0 && (
+            <ul className="divide-y divide-line">
+              {reqs.slice(0, 15).map((r) => (
+                <li key={r.id} className="space-y-2 px-5 py-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">{r.qty} × {r.item_id ? itemMap.get(r.item_id)?.name ?? "Article" : r.label}</span>
+                    <Badge tone={r.status === "en_attente" ? "ochre" : r.status === "acceptee" ? "sage" : "clay"}>{r.status === "en_attente" ? "En attente" : r.status === "acceptee" ? "Acceptée" : "Refusée"}</Badge>
+                    <span className="text-xs text-ink-500">demandé par {fullName(people.get(r.requested_by ?? ""))} le {formatDateTime(r.created_at)}{r.decided_at ? ` · ${r.status === "acceptee" ? "accepté" : "refusé"} par ${fullName(people.get(r.decided_by ?? ""))} le ${formatDateTime(r.decided_at)}` : ""}</span>
+                  </div>
+                  {r.note && <p className="text-sm text-ink-600">« {r.note} »</p>}
+                  {lock.canApprove && r.status === "en_attente" && (
+                    <div className="flex gap-2">
+                      <ActionForm action={decideSheetChange}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="event_id" value={id} /><input type="hidden" name="decision" value="oui" /><SubmitButton variant="success">Accepter</SubmitButton></ActionForm>
+                      <ActionForm action={decideSheetChange}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="event_id" value={id} /><input type="hidden" name="decision" value="non" /><SubmitButton variant="secondary">Refuser</SubmitButton></ActionForm>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {lock.state !== "ouverte" && !editable && (
+            <CardBody className="border-t border-line">
+              <ActionForm action={requestSheetChange} resetOnSuccess className="space-y-2">
+                <input type="hidden" name="event_id" value={id} />
+                <div className="grid gap-2 sm:grid-cols-[1fr_90px]">
+                  <Input name="what" required list="stock-names" placeholder="Quoi ? ex. Panneau de bienvenue" className="h-12" />
+                  <Input name="qty" type="number" min={1} defaultValue={1} className="h-12 text-center" aria-label="Quantité" />
+                </div>
+                <Input name="note" placeholder="Pourquoi ? (facultatif)" className="h-12" />
+                <datalist id="stock-names">{items.map((i) => <option key={i.id} value={i.name} />)}</datalist>
+                <SubmitButton size="lg"><Send className="h-5 w-5" /> Envoyer la demande</SubmitButton>
+              </ActionForm>
+            </CardBody>
+          )}
+        </Card>
+      )}
+
+      {canMove && (lock.canApprove || s.can("stock.move") || s.can("stock.manage")) && lines.length > 0 && (
+        <Card className="mb-6">
+          <CardBody className="flex flex-wrap items-center gap-3">
+            {ev.loading_done_at ? (
+              <>
+                <p className="flex-1 font-semibold text-sage-700">✅ Chargement fait {formatDateTime(ev.loading_done_at)}{ev.loading_done_by ? ` par ${fullName(people.get(ev.loading_done_by))}` : ""}. Tout ajout après sera marqué en rouge et signalé.</p>
+                {lock.canApprove && <ActionForm action={setLoadingDone}><input type="hidden" name="event_id" value={id} /><input type="hidden" name="done" value="non" /><SubmitButton variant="ghost">Annuler</SubmitButton></ActionForm>}
+              </>
+            ) : (
+              <>
+                <p className="flex-1 text-sm text-ink-600">Quand tout est dans la voiture, validez. {count("reserve") + count("prepare") > 0 ? <b className="text-clay-700">Encore {count("reserve") + count("prepare")} article(s) pas chargé(s).</b> : null}</p>
+                <ActionForm action={setLoadingDone}><input type="hidden" name="event_id" value={id} /><SubmitButton size="lg" variant="success"><ClipboardCheck className="h-5 w-5" /> Chargement fait</SubmitButton></ActionForm>
+              </>
+            )}
+          </CardBody>
+        </Card>
+      )}
+
+      {editable && (
         <Card className="mb-6">
           <CardHeader title="+ Ajouter du stock" icon={<PackagePlus />} tone="rose" subtitle="Le disponible tient compte des autres événements aux mêmes dates" />
           <CardBody>
@@ -118,6 +189,7 @@ export default async function EventMaterial({ params }: { params: Promise<{ id: 
                             {l.vinyl && <p className="text-xs text-ink-600">Vinyle : {l.vinyl}</p>}
                             {l.zone && <p className="text-xs text-ink-500">Zone de pose : {l.zone}</p>}
                             {l.note && <p className="text-xs text-ink-500">« {l.note} »</p>}
+                            <LineAuthor l={l as EventItem & Late} name={(pid) => fullName(people.get(pid))} />
                           </div>
                           <span className="shrink-0 rounded-xl bg-sand-100 px-3 py-1.5 font-display text-2xl font-semibold tabular-nums">× {l.qty}</span>
                         </div>
@@ -128,14 +200,14 @@ export default async function EventMaterial({ params }: { params: Promise<{ id: 
                               <input type="hidden" name="line_id" value={l.id} /><input type="hidden" name="event_id" value={id} /><input type="hidden" name="step" value="prepare" />
                               <SubmitButton className="w-full"><PackageCheck className="h-5 w-5" /> C&apos;est préparé</SubmitButton>
                             </ActionForm>
-                            <ActionForm action={reserveItem}>
+                            {editable && <ActionForm action={reserveItem}>
                               <input type="hidden" name="event_id" value={id} /><input type="hidden" name="item_id" value={l.item_id} />
                               <div className="flex gap-2">
                                 <Input name="qty" type="number" min={0} defaultValue={l.qty} className="h-11 w-20 text-center" aria-label="Changer la quantité (0 pour retirer)" />
                                 <Input name="finish" defaultValue={l.finish ?? ""} placeholder="Finition" className="h-11 w-36" aria-label="Finition / couleur" />
                                 <SubmitButton variant="secondary">Changer</SubmitButton>
                               </div>
-                            </ActionForm>
+                            </ActionForm>}
                           </div>
                         )}
 
@@ -221,5 +293,30 @@ function Qty({ name, label, def, cls }: { name: string; label: string; def: numb
       <span className="text-xs font-semibold">{label}</span>
       <input name={name} type="number" min={0} defaultValue={def} inputMode="numeric" className="h-11 w-full rounded-lg border border-line bg-paper text-center text-lg font-bold text-ink" />
     </label>
+  );
+}
+
+function SheetBanner({ lockState, lockAt, loadedAt, loadedBy }: { lockState: string; lockAt: string | null; loadedAt: string | null; loadedBy: string | null }) {
+  if (lockState === "ouverte") {
+    return <p className="mb-6 rounded-2xl bg-sage-50 px-4 py-3 text-sm font-semibold text-sage-700 ring-2 ring-sage-200">✏️ Fiche modifiable jusqu&apos;au {lockAt ? formatDateTime(lockAt) : "jour d'avant"}. Après, il faudra une demande de modification.</p>;
+  }
+  return (
+    <p className="mb-6 flex items-center gap-2 rounded-2xl bg-clay-50 px-4 py-3 text-sm font-bold text-clay-700 ring-2 ring-clay-200">
+      <Lock className="h-5 w-5 shrink-0" />
+      {lockState === "chargee" ? `Chargement fait ${loadedAt ? formatDateTime(loadedAt) : ""}${loadedBy ? ` par ${loadedBy}` : ""} : la fiche est bloquée.` : `Fiche bloquée depuis le ${lockAt ? formatDateTime(lockAt) : "jour d'avant"}.`} Pour ajouter quelque chose : demande de modification.
+    </p>
+  );
+}
+
+function LineAuthor({ l, name }: { l: EventItem & Late; name: (id: string) => string }) {
+  return (
+    <>
+      {l.created_at && <p className="text-[11px] text-ink-400">Ajouté{l.created_by ? ` par ${name(l.created_by)}` : ""} le {formatDateTime(l.created_at)}</p>}
+      {l.late_kind && (
+        <p className="mt-0.5 inline-block rounded-lg bg-clay-600 px-2 py-0.5 text-xs font-bold text-white">
+          {l.late_kind === "apres_chargement" ? "Ajouté après chargement" : "Changé après l'heure limite"}{l.late_at ? ` · ${formatDateTime(l.late_at)}` : ""}{l.late_by ? ` · ${name(l.late_by)}` : ""}
+        </p>
+      )}
+    </>
   );
 }

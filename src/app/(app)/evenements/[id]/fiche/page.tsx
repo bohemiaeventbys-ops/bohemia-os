@@ -197,6 +197,7 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
                         {asks.length > 0 && <p className="text-sm font-semibold text-plum-700">{asks.map(([k, v], n) => <span key={k}>{n > 0 && " · "}{L(k)} : {v}</span>)}</p>}
                         {(l.qty_short ?? 0) > 0 && <p className="text-sm font-bold text-clay-700">⚠ {L("missing")} : {l.qty_short}</p>}
                         {l.note && <p className="text-xs italic text-ink-500">{l.note}</p>}
+                        {(l as { late_kind?: string | null }).late_kind && <p className="mt-0.5 inline-block rounded bg-clay-600 px-1.5 py-0.5 text-[11px] font-bold text-white print:border print:border-black print:bg-white print:text-black">{(l as { late_kind?: string | null }).late_kind === "apres_chargement" ? "AJOUTÉ APRÈS CHARGEMENT" : "AJOUT TARDIF"}</p>}
                         {i && (i.qty_repair > 0 || i.qty_broken > 0) && <p className="text-xs text-ochre-700">{L("stockState")} : {i.qty_good} ✓{i.qty_repair ? ` · ${i.qty_repair} 🔧` : ""}{i.qty_broken ? ` · ${i.qty_broken} ✗` : ""}</p>}
                         {i?.location && <p className="text-xs text-ink-500">{i.location}</p>}
                       </td>

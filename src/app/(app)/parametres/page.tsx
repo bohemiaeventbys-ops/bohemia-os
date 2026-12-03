@@ -46,6 +46,7 @@ export default async function CompanySettings() {
             <Field label="TVA (%)"><Input name="vat_rate" inputMode="decimal" defaultValue={String(c?.vat_rate ?? 20)} /></Field>
             <Field label="Acompte (%)"><Input name="deposit_pct" inputMode="decimal" defaultValue={String(c?.deposit_pct ?? 50)} /></Field>
             <Field label="Devis valable (jours)"><Input name="quote_validity_days" inputMode="numeric" defaultValue={String(c?.quote_validity_days ?? 15)} /></Field>
+            <Field label="Fiche matériel bloquée la veille à (heure)" hint="Ex. 18 = la veille à 18 h"><Input name="sheet_lock_hour" inputMode="numeric" defaultValue={String((c as { sheet_lock_hour?: number } | null)?.sheet_lock_hour ?? 18)} /></Field>
           </div>
           <Field label="Conditions du devis"><Textarea name="quote_terms" rows={4} defaultValue={c?.quote_terms ?? ""} /></Field>
           <Field label="Modèle de contrat" hint="Les mots entre {{ }} sont remplis automatiquement : {{devis}}, {{total}}, {{acompte}}, {{installation}}, {{demontage}}.">

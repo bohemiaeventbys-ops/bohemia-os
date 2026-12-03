@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/field";
 import { createClient } from "@/lib/supabase/server";
 import { addMaterial, deleteMaterial } from "../actions";
 
-export type EventMaterial = { id: string; label: string; qty: number | null; unit: string | null; note: string | null };
+export type EventMaterial = { id: string; label: string; qty: number | null; unit: string | null; note: string | null; late_kind?: string | null };
 const SUGGEST = ["Bois", "Plexi", "Forex", "Vinyle", "Tissu", "Peinture", "Fleurs", "Ballons", "Moquette"];
 
 /** Matériaux à acheter ou fabriquer pour cet événement (bois, plexi, vinyle, tissu…). Sans prix. */
@@ -24,6 +24,7 @@ export async function MaterialsCard({ eventId, canEdit }: { eventId: string; can
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{m.label}</span>
                 {m.note && <span className="block text-sm text-ink-500">{m.note}</span>}
+                {m.late_kind && <span className="mt-0.5 inline-block rounded-lg bg-clay-600 px-2 py-0.5 text-xs font-bold text-white">{m.late_kind === "apres_chargement" ? "Ajouté après chargement" : "Ajouté après l'heure limite"}</span>}
               </span>
               {m.qty != null && <span className="shrink-0 rounded-xl bg-sand-100 px-3 py-1 text-lg font-bold tabular-nums">{Number(m.qty)} {m.unit ?? ""}</span>}
               {canEdit && (
