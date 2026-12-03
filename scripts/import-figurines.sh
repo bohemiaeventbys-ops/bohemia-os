@@ -81,5 +81,9 @@ for pack in "${packs[@]}"; do
   done < <(find "$work/x" -type f \( -iname '*.jpg' -o -iname '*.jpeg' \) -print0)
   rm -rf "$work"
 done
+# Supports à gâteau (3 déc) : icône gâteau, et les anciens supports rangés dans « Tables & mobilier » y sont déplacés.
+echo "update public.stock_categories set icon = 'cake', color = 'rose' where name = 'Supports à gâteau' and icon = 'box';
+update public.stock_items set category_id = (select id from public.stock_categories where name = 'Supports à gâteau')
+ where name ilike 'Support à gâteau%' and exists (select 1 from public.stock_categories where name = 'Supports à gâteau');" | q >/dev/null || true
 echo "Articles ajoutés au stock : $total (échecs : $fails)"
 [ "$fails" -eq 0 ] || exit 1
