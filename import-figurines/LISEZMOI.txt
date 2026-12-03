@@ -1,0 +1,1 @@
+Envois chiffrés de photos de figurines (voir .github/workflows/figurines-import.yml). Retirés automatiquement après import.
