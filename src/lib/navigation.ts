@@ -31,6 +31,7 @@ function simpleNav(s: Session): NavItem[] {
   main.push({ key: "pointage", label: "Mon pointage", href: "/pointage", icon: "clock", tone: "teal" });
   main.push({ key: "achats", label: "Demander un achat", href: "/achats", icon: "shopping", tone: "teal" });
   main.push({ key: "fichiers", label: "Fichiers", href: "/fichiers", icon: "folder", tone: "plum" });
+  main.push({ key: "demandes", label: "Mes demandes", href: "/demandes", icon: "file", tone: "rose" });
   // Les figurines sont dans le stock (catégorie « Figurines polypro ») : tout le monde doit pouvoir les voir.
   if (!main.some((m) => m.key === "stock")) main.push({ key: "stock", label: "Dépôt & Stock", href: "/stock", icon: "warehouse", tone: "ochre" });
   if (s.can("design.manage")) main.push({ key: "evenements", label: "Événements", href: "/evenements", icon: "sparkles", tone: "rose" });
@@ -55,6 +56,8 @@ export function buildNav(s: Session, lang: Lang = "fr") {
     main.push({ key: "taches", label: managerish ? "Tâches" : "Mes tâches", href: "/taches", icon: "check", tone: "sage" });
     if (s.can("employees.view") || s.can("employees.manage") || managerish) main.push({ key: "equipe", label: "Équipe", href: "/equipe", icon: "users", tone: "plum" });
     if (s.can("dashboard.direction") || managerish) main.push({ key: "dashboard", label: "Tableau de bord", href: "/tableau-de-bord", icon: "layout", tone: "ink" });
+    main.push({ key: "demandes", label: fin ? "Demandes & attestations" : "Mes demandes", href: "/demandes", icon: "file", tone: "rose" });
+    if (fin) main.push({ key: "paie", label: "Paie", href: "/paie", icon: "receipt", tone: "sage" });
     if (fin) main.push({ key: "banque", label: "Banque & caisse", href: "/banque", icon: "receipt", tone: "sage" });
     if (fin) main.push({ key: "tva", label: "TVA", href: "/tva", icon: "receipt", tone: "ochre" });
     main.push({ key: "ma-journee", label: "Ma journée", href: "/ma-journee", icon: "sun", tone: "ochre" });
