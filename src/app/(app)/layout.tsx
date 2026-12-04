@@ -3,6 +3,7 @@ import { MobileNav, Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { BackNav } from "@/components/layout/back-nav";
 import { TapProgress } from "@/components/layout/tap-progress";
+import { PasteImage } from "@/components/ui/paste-image";
 import { Suspense } from "react";
 import { getSession } from "@/lib/auth";
 import { buildNav } from "@/lib/navigation";
@@ -25,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen">
       <Sidebar {...nav} unread={count ?? 0} />
       <TapProgress />
+      <PasteImage />
       <MobileNav main={nav.main} bottom={nav.bottom} unread={count ?? 0} moreLabel={t(lang, "nav.plus")} keepOrder={session.simple} />
       <div className="lg:ps-64 print:ps-0">
         <Topbar lang={lang} employee={session.employee} unread={count ?? 0} photoUrl={session.employee.photo_path ? urls.get(session.employee.photo_path) ?? null : null} />
