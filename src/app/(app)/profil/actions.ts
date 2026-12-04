@@ -55,7 +55,7 @@ export async function uploadMyDoc(_: ActionResult, fd: FormData): Promise<Action
   if (!(file instanceof File) || file.size === 0) return { error: "Choisissez une photo ou un PDF." };
   if (!(file.type.startsWith("image/") || file.type === "application/pdf")) return { error: "Photo ou PDF seulement." };
   if (file.size > 15 * 1024 * 1024) return { error: "Fichier trop lourd (15 Mo maximum)." };
-  const kind = (str(fd, "kind") ?? "contrat").replace(/[^a-z-]/g, "") || "contrat";
+  const kind = ["cin", "cnss", "contrat", "autre"].includes(str(fd, "kind") ?? "") ? str(fd, "kind")! : "autre";
   const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
   const admin = await ensureBucket();
   const { error } = await admin.storage.from(DOCS_BUCKET).upload(`${s.employee.id}/${kind}-${Date.now()}.${ext}`, file, { contentType: file.type });

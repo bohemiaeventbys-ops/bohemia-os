@@ -62,11 +62,11 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
       </Card>
 
       <Card>
-        <CardHeader icon={<FileText />} tone="teal" title="Mon contrat et mes papiers" subtitle="Prenez une photo ou choisissez un PDF" />
+        <CardHeader icon={<FileText />} tone="teal" title="Mes documents" subtitle="CIN, attestation CNSS, contrat : prenez une photo ou choisissez un PDF. Une fois envoyé, seule la Direction peut le retirer." />
         <CardBody className="space-y-4">
           <ActionForm action={uploadMyDoc} className="space-y-3">
             <Field label="C'est quoi ?">
-              <Select name="kind" defaultValue="contrat"><option value="contrat">Contrat</option><option value="cin">CIN (recto / verso)</option><option value="autre">Autre document</option></Select>
+              <Select name="kind" defaultValue="cin"><option value="cin">CIN (recto / verso)</option><option value="cnss">Attestation CNSS</option><option value="contrat">Contrat</option><option value="autre">Autre document</option></Select>
             </Field>
             <label className="flex h-16 cursor-pointer items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-teal-200 bg-teal-50 text-[16px] font-bold text-teal-700">
               <Upload className="h-6 w-6" /> Prendre une photo ou choisir un fichier
