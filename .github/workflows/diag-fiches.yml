@@ -1,0 +1,13 @@
+name: Fiches (diagnostic chiffré)
+on: workflow_dispatch
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire et chiffrer
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: bash scripts/diag-fiches.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: diag, path: diag*.enc, retention-days: 1 }
