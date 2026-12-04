@@ -106,3 +106,34 @@ export async function prepareRange(_: ActionResult, fd: FormData): Promise<Actio
   revalidatePath("/paie");
   return { ok: data ? `${data} bulletin(s) préparé(s).` : "Rien de nouveau : vérifiez son salaire et sa date d'entrée." };
 }
+
+/** Saisie rapide : tous les nets (et dates d'entrée) d'un coup, puis les bulletins du mois choisi sont préparés. */
+export async function savePayrollQuick(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  await requirePerm("finance.view");
+  const supabase = await createClient();
+  const ids = fd.getAll("emp").map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+  let n = 0;
+  for (const id of ids) {
+    const raw = str(fd, `net_${id}`);
+    const hire = str(fd, `hire_${id}`);
+    if (hire && /^\d{4}-\d{2}-\d{2}$/.test(hire)) await supabase.from("employees").update({ hire_date: hire }).eq("id", id);
+    if (!raw) continue;
+    const net = num(raw);
+    if (Number.isNaN(net) || net <= 0) return { error: "Écrivez seulement des chiffres pour les salaires." };
+    if (raw === str(fd, `before_${id}`)) continue;
+    const { data: cur } = await supabase.from("employee_payroll").select("dependents, cnss").eq("employee_id", id).maybeSingle<{ dependents: number; cnss: boolean }>();
+    const dependents = cur?.dependents ?? 0, cnss = cur?.cnss ?? true;
+    const { data: pct } = await supabase.rpc("seniority_pct", { p_hire: hire ?? null, p_at: new Date().toISOString().slice(0, 10) });
+    const { data, error } = await supabase.rpc("payroll_from_net", { p_net: net, p_dependents: dependents, p_cnss: cnss, p_pct: Number(pct ?? 0) });
+    if (error) return fail(error);
+    const r = data as { base_gross: number; transport: number; panier: number };
+    const { error: e2 } = await supabase.from("employee_payroll").upsert({
+      employee_id: id, base_gross: Number(r.base_gross), transport: Number(r.transport), panier: Number(r.panier), dependents, cnss, net_target: net, updated_at: new Date().toISOString(),
+    });
+    if (e2) return fail(e2);
+    n++;
+  }
+  revalidatePath("/paie/salaires");
+  revalidatePath("/paie");
+  return { ok: `${n} salaire(s) enregistré(s). Étape suivante : « Paie », puis « Préparer ».` };
+}

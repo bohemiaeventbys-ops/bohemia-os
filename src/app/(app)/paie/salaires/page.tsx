@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/field";
 import { requirePerm } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dh, type EmployeePayroll, type PayCalc } from "@/lib/payroll";
-import { savePayroll } from "../actions";
+import { savePayroll, savePayrollQuick } from "../actions";
 
 export const metadata = { title: "Salaires" };
 
@@ -31,6 +31,27 @@ export default async function SalariesPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader eyebrow={<Link href="/paie" className="hover:underline">Paie</Link>} title="Salaires des employés"
         subtitle="Tapez le net de chacun : on calcule tout (base au SMIG, transport, panier, CNSS, AMO, IR). Vous pouvez aussi corriger le détail." />
+      <Card className="ring-2 ring-sage-300">
+        <ActionForm action={savePayrollQuick} className="space-y-3 p-5">
+          <p className="text-lg font-bold text-sage-700">✍️ Saisie rapide : tous les salaires d&apos;un coup</p>
+          <p className="text-sm text-ink-500">Une ligne par employé : le salaire NET et, si besoin, la date d&apos;entrée. Puis un seul bouton.</p>
+          <div className="divide-y divide-line rounded-xl ring-1 ring-line">
+            {((emps ?? []) as { id: string; first_name: string; last_name: string; hire_date: string | null }[]).map((e) => {
+              const p = payMap.get(e.id);
+              const before = p?.net_target != null ? String(p.net_target) : "";
+              return (
+                <div key={e.id} className="grid grid-cols-[1fr_7rem] items-center gap-2 px-3 py-2 sm:grid-cols-[1fr_8rem_10rem]">
+                  <input type="hidden" name="emp" value={e.id} /><input type="hidden" name={`before_${e.id}`} value={before} />
+                  <span className="font-semibold">{e.first_name} {e.last_name}</span>
+                  <Input name={`net_${e.id}`} inputMode="decimal" defaultValue={before} placeholder="Net" aria-label={`Net de ${e.first_name}`} className="text-center font-bold" />
+                  <Input name={`hire_${e.id}`} type="date" defaultValue={e.hire_date ?? ""} aria-label={`Date d'entrée de ${e.first_name}`} className="col-span-2 sm:col-span-1" />
+                </div>
+              );
+            })}
+          </div>
+          <SubmitButton size="lg" variant="success" className="w-full">Enregistrer tous les salaires</SubmitButton>
+        </ActionForm>
+      </Card>
       {((emps ?? []) as { id: string; first_name: string; last_name: string; hire_date: string | null }[]).map((e) => {
         const p = payMap.get(e.id);
         const c = calcMap.get(e.id);
