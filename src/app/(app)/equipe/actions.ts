@@ -167,7 +167,7 @@ export async function saveAccess(_: ActionResult, fd: FormData): Promise<ActionR
 /** Données personnelles (CIN, CNSS…) : Direction uniquement, table séparée protégée. */
 export async function savePrivate(_: ActionResult, fd: FormData): Promise<ActionResult> {
   const s = await requireSession();
-  if (!s.isAdmin) return { error: "Réservé à la direction." };
+  if (!s.isAdmin && !s.can("employees.private")) return { error: "Réservé à la direction." };
   const id = str(fd, "id");
   if (!id) return { error: "Employé introuvable." };
   const cin = str(fd, "cin")?.toUpperCase().replace(/\s+/g, "") ?? null;
@@ -189,7 +189,7 @@ export async function savePrivate(_: ActionResult, fd: FormData): Promise<Action
 /** Direction : envoyer un document pour un employé (CIN, attestation CNSS, contrat…). */
 export async function uploadEmployeeDoc(_: ActionResult, fd: FormData): Promise<ActionResult> {
   const s = await requireSession();
-  if (!s.isAdmin) return { error: "Réservé à la direction." };
+  if (!s.isAdmin && !s.can("employees.private")) return { error: "Réservé à la direction." };
   const id = str(fd, "id");
   const file = fd.get("file");
   if (!id) return { error: "Employé introuvable." };

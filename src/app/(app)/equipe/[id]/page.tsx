@@ -40,9 +40,10 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
     supabase.from("department_managers").select("department_id").eq("employee_id", id),
   ]);
   const urls = await signedUrls(supabase, "avatars", [e.photo_path]);
-  const { data: priv } = s.isAdmin ? await supabase.from("employee_private").select("*").eq("employee_id", id).maybeSingle<EmployeePrivate>() : { data: null };
-  const docs = s.isAdmin ? await listEmployeeDocs(id) : [];
+  const { data: priv } = s.isAdmin || s.can("employees.private") ? await supabase.from("employee_private").select("*").eq("employee_id", id).maybeSingle<EmployeePrivate>() : { data: null };
+  const docs = s.isAdmin || s.can("employees.private") ? await listEmployeeDocs(id) : [];
   const canEdit = s.can("employees.manage");
+  const canPriv = s.isAdmin || s.can("employees.private");
   const dept = departments.find((d) => d.id === e.department_id);
   const monthDays = (days ?? []) as AttendanceDay[];
   const worked = monthDays.reduce((a, d) => a + d.worked_minutes, 0);
@@ -55,7 +56,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
     <>
       <PageHeader eyebrow={<Link href="/equipe" className="hover:underline">Équipe</Link>}
         title={<span className="flex items-center gap-4"><Avatar person={e} url={e.photo_path ? urls.get(e.photo_path) : null} size={56} />{fullName(e)}</span>}
-        subtitle={[s.isAdmin ? e.job_title : null, dept?.name, managedNames.length ? `Responsable : ${managedNames.join(", ")}` : null].filter(Boolean).join(" · ")}
+        subtitle={[canPriv ? e.job_title : null, dept?.name, managedNames.length ? `Responsable : ${managedNames.join(", ")}` : null].filter(Boolean).join(" · ")}
         actions={<>
           <Link href={`/pointage/${e.id}`} className={buttonClass("secondary", "sm")}>Pointage</Link>
           <Link href={`/taches?responsable=${e.id}`} className={buttonClass("secondary", "sm")}>Tâches</Link>
@@ -81,7 +82,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
                 </ActionForm>
               ) : (
                 <dl className="grid gap-4 text-sm md:grid-cols-2">
-                  {[...(s.isAdmin ? [["Fonction", e.job_title]] : []), ["Département", dept?.name], ["Téléphone", e.phone], ["Email", e.email], ["Date d'embauche", formatDate(e.hire_date)],
+                  {[...(canPriv ? [["Fonction", e.job_title]] : []), ["Département", dept?.name], ["Téléphone", e.phone], ["Email", e.email], ["Date d'embauche", formatDate(e.hire_date)],
                     ["Horaires", schedules.find((x) => x.id === e.schedule_id)?.name ?? "Par défaut"]].map(([k, v]) => (
                     <div key={k}><dt className="label">{k}</dt><dd>{v || "—"}</dd></div>
                   ))}
@@ -90,8 +91,8 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
             </CardBody>
           </Card>
 
-          {s.isAdmin && <PrivateCard id={e.id} p={priv} />}
-          {s.isAdmin && (
+          {canPriv && <PrivateCard id={e.id} p={priv} />}
+          {canPriv && (
             <Card>
               <CardHeader title="📂 Documents" tone="plum" subtitle="CIN, attestation CNSS, contrat… (l'employé peut aussi les envoyer depuis « Mon profil »)" />
               <div className="grid gap-2 px-5 py-4 sm:grid-cols-2">
