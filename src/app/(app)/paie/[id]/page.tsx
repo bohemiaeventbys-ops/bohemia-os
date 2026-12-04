@@ -75,6 +75,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
         <div className="mx-auto max-w-4xl space-y-3 rounded-2xl bg-plum-50 p-4 ring-2 ring-plum-200 print:hidden">
           <ActionForm action={saveSlip} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <input type="hidden" name="id" value={p.id} />
+            <label className="col-span-2 sm:col-span-4"><span className="label">Net à payer voulu (mois complet) — laissez vide pour calculer depuis la base</span><Input name="net_target" inputMode="decimal" defaultValue={p.net_target != null ? String(p.net_target) : ""} className="text-lg font-bold" /></label>
             <label><span className="label">Salaire de base</span><Input name="base_gross" inputMode="decimal" defaultValue={String(p.base_gross)} /></label>
             <label><span className="label">Primes</span><Input name="bonus" inputMode="decimal" defaultValue={String(p.bonus)} /></label>
             <label><span className="label">Heures sup. (DH)</span><Input name="overtime" inputMode="decimal" defaultValue={String(p.overtime)} /></label>

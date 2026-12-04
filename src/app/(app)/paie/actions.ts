@@ -41,7 +41,9 @@ export async function saveSlip(_: ActionResult, fd: FormData): Promise<ActionRes
   };
   if (Object.values(v).some((x) => Number.isNaN(x) || x < 0)) return { error: "Écrivez seulement des chiffres." };
   const supabase = await createClient();
-  const { error } = await supabase.from("payslips").update({ ...v, cnss_on: fd.get("cnss_on") === "on", note: str(fd, "note") }).eq("id", id).eq("status", "brouillon");
+  const nt = str(fd, "net_target") ? num(str(fd, "net_target")) : null;
+  if (nt !== null && (Number.isNaN(nt) || nt < 0)) return { error: "Net voulu invalide." };
+  const { error } = await supabase.from("payslips").update({ ...v, net_target: nt || null, cnss_on: fd.get("cnss_on") === "on", note: str(fd, "note") }).eq("id", id).eq("status", "brouillon");
   if (error) return fail(error);
   revalidatePath(`/paie/${id}`);
   revalidatePath("/paie");

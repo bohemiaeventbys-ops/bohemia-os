@@ -6,7 +6,7 @@ export interface PayCalc {
 export interface PayInfo { first_name?: string; last_name?: string; job_title?: string | null; hire_date?: string | null; cin?: string | null; cnss_number?: string | null; rib?: string | null; contract?: string | null; address?: string | null; matricule?: string }
 export interface Payslip {
   id: string; employee_id: string; period: string; base_gross: number; bonus: number; overtime: number; non_taxable: number; deductions: number;
-  days_worked: number; dependents: number; cnss_on: boolean; calc: PayCalc; info: PayInfo; note: string | null; status: "brouillon" | "publie";
+  days_worked: number; dependents: number; cnss_on: boolean; calc: PayCalc; info: PayInfo; note: string | null; net_target?: number | null; status: "brouillon" | "publie";
   published_at: string | null; created_at: string;
   transport: number; panier: number; seniority: number; seniority_pct: number; hours: number;
 }
