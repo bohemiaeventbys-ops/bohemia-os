@@ -13,7 +13,6 @@ export interface NavItem {
 }
 
 export const UPCOMING: Record<string, { label: string; phase: number; icon: string; summary: string; features: string[] }> = {
-  transport: { label: "Transport & Véhicules", phase: 5, icon: "truck", summary: "Les deux véhicules, trajets, kilométrage, gasoil et entretien.", features: ["Fiches véhicules, assurance, entretien", "Trajets par événement", "Gasoil avec ticket", "Rapports mensuels"] },
   commissions: { label: "Commissions", phase: 6, icon: "award", summary: "Commissions de performance configurables, contrôlées par la direction.", features: ["Règles : type, montant, critères, période", "Statuts : en attente → payée", "Tableau mensuel", "Aucune pénalité automatique"] },
   rapports: { label: "Rapports", phase: 6, icon: "chart", summary: "Rapports employés, événements, stock, véhicules et production, exports Excel/PDF.", features: ["Présences, retards, taux de réalisation", "Budgets et dépenses par événement", "Stock et pertes", "Exports Excel et PDF"] },
 };
@@ -53,6 +52,7 @@ export function buildNav(s: Session, lang: Lang = "fr") {
     main.push({ key: "fichiers", label: "Fichiers", href: "/fichiers", icon: "folder", tone: "plum" });
     main.push({ key: "fournisseurs", label: "Fournisseurs", href: "/fournisseurs", icon: "store", tone: "plum" });
     main.push({ key: "achats", label: "Achats", href: "/achats", icon: "shopping", tone: "teal" });
+    if (s.can("vehicles.manage") || s.can("finance.view")) main.push({ key: "vehicules", label: "Véhicules", href: "/vehicules", icon: "truck", tone: "teal" });
     main.push({ key: "taches", label: managerish ? "Tâches" : "Mes tâches", href: "/taches", icon: "check", tone: "sage" });
     if (s.can("employees.view") || s.can("employees.manage") || managerish) main.push({ key: "equipe", label: "Équipe", href: "/equipe", icon: "users", tone: "plum" });
     if (s.can("dashboard.direction") || managerish) main.push({ key: "dashboard", label: "Tableau de bord", href: "/tableau-de-bord", icon: "layout", tone: "ink" });
