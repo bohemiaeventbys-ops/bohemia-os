@@ -40,6 +40,8 @@ export function EventFields({ e, employees, clients = [], clientId, lang = "fr",
         </Field>
         <Field label={L("Ou nom du nouveau client", "ولا سمية الزبون الجديد")} hint={L("Une fiche client est créée automatiquement", "كتتصاوب بطاقة الزبون أوتوماتيكيا")}><Input name="client_name" defaultValue={e?.client_id ? "" : e?.client_name ?? ""} placeholder="Ex. Famille Alaoui" /></Field>
         <Field label={L("Téléphone du nouveau client", "تيليفون الزبون الجديد")}><Input name="client_phone" type="tel" defaultValue={e?.client_id ? "" : e?.client_phone ?? ""} /></Field>
+        <Field label={L("Adresse mail du client", "الإيميل ديال الزبون")}><Input name="client_email" type="email" autoComplete="off" placeholder="exemple@gmail.com" /></Field>
+        <Field label={L("Adresse du client", "عنوان الزبون")}><Input name="client_address" placeholder={L("Domicile du client (pas le lieu de l'événement)", "")} /></Field>
         <Field label={L("Statut", "الحالة")}><Select name="status" defaultValue={e?.status ?? "confirme"}>{Object.entries(EVENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select></Field>
         <Field label={L("Date", "التاريخ")}><Input type="date" name="event_date" defaultValue={e?.event_date} required /></Field>
         <Field label={L("Nombre de personnes", "عدد الأشخاص")}><Input type="number" name="guests" min={0} inputMode="numeric" defaultValue={e?.guests ?? ""} placeholder="Ex. 150" /></Field>

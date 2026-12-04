@@ -55,15 +55,21 @@ function payload(fd: FormData) {
 /** Relie l'événement à une fiche client : choisie dans la liste, ou créée à partir du nom saisi. */
 async function withClient(supabase: Awaited<ReturnType<typeof createClient>>, fd: FormData, p: NonNullable<ReturnType<typeof payload>>) {
   let clientId = str(fd, "client_id");
+  const email = str(fd, "client_email")?.toLowerCase() ?? null;
+  const caddr = str(fd, "client_address");
+  const extra = { ...(email ? { email } : {}), ...(caddr ? { address: caddr } : {}) };
+  if (clientId && Object.keys(extra).length) await supabase.from("clients").update(extra).eq("id", clientId);
   if (clientId) {
     const { data: c } = await supabase.from("clients").select("name, phone").eq("id", clientId).maybeSingle();
     if (c) return { ...p, client_id: clientId, client_name: c.name as string, client_phone: (c.phone as string | null) ?? p.client_phone };
   }
   if (p.client_name) {
     const { data: found } = await supabase.from("clients").select("id").ilike("name", p.client_name).limit(1).maybeSingle();
-    if (found) clientId = found.id as string;
-    else {
-      const { data: created } = await supabase.from("clients").insert({ name: p.client_name, phone: p.client_phone }).select("id").single();
+    if (found) {
+      clientId = found.id as string;
+      if (Object.keys(extra).length) await supabase.from("clients").update(extra).eq("id", clientId);
+    } else {
+      const { data: created } = await supabase.from("clients").insert({ name: p.client_name, phone: p.client_phone, ...extra }).select("id").single();
       clientId = (created?.id as string | undefined) ?? null;
     }
   }
