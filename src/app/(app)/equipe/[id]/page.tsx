@@ -18,8 +18,8 @@ import { OPEN_STATUSES, PRIORITY, ROLE, TASK_STATUS } from "@/lib/labels";
 import type { AttendanceDay, Employee, Task } from "@/lib/types";
 import { EmployeeFields } from "../employee-form";
 import { PrivateCard, type EmployeePrivate } from "../private-card";
-import { listEmployeeDocs } from "@/lib/employee-docs";
-import { createAccount, resetPassword, revokeAccount, saveAccess, setPin, updateEmployee, uploadPhoto } from "../actions";
+import { DOC_KINDS, listEmployeeDocs } from "@/lib/employee-docs";
+import { createAccount, resetPassword, revokeAccount, saveAccess, setEmployeeStatus, setPin, updateEmployee, uploadEmployeeDoc, uploadPhoto } from "../actions";
 
 export default async function EmployeePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -64,7 +64,14 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Card>
-            <CardHeader title="Fiche employé" subtitle={`Créée le ${formatDate(e.created_at.slice(0, 10))}`} action={<Badge tone={e.status === "actif" ? "sage" : "neutral"}>{e.status}</Badge>} />
+            <CardHeader title="Fiche employé" subtitle={`Créée le ${formatDate(e.created_at.slice(0, 10))}`} action={canEdit || s.isAdmin ? (
+              <ActionForm action={setEmployeeStatus}>
+                <input type="hidden" name="id" value={e.id} /><input type="hidden" name="status" value={e.status === "actif" ? "inactif" : "actif"} />
+                <button className={`rounded-full px-4 py-2 text-sm font-bold ring-2 ${e.status === "actif" ? "bg-sage-100 text-sage-700 ring-sage-300" : "bg-clay-100 text-clay-700 ring-clay-300"}`} title="Toucher pour changer">
+                  {e.status === "actif" ? "🟢 Actif" : e.status === "suspendu" ? "🟠 Suspendu" : "🔴 Inactif"} · changer
+                </button>
+              </ActionForm>
+            ) : <Badge tone={e.status === "actif" ? "sage" : "neutral"}>{e.status}</Badge>} />
             <CardBody className="py-5">
               {canEdit ? (
                 <ActionForm action={updateEmployee}>
@@ -86,16 +93,26 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
           {s.isAdmin && <PrivateCard id={e.id} p={priv} />}
           {s.isAdmin && (
             <Card>
-              <CardHeader title="Contrat et papiers" subtitle="Envoyés par l'employé depuis « Mon profil »" />
-              {docs.length === 0 ? <Empty title="Aucun document pour l'instant." /> : (
-                <ul className="divide-y divide-line">
-                  {docs.map((d) => (
-                    <li key={d.name}><a href={d.url ?? "#"} target="_blank" rel="noreferrer" className="flex items-center justify-between px-5 py-3 font-semibold hover:bg-sand-50">
-                      <span>{d.kind}</span><span className="text-sm font-normal text-ink-400">{d.date}</span>
-                    </a></li>
-                  ))}
-                </ul>
-              )}
+              <CardHeader title="📂 Documents" tone="plum" subtitle="CIN, attestation CNSS, contrat… (l'employé peut aussi les envoyer depuis « Mon profil »)" />
+              <div className="grid gap-2 px-5 py-4 sm:grid-cols-2">
+                {Object.entries(DOC_KINDS).map(([k, label]) => {
+                  const list = docs.filter((d) => d.kind === label);
+                  return (
+                    <div key={k} className={`rounded-xl p-3 ring-2 ${list.length ? "bg-sage-50 ring-sage-200" : "bg-ivory ring-line"}`}>
+                      <p className="font-bold">{list.length ? "✅" : "⬜"} {label}</p>
+                      {list.map((d) => <a key={d.name} href={d.url ?? "#"} target="_blank" rel="noreferrer" className="mt-1 block text-sm font-semibold text-plum-700 underline">Ouvrir ({d.date})</a>)}
+                    </div>
+                  );
+                })}
+              </div>
+              <ActionForm action={uploadEmployeeDoc} resetOnSuccess className="flex flex-wrap items-end gap-2 border-t border-line px-5 py-4">
+                <input type="hidden" name="id" value={e.id} />
+                <Field label="Quel document ?">
+                  <Select name="kind" defaultValue="cin">{Object.entries(DOC_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
+                </Field>
+                <label className="text-sm"><span className="label">Photo ou PDF</span><input type="file" name="file" accept="image/*,application/pdf" capture="environment" required className="block text-sm" /></label>
+                <SubmitButton size="lg">Ajouter</SubmitButton>
+              </ActionForm>
             </Card>
           )}
 

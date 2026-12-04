@@ -176,11 +176,48 @@ export async function savePrivate(_: ActionResult, fd: FormData): Promise<Action
   const { error } = await supabase.from("employee_private").upsert({
     employee_id: id, cin,
     birth_date: str(fd, "birth_date"), address: str(fd, "address"),
-    emergency_name: str(fd, "emergency_name"), emergency_phone: str(fd, "emergency_phone"),
+    emergency_name: str(fd, "emergency_name"), emergency_phone: str(fd, "emergency_phone"), emergency_relation: str(fd, "emergency_relation"),
+    notification_address: str(fd, "notification_address"),
     contract_type: str(fd, "contract_type"), contract_end: str(fd, "contract_end"),
     cnss_number: str(fd, "cnss_number"), bank_rib: str(fd, "bank_rib"),
   });
   if (error) return fail(error);
   revalidatePath(`/equipe/${id}`);
   return { ok: "Données personnelles enregistrées." };
+}
+
+/** Direction : envoyer un document pour un employé (CIN, attestation CNSS, contrat…). */
+export async function uploadEmployeeDoc(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!s.isAdmin) return { error: "Réservé à la direction." };
+  const id = str(fd, "id");
+  const file = fd.get("file");
+  if (!id) return { error: "Employé introuvable." };
+  if (!(file instanceof File) || file.size === 0) return { error: "Choisissez une photo ou un PDF." };
+  if (!(file.type.startsWith("image/") || file.type === "application/pdf")) return { error: "Photo ou PDF seulement." };
+  if (file.size > 15 * 1024 * 1024) return { error: "Fichier trop lourd (15 Mo maximum)." };
+  const kind = (str(fd, "kind") ?? "autre").replace(/[^a-z-]/g, "") || "autre";
+  const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+  const admin = createAdminClient();
+  const { data: b } = await admin.storage.getBucket("employee-docs");
+  if (!b) await admin.storage.createBucket("employee-docs", { public: false, fileSizeLimit: 15 * 1024 * 1024 });
+  const { error } = await admin.storage.from("employee-docs").upload(`${id}/${kind}-${Date.now()}.${ext}`, file, { contentType: file.type });
+  if (error) return fail(error);
+  revalidatePath(`/equipe/${id}`);
+  return { ok: "Document ajouté." };
+}
+
+/** Bouton Actif / Inactif. */
+export async function setEmployeeStatus(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!s.can("employees.manage") && !s.isAdmin) return { error: "Permission refusée." };
+  const id = str(fd, "id");
+  const status = str(fd, "status");
+  if (!id || (status !== "actif" && status !== "inactif")) return { error: "Statut invalide." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("employees").update({ status }).eq("id", id);
+  if (error) return fail(error);
+  revalidatePath(`/equipe/${id}`);
+  revalidatePath("/equipe");
+  return { ok: status === "actif" ? "Employé actif." : "Employé inactif." };
 }

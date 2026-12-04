@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
 
-export const DOC_KINDS: Record<string, string> = { contrat: "Contrat", cin: "CIN", autre: "Document" };
+export const DOC_KINDS: Record<string, string> = { cin: "CIN", cnss: "Attestation CNSS", contrat: "Contrat", autre: "Document" };
 
 /** Les documents d'un employé, avec un lien valable 1 heure. */
 export async function listEmployeeDocs(employeeId: string) {
