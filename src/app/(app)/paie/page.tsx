@@ -22,7 +22,7 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
   const { data } = await supabase.from("payslips").select("*").eq("period", `${month}-01`);
   const slips = ((data ?? []) as Payslip[]).sort((a, b) => (a.info.first_name ?? "").localeCompare(b.info.first_name ?? ""));
   const drafts = slips.filter((p) => p.status === "brouillon");
-  const tot = (k: "gross" | "net" | "employer_total") => slips.reduce((s, p) => s + Number(p.calc?.[k] ?? 0), 0);
+  const tot = (k: "gross" | "net_paid" | "employer_total") => slips.reduce((s, p) => s + Number(p.calc?.[k] ?? 0), 0);
   const prev = new Date(`${month}-01T00:00:00Z`); prev.setUTCMonth(prev.getUTCMonth() - 1);
   const next = new Date(`${month}-01T00:00:00Z`); next.setUTCMonth(next.getUTCMonth() + 1);
 
@@ -51,13 +51,13 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
 
       {slips.length > 0 ? (
         <Card>
-          <CardHeader title={`${slips.length} bulletin(s)`} tone="sage" subtitle={`Brut ${dh(tot("gross"))} · Net à payer ${dh(tot("net"))} · Charges patronales ${dh(tot("employer_total"))}`} />
+          <CardHeader title={`${slips.length} bulletin(s)`} tone="sage" subtitle={`Brut ${dh(tot("gross"))} · Net à payer ${dh(tot("net_paid"))} · Charges patronales ${dh(tot("employer_total"))}`} />
           <ul className="divide-y-2 divide-line">
             {slips.map((p) => (
               <li key={p.id}><Link href={`/paie/${p.id}`} className="flex flex-wrap items-center gap-3 px-5 py-3 hover:bg-sand-50">
                 <span className="flex-1 font-semibold">{p.info.first_name} {p.info.last_name}</span>
                 <span className="text-sm tabular-nums text-ink-500">Brut {dh(p.calc.gross)}</span>
-                <span className="font-bold tabular-nums">Net {dh(p.calc.net)}</span>
+                <span className="font-bold tabular-nums">Net {dh(p.calc.net_paid ?? p.calc.net)}</span>
                 <Badge tone={p.status === "publie" ? "sage" : "ochre"}>{p.status === "publie" ? "Publié" : "À vérifier"}</Badge>
               </Link></li>
             ))}

@@ -22,7 +22,7 @@ export default async function SalariesPage() {
   const calcs = await Promise.all(((emps ?? []) as { id: string }[]).map(async (e) => {
     const p = payMap.get(e.id);
     if (!p || !Number(p.base_gross)) return [e.id, null] as const;
-    const { data } = await supabase.rpc("payroll_calc", { p_gross: p.base_gross, p_dependents: p.dependents, p_cnss: p.cnss, p_non_taxable: p.transport, p_deductions: 0 });
+    const { data } = await supabase.rpc("payroll_calc", { p_gross: p.base_gross, p_dependents: p.dependents, p_cnss: p.cnss, p_non_taxable: Number(p.transport) + Number(p.panier ?? 0), p_deductions: 0 });
     return [e.id, data as PayCalc] as const;
   }));
   const calcMap = new Map(calcs);
@@ -30,7 +30,7 @@ export default async function SalariesPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader eyebrow={<Link href="/paie" className="hover:underline">Paie</Link>} title="Salaires des employés"
-        subtitle="Tapez le salaire brut. Si vous ne connaissez que le net, laissez le brut vide et tapez le net : le brut est calculé." />
+        subtitle="Tapez le net de chacun : on calcule tout (base au SMIG, transport, panier, CNSS, AMO, IR). Vous pouvez aussi corriger le détail." />
       {((emps ?? []) as { id: string; first_name: string; last_name: string }[]).map((e) => {
         const p = payMap.get(e.id);
         const c = calcMap.get(e.id);
@@ -40,15 +40,20 @@ export default async function SalariesPage() {
               <input type="hidden" name="employee_id" value={e.id} />
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-lg font-bold">{e.first_name} {e.last_name}</p>
-                {c && <p className="text-sm text-ink-600">CNSS {dh(c.cnss)} · AMO {dh(c.amo)} · IR {dh(c.ir)} → <b className="text-sage-700">Net {dh(c.net)}</b></p>}
+                {c && <p className="text-sm text-ink-600">Base {dh(c.gross)} · CNSS {dh(c.cnss)} · AMO {dh(c.amo)} · IR {dh(c.ir)} → <b className="text-sage-700">Net {dh(Math.ceil(c.net))}</b></p>}
               </div>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                <label><span className="label">Brut (DH)</span><Input name="base_gross" inputMode="decimal" defaultValue={p && Number(p.base_gross) ? String(p.base_gross) : ""} placeholder="ex. 6000" /></label>
-                <label><span className="label">ou Net voulu</span><Input name="net" inputMode="decimal" placeholder="ex. 5000" /></label>
-                <label><span className="label">Transport / mois</span><Input name="transport" inputMode="decimal" defaultValue={p ? String(p.transport) : "0"} /></label>
-                <label><span className="label">Enfants / à charge</span><Input name="dependents" type="number" min={0} max={6} defaultValue={p?.dependents ?? 0} /></label>
-                <label className="flex items-center gap-2 pt-6"><input type="checkbox" name="cnss" defaultChecked={p?.cnss ?? true} className="h-5 w-5" /> Déclaré CNSS</label>
-              </div>
+              <input type="hidden" name="net_before" value={p?.net_target != null ? String(p.net_target) : ""} />
+              <label className="block max-w-xs"><span className="label">Salaire NET voulu (DH)</span><Input name="net" inputMode="decimal" defaultValue={p?.net_target != null ? String(p.net_target) : ""} placeholder="ex. 4500" className="text-lg font-bold" /></label>
+              <details className="rounded-xl bg-sand-50 p-3">
+                <summary className="cursor-pointer text-sm font-semibold text-plum-700">Détail (calculé à partir du net)</summary>
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                  <label><span className="label">Base brute</span><Input name="base_gross" inputMode="decimal" defaultValue={p ? String(p.base_gross) : ""} /></label>
+                  <label><span className="label">Transport</span><Input name="transport" inputMode="decimal" defaultValue={p ? String(p.transport) : "0"} /></label>
+                  <label><span className="label">Panier</span><Input name="panier" inputMode="decimal" defaultValue={p ? String(p.panier ?? 0) : "0"} /></label>
+                  <label><span className="label">Personnes à charge</span><Input name="dependents" type="number" min={0} max={6} defaultValue={p?.dependents ?? 0} /></label>
+                  <label className="flex items-center gap-2 pt-6"><input type="checkbox" name="cnss" defaultChecked={p?.cnss ?? true} className="h-5 w-5" /> Déclaré CNSS</label>
+                </div>
+              </details>
               <SubmitButton>Enregistrer</SubmitButton>
             </ActionForm>
           </Card>

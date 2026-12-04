@@ -6,9 +6,8 @@ import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Input } from "@/components/ui/field";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate } from "@/lib/dates";
 import type { Company } from "@/lib/clients";
-import { dh, monthLabel, type Payslip } from "@/lib/payroll";
+import { monthLabel, type Payslip } from "@/lib/payroll";
 import { deleteSlip, publishSlips, saveSlip } from "../actions";
 
 export const metadata = { title: "Bulletin de paie" };
@@ -26,22 +25,41 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
   const c = p.calc;
   const i = p.info;
   const draft = p.status === "brouillon";
-  const gross = Number(c.gross);
-  const rows: [string, string, string, number | null, number | null][] = [
-    ["Salaire de base", `${Number(p.days_worked)} j`, "", Number(p.base_gross), null],
-    ...(Number(p.overtime) ? [["Heures supplémentaires", "", "", Number(p.overtime), null] as [string, string, string, number, null]] : []),
-    ...(Number(p.bonus) ? [["Primes", "", "", Number(p.bonus), null] as [string, string, string, number, null]] : []),
-    ["Salaire brut imposable", "", "", gross, null],
+  const base = Number(c.base_paid ?? p.base_gross);
+  const taxable = Number(c.gross);
+  const daily = Number(p.base_gross) / 26;
+  const n2 = (v: number) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+  const n4 = (v: number) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(v);
+  type Row = { no: string; label: string; nb?: string; base?: string; rate?: string; gain?: number; ret?: number; prate?: string; pret?: number; bold?: boolean; total?: boolean };
+  const rows: Row[] = [
+    { no: "1", label: "Salaire de base", nb: n2(Number(p.days_worked)), base: n2(daily), rate: n4(100), gain: base },
+    ...(Number(p.seniority) ? [{ no: "10", label: `Prime d'ancienneté (${Number(p.seniority_pct)} %)`, base: n2(base), rate: n4(Number(p.seniority_pct)), gain: Number(p.seniority) }] : []),
+    ...(Number(p.overtime) ? [{ no: "20", label: "Heures supplémentaires", gain: Number(p.overtime) }] : []),
+    ...(Number(p.bonus) ? [{ no: "30", label: "Primes", gain: Number(p.bonus) }] : []),
+    ...(Number(p.transport) ? [{ no: "302", label: "Indemnité de transport", gain: Number(p.transport) }] : []),
+    ...(Number(p.panier) ? [{ no: "304", label: "Indemnité de panier", gain: Number(p.panier) }] : []),
+    { no: "", label: "Total Brut", gain: Number(c.total_brut ?? taxable), total: true },
     ...(p.cnss_on ? [
-      ["CNSS (prestations sociales)", dh(Math.min(gross, 6000)), "4,48 %", null, Number(c.cnss)] as [string, string, string, null, number],
-      ["AMO", dh(gross), "2,26 %", null, Number(c.amo)] as [string, string, string, null, number],
+      { no: "701", label: "Cotisation CNSS", base: n2(Math.min(taxable, 6000)), rate: n4(4.48), ret: Number(c.cnss), prate: n4(8.98), pret: Number(c.employer_cnss) },
+      { no: "702", label: "Allocations familiales", base: n2(taxable), prate: n4(6.4), pret: Number(c.employer_af) },
+      { no: "703", label: "Taxe de formation professionnelle", base: n2(taxable), prate: n4(1.6), pret: Number(c.employer_tfp) },
+      { no: "709", label: "Cotisation A.M.O", base: n2(taxable), rate: n4(2.26), ret: Number(c.amo), prate: n4(4.11), pret: Number(c.employer_amo) },
     ] : []),
-    ["Frais professionnels (déduits du revenu imposable)", "", gross <= 6500 ? "35 %" : "25 %", null, null],
-    ["Revenu net imposable", dh(c.net_taxable), "", null, null],
-    ["Impôt sur le revenu (IR)", "", p.dependents ? `${p.dependents} pers. à charge` : "", null, Number(c.ir)],
-    ...(Number(p.non_taxable) ? [["Indemnités non imposables (transport…)", "", "", Number(p.non_taxable), null] as [string, string, string, number, null]] : []),
-    ...(Number(p.deductions) ? [["Avances / retenues", "", "", null, Number(p.deductions)] as [string, string, string, null, number]] : []),
+    { no: "795", label: "Frais Professionnels", base: n2(taxable), rate: n4(taxable <= 6500 ? 35 : 25), ret: Number(c.frais_pro), prate: n4(0), pret: 0 },
+    { no: "", label: "Total Cotisations", ret: Number(c.cnss) + Number(c.amo) + Number(c.frais_pro), pret: Number(c.employer_total), total: true },
+    { no: "780", label: "Impôt sur le revenu (IR)", base: n2(Number(c.net_taxable)), ret: Number(c.ir) },
+    ...(p.dependents ? [{ no: "790", label: `Déduction personnes à charge (${p.dependents})`, gain: 0 }] : []),
+    ...(Number(p.deductions) ? [{ no: "850", label: "Avances / retenues", ret: Number(p.deductions) }] : []),
+    ...(Number(c.arrondi) ? [{ no: "996", label: "Arrondi du mois en cours", gain: Number(c.arrondi) }] : []),
   ];
+  const end = new Date(`${p.period}T00:00:00Z`); end.setUTCMonth(end.getUTCMonth() + 1); end.setUTCDate(0);
+  const d2 = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}`;
+  const endIso = end.toISOString().slice(0, 10);
+  const hire = i.hire_date ? new Date(`${i.hire_date}T00:00:00Z`) : null;
+  const months = hire ? Math.max(0, (end.getUTCFullYear() - hire.getUTCFullYear()) * 12 + end.getUTCMonth() - hire.getUTCMonth()) : 0;
+  const green = "bg-[#9FD3B9]";
+  const cell = "border border-[#5E6B66] px-1.5 py-1 align-top";
+  const lab = "block text-center text-[10px] text-ink-600";
 
   return (
     <div className="space-y-6">
@@ -60,9 +78,10 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
             <label><span className="label">Salaire de base</span><Input name="base_gross" inputMode="decimal" defaultValue={String(p.base_gross)} /></label>
             <label><span className="label">Primes</span><Input name="bonus" inputMode="decimal" defaultValue={String(p.bonus)} /></label>
             <label><span className="label">Heures sup. (DH)</span><Input name="overtime" inputMode="decimal" defaultValue={String(p.overtime)} /></label>
-            <label><span className="label">Transport / panier</span><Input name="non_taxable" inputMode="decimal" defaultValue={String(p.non_taxable)} /></label>
+            <label><span className="label">Transport</span><Input name="transport" inputMode="decimal" defaultValue={String(p.transport ?? 0)} /></label>
+            <label><span className="label">Panier</span><Input name="panier" inputMode="decimal" defaultValue={String(p.panier ?? 0)} /></label>
             <label><span className="label">Avance à retenir</span><Input name="deductions" inputMode="decimal" defaultValue={String(p.deductions)} /></label>
-            <label><span className="label">Jours travaillés</span><Input name="days_worked" inputMode="decimal" defaultValue={String(p.days_worked)} /></label>
+            <label><span className="label">Jours travaillés (26 = mois complet)</span><Input name="days_worked" inputMode="decimal" defaultValue={String(p.days_worked)} /></label>
             <label><span className="label">Personnes à charge</span><Input name="dependents" type="number" min={0} max={6} defaultValue={p.dependents} /></label>
             <label className="flex items-center gap-2 pt-6"><input type="checkbox" name="cnss_on" defaultChecked={p.cnss_on} className="h-5 w-5" /> CNSS / AMO</label>
             <label className="col-span-2 sm:col-span-4"><span className="label">Note sur le bulletin</span><Input name="note" defaultValue={p.note ?? ""} /></label>
@@ -75,49 +94,86 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
         </div>
       )}
 
-      <article className="card mx-auto max-w-4xl space-y-5 bg-white p-6 text-[12px] leading-snug sm:p-10 print:max-w-none print:border-0 print:p-0 print:shadow-none">
-        <header className="flex items-start justify-between gap-4 border-b-4 border-[#E5399B] pb-3">
-          <div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo-bohemia.png" alt="Bohemia Events" className="h-14 w-auto" />
-            <p className="mt-1 font-bold">{company?.legal_name ?? "Bohemia Events"}</p>
-            {company?.address && <p className="whitespace-pre-line text-ink-500">{company.address}</p>}
-            <p className="text-ink-500">{[company?.ice && `ICE ${company.ice}`, company?.rc && `RC ${company.rc}`].filter(Boolean).join(" · ")}</p>
-          </div>
-          <div className="text-right">
-            <p className="text-xl font-bold uppercase text-[#1FA9C9]">Bulletin de paie</p>
-            <p className="text-base font-semibold capitalize">{monthLabel(p.period)}</p>
-          </div>
-        </header>
-        <section className="grid grid-cols-2 gap-2 rounded-xl bg-sand-50 p-3 sm:grid-cols-3 print:border print:border-line">
-          {([["Nom", `${(i.last_name ?? "").toUpperCase()} ${i.first_name ?? ""}`], ["Fonction", i.job_title], ["Date d'embauche", i.hire_date ? formatDate(i.hire_date) : null],
-            ["CIN", i.cin], ["N° CNSS", i.cnss_number], ["Contrat", i.contract]] as [string, string | null | undefined][]).map(([k, v]) => (
-            <div key={k}><p className="text-[10px] uppercase tracking-wider text-ink-400">{k}</p><p className="font-semibold">{v || "—"}</p></div>
-          ))}
-        </section>
+      <article className="card mx-auto max-w-4xl bg-white p-4 font-[Arial,sans-serif] text-[11px] leading-tight text-black sm:p-6 print:max-w-none print:border-0 print:p-0 print:shadow-none">
         <table className="w-full border-collapse">
-          <thead><tr className="bg-[#3F459C] text-left text-white"><th className="px-2 py-1.5">Rubrique</th><th className="px-2">Base</th><th className="px-2">Taux</th><th className="px-2 text-right">Gains</th><th className="px-2 text-right">Retenues</th></tr></thead>
           <tbody>
-            {rows.map(([label, base, rate, gain, ret], k) => (
-              <tr key={k} className="border-b border-line odd:bg-ivory/50">
-                <td className="px-2 py-1.5">{label}</td><td className="px-2 tabular-nums">{base}</td><td className="px-2">{rate}</td>
-                <td className="px-2 text-right tabular-nums">{gain != null ? dh(gain) : ""}</td><td className="px-2 text-right tabular-nums">{ret != null ? dh(ret) : ""}</td>
-              </tr>
-            ))}
+            <tr>
+              <td className={`${cell} ${green} w-[33%] text-center text-lg font-bold tracking-wide`}>BULLETIN DE PAIE</td>
+              <td className={cell} colSpan={3}>Période du : <b>{d2(p.period)}</b> &nbsp; au : <b>{d2(endIso)}</b></td>
+              <td className={cell} colSpan={2}>Paiement le : <b>{d2(endIso)}</b> &nbsp; par : <b>{i.rib ? "Virement" : "Espèces"}</b></td>
+            </tr>
+            <tr>
+              <td className={cell} rowSpan={3}>
+                <p className="font-bold">{(company?.legal_name ?? "BOHEMIA EVENTS").toUpperCase()}</p>
+                {company?.address && <p className="whitespace-pre-line">{company.address}</p>}
+                <p className="mt-2">ICE : {company?.ice ?? ""}</p><p>RC : {company?.rc ?? ""}</p>
+              </td>
+              <td className={cell}><span className={lab}>Matricule</span>{i.matricule ?? ""}</td>
+              <td className={cell}><span className={lab}>Catégorie</span>{i.contract ?? ""}</td>
+              <td className={cell}><span className={lab}>Horaire</span>{n4(Number(p.hours ?? 191))}</td>
+              <td className={cell}><span className={lab}>Ancienneté</span>{Math.floor(months / 12)} an(s) et {months % 12} mois</td>
+              <td className={cell}><span className={lab}>N° de Sécurité Sociale</span>{i.cnss_number ?? ""}</td>
+            </tr>
+            <tr>
+              <td className={cell} colSpan={3}><span className={lab}>Emploi occupé</span>{(i.job_title ?? "").toUpperCase()}</td>
+              <td className={cell} colSpan={2}><span className={lab}>CIN</span>{i.cin ?? ""}</td>
+            </tr>
+            <tr>
+              <td className={`${cell} ${green} h-20 px-6 py-3 text-[13px]`} colSpan={5}>
+                <p className="font-semibold">{(i.last_name ?? "").toUpperCase()} {(i.first_name ?? "").toUpperCase()}</p>
+                {i.address && <p className="mt-1 whitespace-pre-line uppercase">{i.address}</p>}
+              </td>
+            </tr>
+            <tr><td className={cell} colSpan={6}>Commentaire : {p.note ?? ""}</td></tr>
           </tbody>
         </table>
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-sage-200 bg-sage-50 px-4 py-3 print:bg-white">
-          <span className="text-base font-bold">NET À PAYER</span>
-          <span className="text-2xl font-bold tabular-nums">{dh(c.net)}</span>
-        </section>
-        {owner && (
-          <p className="text-[11px] text-ink-500">Charges patronales : CNSS {dh(c.employer_cnss)} · Allocations familiales {dh(c.employer_af)} · Formation pro {dh(c.employer_tfp)} · AMO {dh(c.employer_amo)} = <b>{dh(c.employer_total)}</b></p>
-        )}
-        {p.note && <p className="italic">{p.note}</p>}
-        <footer className="grid grid-cols-2 gap-6 pt-4 text-[11px]">
-          <div><p>Paiement : {i.rib ? "virement" : "—"}</p><p className="text-ink-400">Conservez ce bulletin sans limitation de durée.</p></div>
-          <div className="text-right"><p className="font-semibold">Signature et cachet de l&apos;employeur</p><div className="ml-auto mt-1 h-16 w-48 rounded border border-dashed border-line" /></div>
-        </footer>
+
+        <table className="mt-2 w-full border-collapse">
+          <thead>
+            <tr className="text-center">
+              <th className={cell} rowSpan={2}>N°</th><th className={`${cell} w-[30%]`} rowSpan={2}>Désignation</th><th className={cell} rowSpan={2}>Nombre</th><th className={cell} rowSpan={2}>Base</th>
+              <th className={cell} colSpan={3}>Part salariale</th><th className={cell} colSpan={2}>Part patronale</th>
+            </tr>
+            <tr className="text-center"><th className={cell}>Taux</th><th className={cell}>Gain</th><th className={cell}>Retenue</th><th className={cell}>Taux</th><th className={cell}>Retenue</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((r, k) => (
+              <tr key={k} className={r.total ? "font-semibold" : ""}>
+                <td className="border-x border-[#5E6B66] px-1.5 py-0.5 text-right">{r.no}</td>
+                <td className={`border-x border-[#5E6B66] px-1.5 py-0.5 ${r.total ? "text-center" : ""}`}>{r.label}</td>
+                <td className="border-x border-[#5E6B66] px-1.5 text-right tabular-nums">{r.nb ?? ""}</td>
+                <td className="border-x border-[#5E6B66] px-1.5 text-right tabular-nums">{r.base ?? ""}</td>
+                <td className="border-x border-[#5E6B66] px-1.5 text-right tabular-nums">{r.rate ?? ""}</td>
+                <td className={`border-x border-[#5E6B66] px-1.5 text-right tabular-nums ${r.total ? "border-t" : ""}`}>{r.gain != null && (r.gain || r.total) ? n2(r.gain) : r.gain === 0 ? "" : ""}</td>
+                <td className={`border-x border-[#5E6B66] px-1.5 text-right tabular-nums ${r.total ? "border-t" : ""}`}>{r.ret != null ? n2(r.ret) : ""}</td>
+                <td className="border-x border-[#5E6B66] px-1.5 text-right tabular-nums">{r.prate ?? ""}</td>
+                <td className={`border-x border-[#5E6B66] px-1.5 text-right tabular-nums ${r.total ? "border-t" : ""}`}>{r.pret != null ? n2(r.pret) : ""}</td>
+              </tr>
+            ))}
+            <tr className="h-40"><td className="border-x border-b border-[#5E6B66]" /><td className="border-x border-b border-[#5E6B66]" /><td className="border-x border-b border-[#5E6B66]" /><td className="border-x border-b border-[#5E6B66]" /><td className="border-x border-b border-[#5E6B66]" /><td className="border-x border-b border-[#5E6B66]" /><td className="border-x border-b border-[#5E6B66]" /><td className="border-x border-b border-[#5E6B66]" /><td className="border-x border-b border-[#5E6B66]" /></tr>
+          </tbody>
+        </table>
+
+        <table className="mt-2 w-full border-collapse text-center">
+          <thead>
+            <tr>
+              <th className={cell}>Cumuls</th><th className={cell}>Salaire brut</th><th className={cell}>Net imposable</th><th className={cell}>Charges salariales</th>
+              <th className={cell}>Charges patronales</th><th className={cell}>Heures travaillées</th><th className={cell}>Heures sup.</th><th className={`${cell} ${green} text-[13px]`}>NET A PAYER</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="tabular-nums">
+              <td className={`${cell} text-left`}>Période</td><td className={cell}>{n2(taxable)}</td><td className={cell}>{n2(Number(c.net_taxable))}</td>
+              <td className={cell}>{n2(Number(c.charges_salariales ?? Number(c.cnss) + Number(c.amo)))}</td><td className={cell}>{n2(Number(c.employer_total))}</td>
+              <td className={cell}>{n2(Number(p.hours ?? 191) * Math.min(Number(p.days_worked), 26) / 26)}</td><td className={cell}>{n2(0)}</td>
+              <td className={`${cell} text-base font-bold`}>{n2(Number(c.net_paid ?? c.net))}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div className="mt-1 flex items-start justify-between gap-6">
+          <p className="text-[10px]">Pour vous aider à faire valoir vos droits, conservez ce bulletin de paie sans limitation de durée.</p>
+          <div className="text-center text-[10px]"><p className="font-semibold">Cachet et signature de l&apos;employeur</p><div className="mt-1 h-16 w-48 border border-dashed border-[#5E6B66]" /></div>
+        </div>
       </article>
     </div>
   );

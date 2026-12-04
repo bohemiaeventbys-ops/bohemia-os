@@ -36,7 +36,7 @@ export async function saveSlip(_: ActionResult, fd: FormData): Promise<ActionRes
   if (!id) return { error: "Bulletin introuvable." };
   const v = {
     base_gross: num(str(fd, "base_gross")), bonus: num(str(fd, "bonus")), overtime: num(str(fd, "overtime")),
-    non_taxable: num(str(fd, "non_taxable")), deductions: num(str(fd, "deductions")), days_worked: num(str(fd, "days_worked"), 26),
+    transport: num(str(fd, "transport")), panier: num(str(fd, "panier")), deductions: num(str(fd, "deductions")), days_worked: num(str(fd, "days_worked"), 26),
     dependents: Math.round(num(str(fd, "dependents"))),
   };
   if (Object.values(v).some((x) => Number.isNaN(x) || x < 0)) return { error: "Écrivez seulement des chiffres." };
@@ -58,25 +58,32 @@ export async function deleteSlip(_: ActionResult, fd: FormData): Promise<ActionR
   return { redirect: "/paie" };
 }
 
-/** Salaire d'un employé : brut, ou net souhaité (on calcule le brut). */
+/** Salaire d'un employé : soit le net voulu (on calcule base au SMIG + transport + panier), soit le détail. */
 export async function savePayroll(_: ActionResult, fd: FormData): Promise<ActionResult> {
   await requirePerm("finance.view");
   const id = str(fd, "employee_id");
   if (!id) return { error: "Employé introuvable." };
   const dependents = Math.min(6, Math.max(0, Math.round(num(str(fd, "dependents")))));
   const cnss = fd.get("cnss") === "on";
-  const transport = num(str(fd, "transport"));
-  let gross = num(str(fd, "base_gross"));
   const net = num(str(fd, "net"));
-  if ([gross, net, transport].some((x) => Number.isNaN(x) || x < 0)) return { error: "Écrivez seulement des chiffres." };
+  let base = num(str(fd, "base_gross"));
+  let transport = num(str(fd, "transport"));
+  let panier = num(str(fd, "panier"));
+  if ([net, base, transport, panier].some((x) => Number.isNaN(x) || x < 0)) return { error: "Écrivez seulement des chiffres." };
   const supabase = await createClient();
-  if (net > 0 && !gross) {
-    const { data, error } = await supabase.rpc("payroll_gross_from_net", { p_net: net, p_dependents: dependents, p_cnss: cnss });
+  const changedNet = net > 0 && str(fd, "net") !== str(fd, "net_before");
+  if (changedNet) {
+    const { data: emp } = await supabase.from("employees").select("hire_date").eq("id", id).maybeSingle<{ hire_date: string | null }>();
+    const { data: pct } = await supabase.rpc("seniority_pct", { p_hire: emp?.hire_date ?? null, p_at: new Date().toISOString().slice(0, 10) });
+    const { data, error } = await supabase.rpc("payroll_from_net", { p_net: net, p_dependents: dependents, p_cnss: cnss, p_pct: Number(pct ?? 0) });
     if (error) return fail(error);
-    gross = Number(data);
+    const r = data as { base_gross: number; transport: number; panier: number };
+    base = Number(r.base_gross); transport = Number(r.transport); panier = Number(r.panier);
   }
-  const { error } = await supabase.from("employee_payroll").upsert({ employee_id: id, base_gross: gross, dependents, cnss, transport, updated_at: new Date().toISOString() });
+  const { error } = await supabase.from("employee_payroll").upsert({
+    employee_id: id, base_gross: base, transport, panier, dependents, cnss, net_target: net > 0 ? net : null, updated_at: new Date().toISOString(),
+  });
   if (error) return fail(error);
   revalidatePath("/paie/salaires");
-  return { ok: net > 0 && !str(fd, "base_gross") ? `Brut calculé : ${gross.toFixed(2)} DH.` : "Salaire enregistré." };
+  return { ok: changedNet ? `Calculé : base ${base.toFixed(2)} + transport ${transport.toFixed(2)} + panier ${panier.toFixed(2)}.` : "Salaire enregistré." };
 }
