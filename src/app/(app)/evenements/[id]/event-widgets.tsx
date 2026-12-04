@@ -6,7 +6,7 @@ import { Check, Loader2, Maximize2, Paperclip, Star, Trash2, X } from "lucide-re
 import { createClient } from "@/lib/supabase/client";
 import { rid, shrinkImage } from "@/lib/client/files";
 import { cn } from "@/lib/cn";
-import { clientOk, graphicOk, removeInspiration, setCover } from "./design-actions";
+import { clientOk, graphicOk, removeDesign, removeInspiration, setCover } from "./design-actions";
 
 /** Les deux validations d'une version du design. */
 export function DesignValidations({ eventId, proofId, graphic, client, canEdit }: {
@@ -156,5 +156,22 @@ export function Inspirations({ eventId, list, canEdit }: { eventId: string; list
         </div>
       )}
     </>
+  );
+}
+
+/** Bouton « Supprimer ce design » avec confirmation sur place. */
+export function RemoveDesignButton({ eventId, proofId }: { eventId: string; proofId: string }) {
+  const [ask, setAsk] = useState(false);
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  const router = useRouter();
+  if (!ask) return <button type="button" onClick={() => setAsk(true)} className="inline-flex items-center gap-1 rounded-lg bg-clay-100 px-3 py-2 text-sm font-bold text-clay-700"><Trash2 className="h-4 w-4" /> Supprimer ce design</button>;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="font-semibold">Supprimer ce design ?</span>
+      <button type="button" disabled={pending} onClick={() => start(async () => { const r = await removeDesign(eventId, proofId); if (!r.ok) setErr(r.error); else { setAsk(false); router.refresh(); } })} className="rounded-lg bg-clay-600 px-3 py-2 font-bold text-ivory">Oui, supprimer</button>
+      <button type="button" onClick={() => setAsk(false)} className="rounded-lg bg-sand-100 px-3 py-2 font-bold">Non</button>
+      {err && <span className="font-semibold text-clay-700">{err}</span>}
+    </div>
   );
 }

@@ -23,3 +23,10 @@ export function designState(all: Proof[]) {
 }
 
 export const isPdf = (path: string) => /\.pdf$/i.test(path);
+
+/** Plusieurs designs (photos) par événement : un groupe par titre (« Design », « Design 2 »…), chacun avec ses versions. */
+export function designGroups(all: Proof[]) {
+  const titles = [...new Set(all.filter((p) => p.status !== "annule").sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).map((p) => p.title))];
+  titles.sort((a, b) => (a === "Design" ? -1 : b === "Design" ? 1 : 0));
+  return titles.map((t) => ({ title: t, ...designState(all.filter((p) => p.title === t)) }));
+}

@@ -23,7 +23,11 @@ export async function registerDesign(eventId: string, path: string, previewPath:
   if (!UUID.test(eventId) || !okPath(eventId, path) || (previewPath && !okPath(eventId, previewPath))) return { ok: false, error: "Fichier invalide." };
   if (!(await allowed())) return { ok: false, error: "Réservé au graphisme et à la direction." };
   const supabase = await createClient();
-  const t = title.trim().slice(0, 120) || "Design";
+  let t = title.trim().slice(0, 120) || "Design";
+  // Un nouveau fichier s'ajoute aux designs existants (« Design 2 », « Design 3 »…) au lieu de les remplacer
+  const { data: active } = await supabase.from("design_proofs").select("title").eq("event_id", eventId).neq("status", "annule");
+  const used = new Set((active ?? []).map((a) => (a.title as string).toLowerCase()));
+  if (used.has(t.toLowerCase())) { let i = 2; while (used.has(`${t} ${i}`.toLowerCase())) i++; t = `${t} ${i}`; }
   const { data: prev } = await supabase.from("design_proofs").select("id, version, status").eq("event_id", eventId).ilike("title", t).order("version", { ascending: false });
   // Les versions non validées sont remplacées ; une version validée reste la référence jusqu'à la validation de la nouvelle
   for (const p of prev ?? []) if (p.status === "a_valider" || p.status === "a_modifier") await supabase.from("design_proofs").update({ status: "annule" }).eq("id", p.id);
@@ -91,6 +95,17 @@ export async function removeInspiration(eventId: string, id: string): Promise<R>
   if (!UUID.test(eventId) || !UUID.test(id) || !(await allowed())) return { ok: false, error: "Invalide." };
   const supabase = await createClient();
   const { error } = await supabase.from("event_inspirations").delete().eq("id", id).eq("event_id", eventId);
+  if (error) return { ok: false, error: error.message };
+  done(eventId);
+  return { ok: true };
+}
+
+/** Supprimer un design (il est mis de côté, plus montré). */
+export async function removeDesign(eventId: string, proofId: string): Promise<R> {
+  if (!UUID.test(eventId) || !UUID.test(proofId)) return { ok: false, error: "Invalide." };
+  if (!(await allowed())) return { ok: false, error: "Réservé au graphisme et à la direction." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("design_proofs").update({ status: "annule" }).eq("id", proofId).eq("event_id", eventId);
   if (error) return { ok: false, error: error.message };
   done(eventId);
   return { ok: true };

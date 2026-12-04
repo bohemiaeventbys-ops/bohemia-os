@@ -30,9 +30,9 @@ import { ClientDocsCard } from "./client-docs-card";
 import { MaterialsCard } from "./materials-card";
 import { TeamCard } from "./team-card";
 import { DesignUpload } from "./design-upload";
-import { DesignValidations, Inspirations, Zoomable } from "./event-widgets";
+import { DesignValidations, Inspirations, RemoveDesignButton, Zoomable } from "./event-widgets";
 import { PrintChoice } from "@/components/print-choice";
-import { designState, isPdf, type Proof } from "@/lib/design";
+import { designGroups, designState, isPdf, type Proof } from "@/lib/design";
 import { fullName } from "@/lib/format";
 
 export default async function EventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ reserve?: string }> }) {
@@ -60,12 +60,16 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const done = tasks.filter((t) => DONE_STATUSES.includes(t.status)).length;
   const lines = (lineData ?? []) as EventItem[];
   const proofs = (proofData ?? []) as Proof[];
-  const { reference, pending, main, history, fullyApproved } = designState(proofs);
+  const groups = designGroups(proofs);
+  const { reference, pending, main, fullyApproved } = groups[0] ?? designState([]);
+  const extras = groups.slice(1).filter((g) => g.main);
+  const shown = new Set(groups.flatMap((g) => [g.main?.id, g.pending?.id]).filter(Boolean));
+  const history = proofs.filter((p) => !shown.has(p.id)).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   const missingItems = new Set((missing ?? []).map((m) => m.item_id as string));
   const { data: itemData } = lines.length ? await supabase.from("stock_items").select("*").in("id", lines.map((l) => l.item_id)) : { data: [] };
   const items = new Map(((itemData ?? []) as StockItem[]).map((i) => [i.id, i]));
   const [proofUrls, inspUrls, stockUrls] = await Promise.all([
-    signedUrls(supabase, PROOF_BUCKET, [main?.file_path, main?.preview_path, main?.client_proof_path, pending?.preview_path, pending?.file_path, pending?.client_proof_path, ...history.slice(0, 8).flatMap((h) => [h.file_path, h.preview_path])]),
+    signedUrls(supabase, PROOF_BUCKET, [main?.file_path, main?.preview_path, main?.client_proof_path, pending?.preview_path, pending?.file_path, pending?.client_proof_path, ...extras.flatMap((g) => [g.main?.file_path, g.main?.preview_path, g.main?.client_proof_path]), ...history.slice(0, 8).flatMap((h) => [h.file_path, h.preview_path])]),
     signedUrls(supabase, PROOF_BUCKET, (inspData ?? []).map((i) => i.file_path as string)),
     signedUrls(supabase, STOCK_BUCKET, [...items.values()].map((i) => i.photo_path).concat(lines.map((l) => l.ref_photo_path ?? null))),
   ]);
@@ -141,6 +145,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                   </p>
                 </div>
                 <DesignValidations eventId={id} proofId={main.id} canEdit={canDesign} {...validations(main)} />
+                {canDesign && <RemoveDesignButton eventId={id} proofId={main.id} />}
                 {pending && pendingImg && (
                   <div className="space-y-3 rounded-2xl bg-ochre-50 p-3 ring-1 ring-ochre-200">
                     <div className="flex items-center gap-3">
@@ -149,8 +154,25 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                       <p className="flex-1 text-sm"><b>Nouvelle version en attente</b> (v{pending.version}).<br />L&apos;installation garde le design approuvé ci-dessus tant que celle-ci n&apos;a pas ses deux validations.</p>
                     </div>
                     <DesignValidations eventId={id} proofId={pending.id} canEdit={canDesign} {...validations(pending)} />
+                    {canDesign && <RemoveDesignButton eventId={id} proofId={pending.id} />}
                   </div>
                 )}
+                {extras.map((g) => {
+                  const m = g.main!;
+                  const im = proofImg(m)!;
+                  const ok = g.fullyApproved;
+                  return (
+                    <div key={g.title} className="space-y-3 border-t border-line pt-4">
+                      <div className={`overflow-hidden rounded-2xl ring-2 ${ok ? "ring-sage-400" : "ring-ochre-300"}`}>
+                        {im.img ? <Zoomable src={im.img} alt={m.title} href={im.file ?? undefined} />
+                          : im.file ? <a href={im.file} target="_blank" rel="noreferrer" className="flex h-40 items-center justify-center gap-2 bg-sand-50 font-bold"><FileText className="h-6 w-6" /> Ouvrir le PDF</a> : null}
+                        <p className={`px-4 py-2 text-sm font-bold ${ok ? "bg-sage-100 text-sage-800" : "bg-ochre-100 text-ochre-700"}`}>{ok ? "✓ Approuvé" : "⏳ À valider"} · {m.title}{im.pdf ? " · PDF" : ""}</p>
+                      </div>
+                      <DesignValidations eventId={id} proofId={m.id} canEdit={canDesign} {...validations(m)} />
+                      {canDesign && <RemoveDesignButton eventId={id} proofId={m.id} />}
+                    </div>
+                  );
+                })}
               </div>
             ) : <Empty title="Aucun design pour l'instant.">{canDesign ? "Touchez « Ajouter un fichier » (image ou PDF)." : "Le graphisme l'ajoutera ici."}</Empty>}
             <div className="border-t border-line px-5 py-4">
