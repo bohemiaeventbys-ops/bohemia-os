@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (54 fichiers).
+-- Généré à partir de supabase/migrations/ (55 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -6129,3 +6129,9 @@ update public.payslips s set
   days_worked = case when s.status = 'brouillon' then public.payroll_days_in_month(e.hire_date, s.period) else s.days_worked end
 from public.employee_payroll ep, public.employees e
 where ep.employee_id = s.employee_id and e.id = s.employee_id and ep.net_target is not null;
+
+-- ==================== 20261204000055_paie_novembre_complet.sql ====================
+-- Novembre 2026 : la propriétaire veut le net complet (sans prorata) pour les employés entrés le 10 novembre.
+update public.payslips s set days_worked = 26
+from public.employees e
+where e.id = s.employee_id and s.period = '2026-11-01' and e.hire_date = '2026-11-10' and s.days_worked < 26;
