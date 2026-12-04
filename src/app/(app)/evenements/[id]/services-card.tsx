@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Handshake, MessageCircle, Plus } from "lucide-react";
+import { FileText, Handshake, MessageCircle, Plus } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Empty } from "@/components/ui/empty";
@@ -46,7 +46,7 @@ export async function ServicesCard({ eventId, eventDate, s, event }: { eventId: 
     <Card>
       <CardHeader icon={<Handshake />} tone="plum" title="Prestataires & sous-traitants"
         subtitle={services.length ? `${services.length} prestataire(s)${missing ? ` · ${missing} à réserver` : ""}${fin && lines.length ? ` · vente ${formatMAD(allSale)} · coût ${formatMAD(allCost)} · marge ${formatMAD(allSale - allCost)}` : ""}` : "Cake design, stand food, traiteur, animation…"}
-        action={canEdit ? <Link href={`/evenements/${eventId}/prestataires`} className={buttonClass("primary", "md")}><Plus className="h-4 w-4" /> Ajouter</Link> : undefined} />
+        action={<div className="flex flex-wrap gap-2"><Link href={`/evenements/${eventId}/fiches`} className={buttonClass("secondary", "md")}><FileText className="h-4 w-4" /> Fiches prestataires</Link>{canEdit && <Link href={`/evenements/${eventId}/prestataires`} className={buttonClass("primary", "md")}><Plus className="h-4 w-4" /> Ajouter</Link>}</div>} />
       {services.length === 0 ? <Empty title="Aucun prestataire pour cet événement." /> : (
         <ul className="divide-y divide-line">
           {services.map((v) => {
@@ -107,6 +107,7 @@ export async function ServicesCard({ eventId, eventDate, s, event }: { eventId: 
                         const wa = waLink(x.whatsapp ?? x.phone);
                         return wa ? <a href={`${wa}?text=${encodeURIComponent(orderText(x, v, eventDate, event, ls))}`} target="_blank" rel="noreferrer" className={buttonClass("success", "lg")}><MessageCircle className="h-5 w-5" /> Envoyer sa liste sur WhatsApp</a> : null;
                       })()}
+                      {x && <Link href={`/evenements/${eventId}/fiches?k=sup-${x.id}`} className={buttonClass("primary", "lg")}><FileText className="h-5 w-5" /> Sa fiche (PDF, photos)</Link>}
                       {x && <ContactButtons s={x} />}
                       {canEdit && next && (
                         <ActionForm action={setServiceStatus}>

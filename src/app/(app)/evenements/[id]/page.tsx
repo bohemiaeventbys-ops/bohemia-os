@@ -120,6 +120,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
         </dl>
         <EventAlerts eventId={id} />
         <div className="mt-4 empty:hidden"><FormulaBox formulaId={e.formula_id} kids={e.kids} /></div>
+        {e.formula_id && <Link href={`/evenements/${id}/fiches`} className="mt-3 inline-flex min-h-12 items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 font-bold text-white">🎂 Fiche Cake Design et prestataires</Link>}
       </header>
 
       <div className="grid gap-5 xl:grid-cols-3">

@@ -24,7 +24,7 @@ export async function validateWebOrder(_: ActionResult, fd: FormData): Promise<A
     event_type: "anniversaire", status: "confirme",
     client_name: o.parent_name, client_phone: o.phone, event_date: o.event_date,
     address: o.place, start_at: at(o.time_start), end_at: at(o.time_end),
-    guests: o.kids, notes: [o.theme ? `Thème : ${o.theme}` : null, `Demande du site ${o.ref}`, o.message].filter(Boolean).join("\n\n"),
+    guests: o.kids, child_name: o.child_name, child_age: o.child_age, theme: o.theme, notes: [o.theme ? `Thème : ${o.theme}` : null, `Demande du site ${o.ref}`, o.message].filter(Boolean).join("\n\n"),
     created_by: s.employee.id,
   }).select("id").single();
   if (error) return fail(error);

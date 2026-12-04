@@ -1,0 +1,93 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { formatDate, hhmm, toLocalTime } from "./dates";
+import { loadFormulaPacks } from "./formulas";
+import { waLink, type EventService, type ServiceLine, type Supplier } from "./suppliers";
+import { PROOF_BUCKET } from "./clients";
+import type { EventRow } from "./types";
+
+export interface SupplierSheet {
+  key: string;
+  supplier: string;
+  contact: string | null;
+  wa: string | null;
+  items: { label: string; note?: string | null }[];
+  delivery: string;
+  notes: string[];
+  text: string;
+}
+
+const norm = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+/** Une fiche par prestataire de l'événement (formule + prestations ajoutées). Jamais de prix. */
+export async function buildSupplierSheets(supabase: SupabaseClient, e: EventRow) {
+  const [{ data: svc }, { data: ln }, { data: sup }, { data: insp }, packs] = await Promise.all([
+    supabase.from("event_services").select("*").eq("event_id", e.id).neq("status", "annule").order("service_date"),
+    supabase.from("event_service_lines").select("*").eq("event_id", e.id).order("created_at"),
+    supabase.from("suppliers").select("*").eq("is_active", true),
+    supabase.from("event_inspirations").select("file_path, is_cover").eq("event_id", e.id).order("is_cover", { ascending: false }).limit(8),
+    e.formula_id ? loadFormulaPacks(supabase) : Promise.resolve([]),
+  ]);
+  const suppliers = (sup ?? []) as Supplier[];
+  const lines = (ln ?? []) as ServiceLine[];
+  const paths = (insp ?? []).map((i) => i.file_path as string);
+  const { data: signed } = paths.length ? await supabase.storage.from(PROOF_BUCKET).createSignedUrls(paths, 7 * 24 * 3600) : { data: [] };
+  const photos = (signed ?? []).map((x) => x.signedUrl).filter(Boolean) as string[];
+
+  const defaultDelivery = e.delivery_at ? `${formatDate(e.event_date)} à ${toLocalTime(e.delivery_at)}`
+    : e.setup_at ? `${formatDate(e.event_date)} à ${toLocalTime(e.setup_at)}`
+    : e.start_at ? `${formatDate(e.event_date)}, avant ${toLocalTime(e.start_at)}` : formatDate(e.event_date);
+
+  const sheets = new Map<string, SupplierSheet>();
+  const get = (key: string, x: Supplier | null, name: string) => {
+    let s = sheets.get(key);
+    if (!s) {
+      s = { key, supplier: x?.name ?? name, contact: x?.contact_name ?? null, wa: waLink(x?.whatsapp ?? x?.phone), items: [], delivery: defaultDelivery, notes: [], text: "" };
+      sheets.set(key, s);
+    }
+    return s;
+  };
+
+  // Formule : chaque partie faite par un prestataire (ex. « Gâteau et douceurs (Romaïsa) »)
+  const f = packs.find((p) => p.id === e.formula_id);
+  for (const sec of f?.included ?? []) {
+    const who = sec.section.match(/\(([^)]+)\)/)?.[1]?.trim();
+    if (!who || /bohemia/i.test(who)) continue;
+    const x = suppliers.find((s) => norm(s.name).includes(norm(who)) || norm(who).includes(norm(s.name))) ?? null;
+    const sh = get(x ? `sup-${x.id}` : `f-${norm(who)}`, x, who);
+    sh.items.push(...sec.items.map((label) => ({ label })));
+    sh.notes.push(`Formule ${f!.name}${e.kids ? ` · ${e.kids} enfants` : ""}`);
+  }
+
+  // Prestations ajoutées sur l'événement
+  for (const v of (svc ?? []) as EventService[]) {
+    const x = suppliers.find((s) => s.id === v.supplier_id) ?? null;
+    const sh = get(`sup-${v.supplier_id}`, x, "Prestataire");
+    const ls = lines.filter((l) => l.service_id === v.id);
+    if (ls.length) sh.items.push(...ls.map((l) => ({ label: `${Number(l.qty)} × ${l.label}`, note: l.note })));
+    else if (v.description) sh.items.push({ label: v.description });
+    if (v.service_date || v.service_time) sh.delivery = `${formatDate(v.service_date ?? e.event_date)}${v.service_time ? ` à ${hhmm(v.service_time)}` : ""}`;
+    if (v.notes) sh.notes.push(v.notes);
+  }
+
+  const out = [...sheets.values()];
+  for (const sh of out) {
+    sh.notes = [...new Set(sh.notes)];
+    sh.text = [
+      `Bonjour ${sh.contact ?? sh.supplier},`,
+      `Fiche Bohemia Events${e.name ? ` · ${e.name}` : ""}`,
+      e.child_name ? `🎂 ${e.child_name}${e.child_age ? `, ${e.child_age} ans` : ""}` : e.child_age ? `🎂 ${e.child_age} ans` : null,
+      e.theme ? `🎨 Thème : ${e.theme}` : null,
+      `🚚 Livraison : ${sh.delivery}`,
+      e.address ? `📍 ${e.address}` : null,
+      e.kids ? `👧 ${e.kids} enfants` : e.guests ? `👥 ${e.guests} personnes` : null,
+      "",
+      ...sh.items.map((i) => `• ${i.label}${i.note ? `\n   ${i.note}` : ""}`),
+      sh.notes.length ? `\n${sh.notes.join("\n")}` : null,
+      e.site_contact_name || e.site_contact_phone ? `\nContact sur place : ${[e.site_contact_name, e.site_contact_phone].filter(Boolean).join(" ")}` : null,
+      photos.length ? `\nPhoto d'inspiration : ${photos[0]}` : null,
+      `\nMerci de confirmer 🙏`,
+    ].filter((l) => l !== null).join("\n");
+  }
+  return { sheets: out, photos };
+}
