@@ -71,7 +71,10 @@ export function DesignUpload({ eventId, kind, className, label }: { eventId: str
     setErr(null);
     try {
       if (kind === "design") {
-        await uploadDesignFile(eventId, list[0], setBusy);
+        const files = Array.from(list).slice(0, 20);
+        for (const [i, f] of files.entries()) {
+          await uploadDesignFile(eventId, f, (b) => setBusy(b && files.length > 1 ? `${i + 1}/${files.length} · ${b}` : b));
+        }
       } else {
         await uploadInspirationFiles(eventId, Array.from(list), setBusy);
       }
@@ -89,8 +92,8 @@ export function DesignUpload({ eventId, kind, className, label }: { eventId: str
       <label className={cn("flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-paper px-4 py-2.5 text-[15px] font-bold text-ink ring-1 ring-line-strong transition hover:bg-sand-100 active:scale-[0.98]",
         busy && "pointer-events-none opacity-70")}>
         {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : kind === "design" ? <Upload className="h-5 w-5" /> : <ImagePlus className="h-5 w-5" />}
-        {busy ?? label ?? (kind === "design" ? "Ajouter un fichier" : "Ajouter des photos d'inspiration")}
-        <input ref={input} type="file" className="sr-only" multiple={kind === "inspiration"}
+        {busy ?? label ?? (kind === "design" ? "Ajouter des fichiers (plusieurs possibles)" : "Ajouter des photos d'inspiration")}
+        <input ref={input} type="file" className="sr-only" multiple
           accept={kind === "design" ? "image/*,application/pdf,.pdf" : "image/*"} onChange={(e) => onFiles(e.target.files)} />
       </label>
       {err && <p className="mt-2 rounded-lg bg-clay-100 px-3 py-2 text-sm font-semibold text-clay-700">{err}</p>}

@@ -24,10 +24,13 @@ const FORM_ID = "nouvel-evenement";
  * « Nouvel événement » sur une seule page : la fiche, le design (et les inspirations), puis le mobilier du dépôt.
  * À l'enregistrement : l'événement est créé, le design est envoyé, le stock est réservé (un manque éventuel est noté sur la fiche).
  */
+const mergeFiles = (a: File[], b: File[]) => [...a, ...b.filter((f) => !a.some((x) => x.name === f.name && x.size === f.size && x.lastModified === f.lastModified))].slice(0, 20);
+
 export function NewEventForm({ children, items, cats, lang, suppliers, products, fin, printSuppliers }: { children: React.ReactNode; items: BasketItem[]; cats: { id: string; name: string }[]; lang: Lang; suppliers: PickSupplier[]; products: PickProduct[]; fin: boolean; printSuppliers: PrintSupplier[] }) {
   const L = (fr: string, ar: string) => (lang === "ar" ? ar : fr);
   const router = useRouter();
-  const [design, setDesign] = useState<File | null>(null);
+  const [designs, setDesigns] = useState<File[]>([]);
+  const design = designs.length > 0;
   const [inspi, setInspi] = useState<File[]>([]);
   const [basket, setBasket] = useState<Record<string, Line>>({});
   const [resetKey, setResetKey] = useState(0);
@@ -53,8 +56,8 @@ export function NewEventForm({ children, items, cats, lang, suppliers, products,
       const r = await createEventWithId(new FormData(ev.currentTarget));
       if ("error" in r) { setErr({ msg: r.error }); return; }
       id = r.id;
-      if (design) {
-        try { await uploadDesignFile(id, design, setBusy); } catch (e) { problems.push(`Design : ${e instanceof Error ? e.message : "envoi impossible"}`); }
+      for (const [i, f] of designs.entries()) {
+        try { await uploadDesignFile(id, f, (b) => setBusy(b && designs.length > 1 ? `${i + 1}/${designs.length} · ${b}` : b)); } catch (e) { problems.push(`Design ${f.name} : ${e instanceof Error ? e.message : "envoi impossible"}`); }
       }
       if (inspi.length) {
         try { await uploadInspirationFiles(id, inspi, setBusy); } catch (e) { problems.push(`Inspirations : ${e instanceof Error ? e.message : "envoi impossible"}`); }
@@ -117,18 +120,18 @@ export function NewEventForm({ children, items, cats, lang, suppliers, products,
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl bg-sand-50 px-4 py-3 font-bold ring-1 ring-line-strong hover:bg-sand-100">
             {design ? <FileText className="h-6 w-6 shrink-0 text-olive-700" /> : <Upload className="h-6 w-6 shrink-0" />}
-            <span className="min-w-0 flex-1 truncate">{design ? design.name : L("Ajouter le design", "إضافة التصميم")}</span>
+            <span className="min-w-0 flex-1 truncate">{designs.length === 1 ? designs[0].name : designs.length ? `${designs.length} ${L("fichiers de design", "ملفات تصميم")}` : L("Ajouter le design (plusieurs possibles)", "إضافة التصميم")}</span>
             {design && <Check className="h-5 w-5 shrink-0 text-sage-700" />}
-            <input type="file" className="sr-only" accept="image/*,application/pdf,.pdf" onChange={(e) => setDesign(e.target.files?.[0] ?? null)} />
+            <input type="file" multiple className="sr-only" accept="image/*,application/pdf,.pdf" onChange={(e) => { const add = Array.from(e.target.files ?? []); setDesigns((d) => mergeFiles(d, add)); }} />
           </label>
           <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl bg-sand-50 px-4 py-3 font-bold ring-1 ring-line-strong hover:bg-sand-100">
             <ImagePlus className="h-6 w-6 shrink-0" />
             <span className="min-w-0 flex-1">{inspi.length ? `${inspi.length} ${L("photo(s) d'inspiration", "صور للإلهام")}` : L("Photos d'inspiration", "صور للإلهام")}</span>
-            <input type="file" multiple className="sr-only" accept="image/*" onChange={(e) => setInspi(Array.from(e.target.files ?? []))} />
+            <input type="file" multiple className="sr-only" accept="image/*" onChange={(e) => { const add = Array.from(e.target.files ?? []); setInspi((d) => mergeFiles(d, add)); }} />
           </label>
         </div>
         {(design || inspi.length > 0) && (
-          <button type="button" onClick={() => { setDesign(null); setInspi([]); }} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-ink-500 hover:text-clay-700">
+          <button type="button" onClick={() => { setDesigns([]); setInspi([]); }} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-ink-500 hover:text-clay-700">
             <X className="h-4 w-4" /> {L("Retirer les fichiers", "إزالة الملفات")}
           </button>
         )}
@@ -171,7 +174,7 @@ export function NewEventForm({ children, items, cats, lang, suppliers, products,
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="me-auto text-sm text-ink-500">{[design && L("design", "تصميم"), nItems > 0 && `${nItems} ${L("article(s)", "قطعة")}`, picked.length > 0 && `${picked.length} ${L("prestataire(s)", "مزود")}`, extras.length > 0 && `${extras.length} extra(s)`, print && print.draft.lines.length > 0 && L("impression", "طباعة")].filter(Boolean).join(" · ")}</span>
-          <FormReset mode="new" form={FORM_ID} label={L("Refaire à zéro", "البدء من جديد")} onReset={() => { setDesign(null); setInspi([]); setBasket({}); setPicked([]); setPrint(null); setExtras([]); setResetKey((k) => k + 1); }} />
+          <FormReset mode="new" form={FORM_ID} label={L("Refaire à zéro", "البدء من جديد")} onReset={() => { setDesigns([]); setInspi([]); setBasket({}); setPicked([]); setPrint(null); setExtras([]); setResetKey((k) => k + 1); }} />
           <button type="submit" form={FORM_ID} disabled={!!busy} className={cn(buttonClass("primary", "lg"), "min-w-48")}>
             {busy ? <><Loader2 className="h-5 w-5 animate-spin" /> {busy}</> : <><Check className="h-5 w-5" /> {L("Créer l'événement", "إنشاء الحدث")}</>}
           </button>

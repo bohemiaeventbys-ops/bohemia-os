@@ -106,25 +106,49 @@ export function Zoomable({ src, alt, href, className }: { src: string; alt: stri
 export function Inspirations({ eventId, list, canEdit }: { eventId: string; list: { id: string; url: string | null; is_cover: boolean }[]; canEdit: boolean }) {
   const [pending, start] = useTransition();
   const [zoom, setZoom] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [askAll, setAskAll] = useState(false);
   const router = useRouter();
-  const run = (fn: () => Promise<unknown>) => start(async () => { await fn(); router.refresh(); });
+  const run = (fn: () => Promise<{ ok: boolean; error?: string } | unknown>) => start(async () => {
+    setErr(null);
+    const r = (await fn()) as { ok?: boolean; error?: string } | undefined;
+    if (r && r.ok === false) setErr(r.error ?? "Action impossible.");
+    router.refresh();
+  });
+  const removeAll = () => run(async () => {
+    for (const p of list) { const r = await removeInspiration(eventId, p.id); if (!r.ok) return r; }
+    setAskAll(false);
+    return { ok: true };
+  });
   return (
     <>
-      <div className={cn("grid grid-cols-3 gap-2 sm:grid-cols-4", pending && "opacity-60")}>
+      <div className={cn("grid grid-cols-2 gap-2 sm:grid-cols-4", pending && "pointer-events-none opacity-60")}>
         {list.map((p) => (
-          <div key={p.id} className={cn("relative overflow-hidden rounded-xl ring-1", p.is_cover ? "ring-4 ring-ochre-400" : "ring-line")}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {p.url && <img src={p.url} alt="" onClick={() => setZoom(p.url)} className="aspect-square w-full cursor-zoom-in object-cover" />}
-            {p.is_cover && <span className="absolute start-1 top-1 rounded-full bg-ochre-400 px-2 py-0.5 text-[10px] font-bold text-white">Couverture</span>}
+          <div key={p.id} className={cn("overflow-hidden rounded-xl bg-paper ring-1", p.is_cover ? "ring-4 ring-ochre-400" : "ring-line")}>
+            <div className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {p.url && <img src={p.url} alt="" onClick={() => setZoom(p.url)} className="aspect-square w-full cursor-zoom-in object-cover" />}
+              {p.is_cover && <span className="absolute start-1 top-1 rounded-full bg-ochre-400 px-2 py-0.5 text-[10px] font-bold text-white">Couverture</span>}
+            </div>
             {canEdit && (
-              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-ink/60 p-1">
-                {!p.is_cover ? <button type="button" onClick={() => run(() => setCover(eventId, p.id))} className="rounded-lg bg-paper/90 p-1.5" aria-label="Choisir comme couverture"><Star className="h-4 w-4 text-ochre-600" /></button> : <span />}
-                <button type="button" onClick={() => run(() => removeInspiration(eventId, p.id))} className="rounded-lg bg-paper/90 p-1.5" aria-label="Retirer"><Trash2 className="h-4 w-4 text-clay-700" /></button>
+              <div className="flex gap-1 p-1">
+                {!p.is_cover && <button type="button" onClick={() => run(() => setCover(eventId, p.id))} className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-sand-50 py-2 text-xs font-bold text-ochre-700" aria-label="Choisir comme couverture"><Star className="h-4 w-4" /> Couverture</button>}
+                <button type="button" onClick={() => run(() => removeInspiration(eventId, p.id))} className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-clay-100 py-2 text-xs font-bold text-clay-700" aria-label="Supprimer"><Trash2 className="h-4 w-4" /> Supprimer</button>
               </div>
             )}
           </div>
         ))}
       </div>
+      {canEdit && list.length > 1 && (
+        askAll ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-semibold">Supprimer les {list.length} photos ?</span>
+            <button type="button" onClick={removeAll} className="rounded-lg bg-clay-600 px-3 py-2 font-bold text-ivory">Oui, tout supprimer</button>
+            <button type="button" onClick={() => setAskAll(false)} className="rounded-lg bg-sand-100 px-3 py-2 font-bold">Non</button>
+          </div>
+        ) : <button type="button" onClick={() => setAskAll(true)} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-clay-700"><Trash2 className="h-4 w-4" /> Tout supprimer pour en mettre d&apos;autres</button>
+      )}
+      {err && <p className="mt-2 rounded-lg bg-clay-100 px-3 py-2 text-sm font-semibold text-clay-700">{err}</p>}
       {zoom && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/95 p-3" onClick={() => setZoom(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
