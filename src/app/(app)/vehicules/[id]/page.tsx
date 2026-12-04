@@ -8,7 +8,7 @@ import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Field, Input, Select } from "@/components/ui/field";
 import { requirePerm } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, todayISO } from "@/lib/dates";
+import { formatDate, formatDateTime, todayISO } from "@/lib/dates";
 import { formatMAD } from "@/lib/format";
 import { dueState, listVehicleDocs, LOG_KINDS, signVehicleFiles, VDOC_KINDS, type Vehicle, type VehicleLog } from "@/lib/vehicles";
 import { addVehicleLog, deleteVehicleLog, removeVehicleDoc, saveVehicle, uploadVehicleDocs } from "../actions";
@@ -25,11 +25,15 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const supabase = await createClient();
   const { data: v } = await supabase.from("vehicles").select("*").eq("id", id).maybeSingle<Vehicle>();
   if (!v) notFound();
-  const [{ data: logData }, { data: emps }, docs] = await Promise.all([
+  const [{ data: logData }, { data: emps }, docs, { data: tripData }] = await Promise.all([
     supabase.from("vehicle_logs").select("*").eq("vehicle_id", id).order("log_date", { ascending: false }).order("created_at", { ascending: false }).limit(200),
     supabase.from("employees").select("id, first_name, last_name").eq("status", "actif").order("first_name"),
     listVehicleDocs(id),
+    supabase.from("vehicle_trips").select("*").eq("vehicle_id", id).order("out_at", { ascending: false }).limit(30),
   ]);
+  const trips = (tripData ?? []) as { id: string; employee_id: string; out_at: string; out_km: number | null; out_fuel: string | null; out_photos: string[]; in_at: string | null; in_km: number | null; in_fuel: string | null; in_photos: string[]; in_lat: number | null; in_lng: number | null; problem: string | null; km_gap: number | null }[];
+  const tripFiles = await signVehicleFiles(trips.flatMap((t) => [...t.out_photos, ...t.in_photos]));
+  const empName = new Map((emps ?? []).map((e) => [e.id as string, e.first_name as string]));
   const allLogs = (logData ?? []) as VehicleLog[];
   const logs = type && type in LOG_KINDS ? allLogs.filter((l) => l.kind === type) : allLogs;
   const { data: amt } = fin && allLogs.length ? await supabase.from("vehicle_log_amounts").select("*").in("log_id", allLogs.map((l) => l.id)) : { data: [] };
@@ -50,6 +54,37 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           return <div key={l} className={`rounded-2xl p-4 ring-2 ${TONE[st]}`}><p className="text-sm font-bold">{l}</p><p className="text-lg font-bold">{d ? formatDate(d) : "À renseigner"}</p><p className="text-xs">{st === "late" ? "Dépassée !" : st === "soon" ? "Bientôt" : st === "ok" ? "OK" : ""}{l.includes("Vidange") && v.oil_next_km ? ` · ou à ${v.oil_next_km.toLocaleString("fr-FR")} km` : ""}</p></div>;
         })}
       </div>
+
+      {/* Prises et dépôts */}
+      <Card>
+        <div id="trajets" className="scroll-mt-24" />
+        <CardHeader title="🔑 Prises et dépôts" tone="teal" subtitle="Heure, kilométrage, carburant, photos et endroit du dépôt. Les chauffeurs utilisent « Véhicule » dans leur menu." />
+        {trips.length === 0 ? <Empty title="Aucun trajet pour l'instant." /> : (
+          <ul className="divide-y divide-line">
+            {trips.map((t) => (
+              <li key={t.id} className="space-y-2 px-5 py-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <b>{empName.get(t.employee_id) ?? "—"}</b>
+                  <span className="text-sm text-ink-600">🔑 {formatDateTime(t.out_at)}{t.out_km ? ` · ${t.out_km} km` : ""}{t.out_fuel ? ` · ${t.out_fuel}` : ""}</span>
+                  {t.in_at ? <span className="text-sm text-ink-600">→ 🅿️ {formatDateTime(t.in_at)}{t.in_km ? ` · ${t.in_km} km` : ""}{t.in_fuel ? ` · ${t.in_fuel}` : ""}{t.in_km && t.out_km ? ` · ${t.in_km - t.out_km} km parcourus` : ""}</span>
+                    : <span className="rounded-full bg-ochre-100 px-3 py-1 text-xs font-bold text-ochre-700">Pas encore déposé</span>}
+                  {t.in_lat && t.in_lng && <a href={`https://maps.google.com/?q=${t.in_lat},${t.in_lng}`} target="_blank" rel="noreferrer" className="rounded-lg bg-teal-50 px-3 py-1 text-xs font-bold text-teal-700">📍 Où il est garé</a>}
+                </div>
+                {t.km_gap ? <p className="rounded-lg bg-clay-100 px-3 py-1.5 text-sm font-bold text-clay-700">⚠️ {t.km_gap} km non déclarés depuis le dépôt précédent</p> : null}
+                {t.problem && <p className="rounded-lg bg-clay-100 px-3 py-1.5 text-sm font-bold text-clay-700">⚠️ {t.problem}</p>}
+                <div className="flex gap-2 overflow-x-auto">
+                  {[...t.out_photos, ...t.in_photos].map((p) => tripFiles.get(p) ? (
+                    <a key={p} href={tripFiles.get(p)} target="_blank" rel="noreferrer" className="shrink-0">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={tripFiles.get(p)} alt="" className={`h-20 w-20 rounded-lg object-cover ring-2 ${t.in_photos.includes(p) ? "ring-rose-300" : "ring-teal-300"}`} />
+                    </a>
+                  ) : null)}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       {/* Ajouter à l'historique */}
       <Card className="ring-2 ring-teal-200">

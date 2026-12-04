@@ -24,6 +24,7 @@ function simpleNav(s: Session): NavItem[] {
     { key: "ma-journee", label: "Ma journée", href: "/ma-journee", icon: "sun", tone: "ochre" },
     { key: "taches", label: "Mes tâches", href: "/taches", icon: "check", tone: "sage" },
     { key: "terrain", label: "Terrain", href: "/terrain", icon: "truck", tone: "teal" },
+    { key: "vehicule", label: "Véhicule", href: "/vehicule", icon: "truck", tone: "teal" },
   ];
   if (s.can("stock.move") || s.can("stock.manage")) main.push({ key: "stock", label: "Dépôt & Stock", href: "/stock", icon: "warehouse", tone: "ochre" });
   main.push({ key: "conges", label: "Mes congés", href: "/conges", icon: "plane", tone: "clay" });
@@ -62,6 +63,7 @@ export function buildNav(s: Session, lang: Lang = "fr") {
     if (fin) main.push({ key: "tva", label: "TVA", href: "/tva", icon: "receipt", tone: "ochre" });
     main.push({ key: "ma-journee", label: "Ma journée", href: "/ma-journee", icon: "sun", tone: "ochre" });
     main.push({ key: "terrain", label: "Terrain", href: "/terrain", icon: "truck", tone: "teal" });
+    main.push({ key: "vehicule", label: "Prendre / déposer le véhicule", href: "/vehicule", icon: "truck", tone: "teal" });
     main.push({ key: "pointage", label: s.can("attendance.view_all") || managerish ? "Pointage" : "Mon pointage", href: "/pointage", icon: "clock", tone: "teal" });
     main.push({ key: "conges", label: s.can("leaves.manage") || s.isAdmin ? "Congés & absences" : "Mes congés", href: "/conges", icon: "plane", tone: "clay" });
   }
