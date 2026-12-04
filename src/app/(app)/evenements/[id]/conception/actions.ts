@@ -54,5 +54,6 @@ export async function cancelProof(_: ActionResult, fd: FormData): Promise<Action
   const { data, error } = await supabase.from("design_proofs").update({ status: "annule" }).eq("id", id!).select("event_id").single();
   if (error) return fail(error);
   revalidatePath(`/evenements/${data.event_id}/conception`);
-  return { ok: "Maquette retirée." };
+  revalidatePath(`/evenements/${data.event_id}`);
+  return { ok: "Supprimée." };
 }

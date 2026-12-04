@@ -38,7 +38,7 @@ export async function buildSupplierSheets(supabase: SupabaseClient, e: EventRow)
   const n = e.kids ?? e.guests ?? null;
   const withQty = (item: string) => {
     if (!n) return item;
-    if (/cake design|g[aâ]teau/i.test(item)) return `${item} — pour ${n} personnes, ${n > 15 ? 2 : 1} niveau${n > 15 ? "x" : ""}`;
+    if (/cake design|g[aâ]teau/i.test(item)) return `${item} — pour ${n} personnes, ${n >= 20 ? 2 : 1} niveau${n >= 20 ? "x" : ""}`;
     if (/pop.?cake|sabl|cupcake|cookie|macaron|magnum|donut|cake.?pop|brownie|muffin/i.test(item)) return `${n} × ${item}`;
     return item;
   };
@@ -72,12 +72,28 @@ export async function buildSupplierSheets(supabase: SupabaseClient, e: EventRow)
     sh.notes.push(`Formule ${f!.name}${e.kids ? ` · ${e.kids} enfants` : ""}`);
   }
 
-  // Prestations ajoutées sur l'événement
+  // Prestations ajoutées sur l'événement. Une ligne « formule » (ex. Happy Midway chez Romaïsa) n'est pas répétée :
+  // le détail vient déjà de la formule ; on garde seulement sa note (prénom, thème, fourrage…).
+  const pids = lines.map((l) => l.product_id).filter(Boolean) as string[];
+  const { data: prods } = pids.length ? await supabase.from("supplier_products").select("id, formula_code").in("id", pids) : { data: [] };
+  const fromFormula = new Set((prods ?? []).filter((p) => p.formula_code).map((p) => p.id as string));
+  const lineLabel = (l: ServiceLine) => {
+    const q = Number(l.qty);
+    if (n && /cake design|g[aâ]teau/i.test(l.label) && q <= 1) return withQty(l.label);
+    if (n && q <= 1 && /pop.?cake|sabl|cupcake|cookie|macaron|magnum|donut|cake.?pop|brownie|muffin/i.test(l.label)) return `${n} × ${l.label}`;
+    return `${q} × ${l.label}`;
+  };
   for (const v of (svc ?? []) as EventService[]) {
     const x = suppliers.find((s) => s.id === v.supplier_id) ?? null;
     const sh = get(`sup-${v.supplier_id}`, x, "Prestataire");
+    const hasFormulaItems = sh.items.length > 0;
     const ls = lines.filter((l) => l.service_id === v.id);
-    if (ls.length) sh.items.push(...ls.map((l) => ({ label: `${Number(l.qty)} × ${l.label}`, note: l.note })));
+    for (const l of ls) {
+      if (hasFormulaItems && l.product_id && fromFormula.has(l.product_id)) { if (l.note) sh.notes.push(l.note); continue; }
+      if (hasFormulaItems && sh.items.some((it) => it.label.toLowerCase().includes(l.label.toLowerCase()))) { if (l.note) sh.notes.push(l.note); continue; }
+      sh.items.push({ label: lineLabel(l), note: l.note });
+    }
+    if (ls.length) { /* lignes traitées ci-dessus */ }
     else if (v.description) sh.items.push({ label: v.description });
     if (v.service_date || v.service_time) sh.delivery = `${formatDate(v.service_date ?? e.event_date)}${v.service_time ? ` à ${hhmm(v.service_time)}` : ""}`;
     if (v.notes) sh.notes.push(v.notes);

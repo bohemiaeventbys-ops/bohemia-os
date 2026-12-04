@@ -112,8 +112,8 @@ export default async function ConceptionPage({ params }: { params: Promise<{ id:
                       </details>
                     </>
                   )}
-                  {canEdit && p.status !== "valide" && (
-                    <ActionForm action={cancelProof}><input type="hidden" name="id" value={p.id} /><SubmitButton variant="ghost" size="sm">Retirer</SubmitButton></ActionForm>
+                  {canEdit && (
+                    <ActionForm action={cancelProof}><input type="hidden" name="id" value={p.id} /><SubmitButton variant="danger" size="lg" className="w-full">🗑 Supprimer cette photo</SubmitButton></ActionForm>
                   )}
                 </CardBody>
               </Card>

@@ -165,7 +165,7 @@ export function RemoveDesignButton({ eventId, proofId }: { eventId: string; proo
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
   const router = useRouter();
-  if (!ask) return <button type="button" onClick={() => setAsk(true)} className="inline-flex items-center gap-1 rounded-lg bg-clay-100 px-3 py-2 text-sm font-bold text-clay-700"><Trash2 className="h-4 w-4" /> Supprimer ce design</button>;
+  if (!ask) return <button type="button" onClick={() => setAsk(true)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-clay-600 px-4 py-3 font-bold text-ivory"><Trash2 className="h-5 w-5" /> Supprimer cette photo du design</button>;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span className="font-semibold">Supprimer ce design ?</span>

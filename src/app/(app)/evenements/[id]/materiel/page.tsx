@@ -208,6 +208,10 @@ export default async function EventMaterial({ params }: { params: Promise<{ id: 
                                 <SubmitButton variant="secondary">Changer</SubmitButton>
                               </div>
                             </ActionForm>}
+                            {editable && <ActionForm action={reserveItem}>
+                              <input type="hidden" name="event_id" value={id} /><input type="hidden" name="item_id" value={l.item_id} /><input type="hidden" name="qty" value="0" />
+                              <SubmitButton variant="danger">🗑 Supprimer</SubmitButton>
+                            </ActionForm>}
                           </div>
                         )}
 

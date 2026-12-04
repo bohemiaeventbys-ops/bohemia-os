@@ -83,7 +83,7 @@ export async function ServicesCard({ eventId, eventDate, s, event }: { eventId: 
                                   <input type="hidden" name="id" value={l.id} />
                                   <Input name="qty" inputMode="decimal" defaultValue={String(Number(l.qty))} className="h-10 w-20 text-center font-bold" aria-label="Quantité" />
                                   <SubmitButton size="sm" variant="secondary">OK</SubmitButton>
-                                  <SubmitButton size="sm" variant="ghost" name="remove" value="1">Retirer</SubmitButton>
+                                  <SubmitButton size="sm" variant="danger" name="remove" value="1">🗑 Supprimer</SubmitButton>
                                 </ActionForm>
                               ) : <b className="tabular-nums">{Number(l.qty)}</b>}
                               {fin && (

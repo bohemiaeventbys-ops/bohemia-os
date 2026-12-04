@@ -30,7 +30,7 @@ export async function MaterialsCard({ eventId, canEdit }: { eventId: string; can
               {canEdit && (
                 <ActionForm action={deleteMaterial}>
                   <input type="hidden" name="id" value={m.id} /><input type="hidden" name="event_id" value={eventId} />
-                  <button className="rounded-lg p-2 text-ink-300 hover:bg-clay-100 hover:text-clay-700" aria-label="Retirer"><Trash2 className="h-4 w-4" /></button>
+                  <button className="inline-flex items-center gap-1 rounded-lg bg-clay-100 px-3 py-2 text-sm font-bold text-clay-700" aria-label="Supprimer"><Trash2 className="h-4 w-4" /> Supprimer</button>
                 </ActionForm>
               )}
             </li>
