@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (52 fichiers).
+-- Généré à partir de supabase/migrations/ (53 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -6027,3 +6027,7 @@ begin
       '/evenements', 'stand-bonbons-4dec');
   end loop;
 end $$;
+
+-- ==================== 20261204000053_stand_bonbons_prix.sql ====================
+-- Stand bonbons : 55 DH par personne au-delà de 20 (confirmé par la propriétaire le 4 déc).
+update public.activity_catalog set per_person = 55 where code = 'bonbons';
