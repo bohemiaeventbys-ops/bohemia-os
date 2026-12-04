@@ -108,6 +108,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             <PrintChoice eventId={id} />
           </div>
         </div>
+        <div className="mt-4"><Link href={`/evenements/${id}/fiches`} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 py-3 text-lg font-bold text-white shadow-card print:hidden">🎂 Fiches prestataires · WhatsApp</Link></div>
         <dl className="mt-4 grid gap-3 text-[15px] sm:grid-cols-2 lg:grid-cols-4">
           <Fact label="Client">{e.client_name ?? <Todo />}</Fact>
           <Fact label="Lieu">{e.address ?? <Todo />}</Fact>
