@@ -15,7 +15,7 @@ export default async function SalariesPage() {
   await requirePerm("finance.view");
   const supabase = await createClient();
   const [{ data: emps }, { data: pays }] = await Promise.all([
-    supabase.from("employees").select("id, first_name, last_name").eq("status", "actif").order("first_name"),
+    supabase.from("employees").select("id, first_name, last_name, hire_date").eq("status", "actif").order("first_name"),
     supabase.from("employee_payroll").select("*"),
   ]);
   const payMap = new Map(((pays ?? []) as EmployeePayroll[]).map((p) => [p.employee_id, p]));
@@ -31,7 +31,7 @@ export default async function SalariesPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader eyebrow={<Link href="/paie" className="hover:underline">Paie</Link>} title="Salaires des employés"
         subtitle="Tapez le net de chacun : on calcule tout (base au SMIG, transport, panier, CNSS, AMO, IR). Vous pouvez aussi corriger le détail." />
-      {((emps ?? []) as { id: string; first_name: string; last_name: string }[]).map((e) => {
+      {((emps ?? []) as { id: string; first_name: string; last_name: string; hire_date: string | null }[]).map((e) => {
         const p = payMap.get(e.id);
         const c = calcMap.get(e.id);
         return (
@@ -43,7 +43,10 @@ export default async function SalariesPage() {
                 {c && <p className="text-sm text-ink-600">Base {dh(c.gross)} · CNSS {dh(c.cnss)} · AMO {dh(c.amo)} · IR {dh(c.ir)} → <b className="text-sage-700">Net {dh(Math.ceil(c.net))}</b></p>}
               </div>
               <input type="hidden" name="net_before" value={p?.net_target != null ? String(p.net_target) : ""} />
-              <label className="block max-w-xs"><span className="label">Salaire NET voulu (DH)</span><Input name="net" inputMode="decimal" defaultValue={p?.net_target != null ? String(p.net_target) : ""} placeholder="ex. 4500" className="text-lg font-bold" /></label>
+              <div className="flex flex-wrap gap-3">
+                <label className="block w-44"><span className="label">Salaire NET voulu (DH)</span><Input name="net" inputMode="decimal" defaultValue={p?.net_target != null ? String(p.net_target) : ""} placeholder="ex. 4500" className="text-lg font-bold" /></label>
+                <label className="block w-44"><span className="label">Entré(e) le</span><Input name="hire_date" type="date" defaultValue={e.hire_date ?? ""} /></label>
+              </div>
               <details className="rounded-xl bg-sand-50 p-3">
                 <summary className="cursor-pointer text-sm font-semibold text-plum-700">Détail (calculé à partir du net)</summary>
                 <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">

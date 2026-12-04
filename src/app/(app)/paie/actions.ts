@@ -71,6 +71,11 @@ export async function savePayroll(_: ActionResult, fd: FormData): Promise<Action
   let panier = num(str(fd, "panier"));
   if ([net, base, transport, panier].some((x) => Number.isNaN(x) || x < 0)) return { error: "Écrivez seulement des chiffres." };
   const supabase = await createClient();
+  const hire = str(fd, "hire_date");
+  if (hire && /^\d{4}-\d{2}-\d{2}$/.test(hire)) {
+    const { error: he } = await supabase.from("employees").update({ hire_date: hire }).eq("id", id);
+    if (he) return fail(he);
+  }
   const changedNet = net > 0 && str(fd, "net") !== str(fd, "net_before");
   if (changedNet) {
     const { data: emp } = await supabase.from("employees").select("hire_date").eq("id", id).maybeSingle<{ hire_date: string | null }>();
@@ -86,4 +91,18 @@ export async function savePayroll(_: ActionResult, fd: FormData): Promise<Action
   if (error) return fail(error);
   revalidatePath("/paie/salaires");
   return { ok: changedNet ? `Calculé : base ${base.toFixed(2)} + transport ${transport.toFixed(2)} + panier ${panier.toFixed(2)}.` : "Salaire enregistré." };
+}
+
+/** Préparer les bulletins de mois passés pour un employé (de … à …). */
+export async function prepareRange(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  await requirePerm("finance.view");
+  const emp = str(fd, "employee_id");
+  const from = str(fd, "from");
+  const to = str(fd, "to");
+  if (!emp || !from || !to || !/^\d{4}-\d{2}$/.test(from) || !/^\d{4}-\d{2}$/.test(to) || from > to) return { error: "Choisissez l'employé et les mois." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("payslips_prepare_range", { p_employee: emp, p_from: `${from}-01`, p_to: `${to}-01` });
+  if (error) return fail(error);
+  revalidatePath("/paie");
+  return { ok: data ? `${data} bulletin(s) préparé(s).` : "Rien de nouveau : vérifiez son salaire et sa date d'entrée." };
 }

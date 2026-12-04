@@ -9,7 +9,8 @@ import { requirePerm } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/dates";
 import { dh, monthLabel, type Payslip } from "@/lib/payroll";
-import { prepareMonth, publishSlips } from "./actions";
+import { Input, Select } from "@/components/ui/field";
+import { prepareMonth, prepareRange, publishSlips } from "./actions";
 
 export const metadata = { title: "Paie" };
 
@@ -20,6 +21,7 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
   const month = sp.mois && /^\d{4}-\d{2}$/.test(sp.mois) ? sp.mois : todayISO().slice(0, 7);
   const supabase = await createClient();
   const { data } = await supabase.from("payslips").select("*").eq("period", `${month}-01`);
+  const { data: emps } = await supabase.from("employees").select("id, first_name, last_name").eq("status", "actif").order("first_name");
   const slips = ((data ?? []) as Payslip[]).sort((a, b) => (a.info.first_name ?? "").localeCompare(b.info.first_name ?? ""));
   const drafts = slips.filter((p) => p.status === "brouillon");
   const tot = (k: "gross" | "net_paid" | "employer_total") => slips.reduce((s, p) => s + Number(p.calc?.[k] ?? 0), 0);
@@ -47,6 +49,21 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
           )}
           <p className="w-full text-sm text-ink-500">Préparés automatiquement le 25 de chaque mois. Vérifiez (primes, avances, jours), puis publiez.</p>
         </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title="Mois passés" tone="plum" subtitle="Préparer d'un coup plusieurs mois pour un employé (ex. de janvier à novembre)." />
+        <ActionForm action={prepareRange} className="flex flex-wrap items-end gap-3 px-5 py-4">
+          <label className="block"><span className="label">Employé</span>
+            <Select name="employee_id" required defaultValue="">
+              <option value="" disabled>Choisir…</option>
+              {((emps ?? []) as { id: string; first_name: string; last_name: string }[]).map((e) => <option key={e.id} value={e.id}>{e.first_name} {e.last_name}</option>)}
+            </Select>
+          </label>
+          <label className="block"><span className="label">De</span><Input name="from" type="month" defaultValue={`${month.slice(0, 4)}-01`} /></label>
+          <label className="block"><span className="label">À</span><Input name="to" type="month" defaultValue={month} /></label>
+          <SubmitButton size="lg">Préparer</SubmitButton>
+        </ActionForm>
       </Card>
 
       {slips.length > 0 ? (
