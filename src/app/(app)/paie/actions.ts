@@ -139,3 +139,16 @@ export async function savePayrollQuick(_: ActionResult, fd: FormData): Promise<A
   revalidatePath("/paie");
   return { ok: `${n} salaire(s) enregistré(s). Étape suivante : « Paie », puis « Préparer ».` };
 }
+
+/** Réglage par employé : peut-il voir ses bulletins publiés ? */
+export async function setShowSlips(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  await requirePerm("finance.view");
+  const id = str(fd, "employee_id");
+  if (!id) return { error: "Employé introuvable." };
+  const show = str(fd, "show") === "1";
+  const supabase = await createClient();
+  const { error } = await supabase.from("employee_payroll").update({ show_slips: show }).eq("employee_id", id);
+  if (error) return fail(error);
+  revalidatePath("/paie/salaires");
+  return { ok: show ? "Il/elle voit maintenant ses bulletins." : "Ses bulletins sont cachés." };
+}

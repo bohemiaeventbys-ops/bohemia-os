@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/field";
 import { requirePerm } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dh, type EmployeePayroll, type PayCalc } from "@/lib/payroll";
-import { savePayroll, savePayrollQuick } from "../actions";
+import { savePayroll, savePayrollQuick, setShowSlips } from "../actions";
 
 export const metadata = { title: "Salaires" };
 
@@ -80,6 +80,14 @@ export default async function SalariesPage() {
               </details>
               <SubmitButton>Enregistrer</SubmitButton>
             </ActionForm>
+            {p && (
+              <ActionForm action={setShowSlips} className="border-t border-line px-5 py-3">
+                <input type="hidden" name="employee_id" value={e.id} /><input type="hidden" name="show" value={(p as EmployeePayroll & { show_slips?: boolean }).show_slips ? "0" : "1"} />
+                <button className={`rounded-full px-4 py-2 text-sm font-bold ring-2 ${(p as EmployeePayroll & { show_slips?: boolean }).show_slips ? "bg-sage-100 text-sage-700 ring-sage-300" : "bg-clay-100 text-clay-700 ring-clay-300"}`}>
+                  {(p as EmployeePayroll & { show_slips?: boolean }).show_slips ? "👁️ Voit ses bulletins · cacher" : "🙈 Ne voit pas ses bulletins · montrer"}
+                </button>
+              </ActionForm>
+            )}
           </Card>
         );
       })}
