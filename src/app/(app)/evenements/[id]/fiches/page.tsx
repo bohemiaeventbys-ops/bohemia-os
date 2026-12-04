@@ -48,7 +48,7 @@ export default async function SupplierSheetsPage({ params, searchParams }: { par
               ["🚚 Livraison", sh.delivery],
               ["📍 Lieu", e.address || "—"],
               ["👧 Invités", e.kids ? `${e.kids} enfants` : e.guests ? `${e.guests} personnes` : "—"],
-              ["📞 Sur place", [e.site_contact_name, e.site_contact_phone].filter(Boolean).join(" ") || "—"],
+              ["📞 Contact Bohemia", sh.responsable],
             ].map(([l, v]) => (
               <div key={l} className="rounded-xl bg-rose-50 px-3 py-2 ring-1 ring-rose-100"><p className="text-xs font-bold text-rose-700">{l}</p><p className="font-semibold">{v}</p></div>
             ))}

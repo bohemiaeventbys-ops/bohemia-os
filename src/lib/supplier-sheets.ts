@@ -14,6 +14,7 @@ export interface SupplierSheet {
   items: { label: string; note?: string | null }[];
   delivery: string;
   notes: string[];
+  responsable: string;
   text: string;
 }
 
@@ -29,6 +30,18 @@ export async function buildSupplierSheets(supabase: SupabaseClient, e: EventRow)
     e.formula_id ? loadFormulaPacks(supabase) : Promise.resolve([]),
   ]);
   const suppliers = (sup ?? []) as Supplier[];
+  // Contact chez Bohemia (jamais celui de la cliente) : responsable de l'événement, sinon l'infographiste
+  const { data: asg } = await supabase.from("event_assignments").select("employee_id, role, is_lead").eq("event_id", e.id).not("employee_id", "is", null);
+  const pick = e.manager_id ?? (asg ?? []).find((a) => a.is_lead)?.employee_id ?? (asg ?? []).find((a) => a.role === "infographiste")?.employee_id ?? (asg ?? []).find((a) => a.role === "commercial")?.employee_id ?? null;
+  const { data: resp } = pick ? await supabase.from("employees").select("first_name, phone").eq("id", pick).maybeSingle() : { data: null };
+  const responsable = resp ? [resp.first_name, resp.phone].filter(Boolean).join(" · ") : "Bohemia Events";
+  const n = e.kids ?? e.guests ?? null;
+  const withQty = (item: string) => {
+    if (!n) return item;
+    if (/cake design|g[aâ]teau/i.test(item)) return `${item} — pour ${n} personnes, ${n > 15 ? 2 : 1} niveau${n > 15 ? "x" : ""}`;
+    if (/pop.?cake|sabl|cupcake|cookie|macaron|magnum|donut|cake.?pop|brownie|muffin/i.test(item)) return `${n} × ${item}`;
+    return item;
+  };
   const lines = (ln ?? []) as ServiceLine[];
   const paths = (insp ?? []).map((i) => i.file_path as string);
   const { data: signed } = paths.length ? await supabase.storage.from(PROOF_BUCKET).createSignedUrls(paths, 7 * 24 * 3600) : { data: [] };
@@ -42,7 +55,7 @@ export async function buildSupplierSheets(supabase: SupabaseClient, e: EventRow)
   const get = (key: string, x: Supplier | null, name: string) => {
     let s = sheets.get(key);
     if (!s) {
-      s = { key, supplier: x?.name ?? name, contact: x?.contact_name ?? null, wa: waLink(x?.whatsapp ?? x?.phone), items: [], delivery: defaultDelivery, notes: [], text: "" };
+      s = { key, supplier: x?.name ?? name, contact: x?.contact_name ?? null, wa: waLink(x?.whatsapp ?? x?.phone), items: [], delivery: defaultDelivery, notes: [], responsable, text: "" };
       sheets.set(key, s);
     }
     return s;
@@ -55,7 +68,7 @@ export async function buildSupplierSheets(supabase: SupabaseClient, e: EventRow)
     if (!who || /bohemia/i.test(who)) continue;
     const x = suppliers.find((s) => norm(s.name).includes(norm(who)) || norm(who).includes(norm(s.name))) ?? null;
     const sh = get(x ? `sup-${x.id}` : `f-${norm(who)}`, x, who);
-    sh.items.push(...sec.items.map((label) => ({ label })));
+    sh.items.push(...sec.items.map((label) => ({ label: withQty(label) })));
     sh.notes.push(`Formule ${f!.name}${e.kids ? ` · ${e.kids} enfants` : ""}`);
   }
 
@@ -84,7 +97,7 @@ export async function buildSupplierSheets(supabase: SupabaseClient, e: EventRow)
       "",
       ...sh.items.map((i) => `• ${i.label}${i.note ? `\n   ${i.note}` : ""}`),
       sh.notes.length ? `\n${sh.notes.join("\n")}` : null,
-      e.site_contact_name || e.site_contact_phone ? `\nContact sur place : ${[e.site_contact_name, e.site_contact_phone].filter(Boolean).join(" ")}` : null,
+      `\nVotre contact chez Bohemia : ${responsable}`,
       photos.length ? `\nPhoto d'inspiration : ${photos[0]}` : null,
       `\nMerci de confirmer 🙏`,
     ].filter((l) => l !== null).join("\n");

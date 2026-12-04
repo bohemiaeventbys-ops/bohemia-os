@@ -187,7 +187,6 @@ function orderText(x: Supplier, v: EventService, eventDate: string, e?: EventRow
     `🎪 ${v.description}`,
     ls.length ? ls.map((l) => `• ${Number(l.qty)} × ${l.label}${l.note ? `\n   ${l.note}` : ""}`).join("\n") : null,
     v.notes ? `\n${v.notes}` : null,
-    e?.site_contact_name || e?.site_contact_phone ? `\nContact sur place : ${[e?.site_contact_name, e?.site_contact_phone].filter(Boolean).join(" ")}` : null,
     `\nMerci de confirmer 🙏`,
   ].filter(Boolean).join("\n");
 }
