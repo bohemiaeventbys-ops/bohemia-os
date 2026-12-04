@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (58 fichiers).
+-- Généré à partir de supabase/migrations/ (59 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -6413,3 +6413,13 @@ begin
     perform cron.schedule('bohemia-vehicules-soir', '0 18 * * *', 'select public.vehicle_trips_evening()');  -- 18 h UTC = 19 h Casablanca
   end if;
 end $$;
+
+-- ==================== 20261204000059_vehicules_sans_19h.sql ====================
+-- Pas d'horaire fixe : on retire l'alerte « pas déposé à 19 h ».
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule('bohemia-vehicules-soir') where exists (select 1 from cron.job where jobname = 'bohemia-vehicules-soir');
+  end if;
+end $$;
+drop function if exists public.vehicle_trips_evening();
