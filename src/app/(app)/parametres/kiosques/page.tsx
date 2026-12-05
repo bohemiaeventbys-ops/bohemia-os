@@ -9,26 +9,51 @@ import { requirePerm } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { clientIp, getKioskToken } from "@/lib/kiosk";
 import { formatDateTime } from "@/lib/dates";
-import { registerKiosk, toggleKiosk } from "../actions";
+import { addOfficeWifi, clearOfficeWifi, registerKiosk, setKioskEmployee, toggleKiosk } from "../actions";
 
 export default async function KiosksSettings() {
   await requirePerm("settings.manage");
   const supabase = await createClient();
   const { data: kiosks } = await supabase.from("kiosk_devices").select("*").order("created_at");
+  const { data: settings } = await supabase.from("company_settings").select("office_ips").limit(1).maybeSingle();
+  const officeIps = (settings?.office_ips ?? []) as string[];
+  const { data: emps } = await supabase.from("employees").select("id, first_name, last_name").eq("status", "actif").order("first_name");
   const hasCookie = !!(await getKioskToken());
   const ip = await clientIp();
   return (
     <div className="grid gap-6 xl:grid-cols-3">
+      <Card className="xl:col-span-3 border-2 border-teal-300">
+        <CardHeader title="📶 Wifi du bureau" subtitle="Le pointage marche seulement avec le wifi du bureau. Pas de téléphone. Un ordinateur = une seule personne." />
+        <CardBody className="space-y-3">
+          {officeIps.length
+            ? <p className="rounded-xl bg-sage-100 px-4 py-3 text-base font-bold text-sage-700">✅ Wifi du bureau enregistré ({officeIps.join(", ")})</p>
+            : <p className="rounded-xl bg-rose-100 px-4 py-3 text-base font-bold text-rose-700">⚠️ Pas encore enregistré. Au bureau, sur le wifi, touchez le bouton.</p>}
+          <div className="flex flex-wrap gap-3">
+            <ActionForm action={addOfficeWifi}><SubmitButton>📶 Je suis au bureau : enregistrer ce wifi</SubmitButton></ActionForm>
+            {officeIps.length > 0 && <ActionForm action={clearOfficeWifi}><SubmitButton variant="danger">Effacer</SubmitButton></ActionForm>}
+          </div>
+          <p className="text-xs text-ink-400">Votre adresse actuelle : {ip ?? "?"}. Si le pointage refuse un jour au bureau, touchez de nouveau le bouton.</p>
+        </CardBody>
+      </Card>
       <Card className="xl:col-span-2">
         <CardHeader title="Postes de pointage autorisés" subtitle="Seuls ces ordinateurs peuvent afficher le kiosque. Les téléphones sont refusés." />
         {!kiosks?.length ? <Empty title="Aucun poste enregistré." /> : (
           <table className="table-base">
-            <thead><tr><th>Poste</th><th>Créé le</th><th>Dernière activité</th><th>Restriction IP</th><th>État</th><th /></tr></thead>
+            <thead><tr><th>Poste</th><th>Personne</th><th>Dernière activité</th><th>Restriction IP</th><th>État</th><th /></tr></thead>
             <tbody>
               {kiosks.map((k) => (
                 <tr key={k.id}>
                   <td className="font-medium">{k.name}</td>
-                  <td className="text-ink-500">{formatDateTime(k.created_at)}</td>
+                  <td>
+                    <ActionForm action={setKioskEmployee} className="flex items-center gap-2">
+                      <input type="hidden" name="id" value={k.id} />
+                      <select name="employee_id" defaultValue={k.employee_id ?? ""} className="h-8 rounded-lg border border-ink-200 px-2 text-xs">
+                        <option value="">Libre (1er qui pointe)</option>
+                        {(emps ?? []).map((e) => <option key={e.id} value={e.id}>{e.first_name} {e.last_name}</option>)}
+                      </select>
+                      <SubmitButton size="sm" variant="secondary">OK</SubmitButton>
+                    </ActionForm>
+                  </td>
                   <td className="text-ink-500">{formatDateTime(k.last_seen_at)}</td>
                   <td colSpan={3}>
                     <ActionForm action={toggleKiosk} className="flex items-center gap-2">

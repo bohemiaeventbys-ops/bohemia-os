@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/auth";
 import { fail, str, type ActionResult } from "@/lib/action";
-import { KIOSK_COOKIE, isMobileRequest } from "@/lib/kiosk";
+import { KIOSK_COOKIE, clientIp, isMobileRequest } from "@/lib/kiosk";
 
 export async function saveDepartment(_: ActionResult, fd: FormData): Promise<ActionResult> {
   const id = str(fd, "id");
@@ -78,6 +78,8 @@ export async function registerKiosk(_: ActionResult, fd: FormData): Promise<Acti
   const s = await requireSession();
   if (!s.can("settings.manage")) return { error: "Permission refusée." };
   if (await isMobileRequest()) return { error: "Un kiosque doit être un ordinateur, pas un téléphone." };
+  const ips = ((await (await createClient()).from("company_settings").select("office_ips").limit(1).maybeSingle()).data?.office_ips ?? []) as string[];
+  if (ips.length && !ips.includes((await clientIp()) ?? "")) return { error: "Connectez cet ordinateur au wifi du bureau d'abord." };
   const name = str(fd, "name") ?? "Kiosque";
   const token = randomBytes(32).toString("hex");
   const hash = createHash("sha256").update(token).digest("hex");
@@ -130,4 +132,39 @@ export async function saveCompany(_: ActionResult, fd: FormData): Promise<Action
   if (error) return fail(error);
   revalidatePath("/parametres");
   return { ok: "Paramètres enregistrés." };
+}
+
+export async function addOfficeWifi(_: ActionResult, _fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!s.can("settings.manage")) return { error: "Permission refusée." };
+  const ip = await clientIp();
+  if (!ip) return { error: "Adresse introuvable. Réessayez." };
+  const supabase = await createClient();
+  const { data } = await supabase.from("company_settings").select("id, office_ips").limit(1).single();
+  const ips = Array.from(new Set([...((data?.office_ips ?? []) as string[]), ip]));
+  const { error } = await supabase.from("company_settings").update({ office_ips: ips }).eq("id", data!.id);
+  if (error) return fail(error);
+  revalidatePath("/parametres/kiosques");
+  return { ok: "Wifi du bureau enregistré ✅" };
+}
+
+export async function clearOfficeWifi(_: ActionResult, _fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!s.can("settings.manage")) return { error: "Permission refusée." };
+  const supabase = await createClient();
+  const { data } = await supabase.from("company_settings").select("id").limit(1).single();
+  const { error } = await supabase.from("company_settings").update({ office_ips: [] }).eq("id", data!.id);
+  if (error) return fail(error);
+  revalidatePath("/parametres/kiosques");
+  return { ok: "Wifi effacé." };
+}
+
+export async function setKioskEmployee(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!s.can("settings.manage")) return { error: "Permission refusée." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("kiosk_devices").update({ employee_id: str(fd, "employee_id") }).eq("id", str(fd, "id")!);
+  if (error) return fail(error);
+  revalidatePath("/parametres/kiosques");
+  return { ok: "Poste mis à jour." };
 }
