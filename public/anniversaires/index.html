@@ -1,0 +1,1031 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<base href="/anniversaires/">
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bohemia Birthdays · Commandez votre anniversaire</title>
+<meta name="description" content="Bohemia Events Casablanca : choisissez votre formule anniversaire, ajoutez des animations et envoyez votre demande sur WhatsApp.">
+<meta property="og:title" content="Bohemia Birthdays">
+<meta property="og:description" content="Commandez le décor et les animations de l'anniversaire de votre enfant, à Casablanca et partout au Maroc.">
+<meta property="og:image" content="images/happy-midway.jpg">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#faf6f1">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bohemia">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}</style>
+</head>
+<body>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:wght@400;500;600;700&family=Parisienne&display=swap">
+<style>
+/* Layout : tunnel de commande en 5 étapes, une colonne mobile d'abord, barre du total collée en bas */
+:root{
+  color-scheme:light;
+  --bg:#faf6f1; --surface:#fffdfb; --surface-2:#f5ece5; --line:#eadcd2;
+  --ink:#3d3036; --ink-soft:#85747a;
+  --rose:#e3a3b0; --rose-soft:#f8e6e8;
+  --peach:#eebc98; --peach-soft:#f9eadf;
+  --mint:#8fc3ad; --mint-soft:#e4f1ea;
+  --lilac:#c3b0e2; --lilac-soft:#eee8f6;
+  --butter:#e8cd84; --butter-soft:#f8f0da;
+  --sky:#a9c9e2; --sky-soft:#e6eff6;
+  --cta:#b5677a; --cta-ink:#ffffff;
+  --wa:#25a95a;
+  --shadow:0 1px 2px rgba(80,50,50,.04),0 10px 30px rgba(120,80,70,.07);
+  --f-display:"Fredoka","Nunito",system-ui,sans-serif;
+  --f-body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-script:"Parisienne","Brush Script MT",cursive;
+}
+/* Thème clair imposé, même si le téléphone est en mode sombre */
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--lilac);outline-offset:2px}
+.wrap{max-width:620px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* En-tête */
+.top{background:var(--surface-2);border-bottom:1px solid var(--line);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px)}
+.top .wrap{padding-block:14px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;flex-direction:column;line-height:1}
+.brand .script{font-family:var(--f-script);font-size:30px;color:var(--ink)}
+.brand small{font-family:var(--f-display);letter-spacing:.22em;font-size:11px;color:var(--ink-soft);text-transform:uppercase;margin-top:4px}
+.rainbow{display:flex;gap:3px;align-items:flex-end}
+.rainbow i{display:block;width:8px;border-radius:8px 8px 2px 2px}
+/* Étapes */
+.stack>*,.rubs>*{min-width:0}
+.themeban{position:absolute;left:8px;top:8px;z-index:3;padding:6px 12px;border-radius:999px;background:var(--cta);color:#fff;font-size:13px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.themetag{display:inline-block;margin:6px 0 2px;padding:5px 12px;border-radius:999px;background:var(--butter-soft);border:1.5px solid var(--butter);color:var(--ink);font-size:14px;font-weight:700}
+.toolbar{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:8px;padding-top:12px}
+.toolbar[hidden]{display:none!important}
+.tb{border:0;border-radius:14px;padding:10px 6px;font-size:15px;font-weight:800;min-height:50px;cursor:pointer;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.15);white-space:nowrap}
+.tb-back{background:#5b6b8c}.tb-home{background:var(--cta)}.tb-reset{background:#e08a3c}
+.tb.warn{background:#c0392b;border-color:#c0392b;color:#fff}
+.resume{background:var(--butter-soft);border:1.5px solid var(--butter);border-radius:18px;padding:16px;margin-top:16px;display:grid;gap:10px}
+.resume b{font-size:16px}
+.resume .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.steps{display:flex;gap:6px;padding-block:14px 4px}
+.steps button{flex:1;border:0;background:none;padding:0;display:flex;flex-direction:column;gap:6px;align-items:stretch;text-align:left;min-width:0}
+.steps .bar{height:7px;border-radius:7px;background:var(--line)}
+.steps .lbl{font-size:12px;font-weight:500;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steps button.done .bar{background:var(--mint)}
+.steps button.on .bar{background:var(--cta)}
+.steps button.on .lbl{color:var(--ink)}
+.steps button:disabled{cursor:default}
+
+main{padding-bottom:150px}
+h1,h2,h3{font-family:var(--f-display);font-weight:600;text-wrap:balance;margin:0}
+h1{font-size:30px;line-height:1.15;margin-top:18px}
+h2{font-size:21px;margin-top:28px;margin-bottom:10px}
+.lead{color:var(--ink-soft);margin:6px 0 0}
+.title-rb span:nth-child(5n+1){color:var(--rose)} .title-rb span:nth-child(5n+2){color:var(--peach)} .title-rb span:nth-child(5n+3){color:var(--butter)} .title-rb span:nth-child(5n+4){color:var(--mint)} .title-rb span:nth-child(5n+5){color:var(--lilac)}
+
+/* Cartes formule */
+.packs{display:grid;gap:16px;margin-top:18px}
+.pack{position:relative;border:3px solid transparent;background:var(--surface);border-radius:26px;overflow:hidden;box-shadow:var(--shadow);text-align:left;padding:0;display:block;width:100%}
+.home-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.htile{border:0;border-radius:22px;padding:18px 12px;min-height:150px;display:grid;justify-items:center;align-content:center;gap:6px;text-align:center;color:var(--ink);box-shadow:var(--shadow);cursor:pointer}
+.htile .hic{font-size:40px;line-height:1}
+.htile b{font-family:var(--f-display);font-size:18px;font-weight:600;line-height:1.15}
+.htile small{font-size:13px;color:var(--ink-soft);font-weight:600}
+.htile.hero b,.htile.hero small{color:#fff}
+.htile:active{transform:scale(.97)}
+.custom-card{background:linear-gradient(135deg,var(--rose-soft),var(--lilac-soft) 50%,var(--mint-soft));cursor:pointer}
+.pack.sel{border-color:var(--cta)}
+.pack .ph{aspect-ratio:4/3;object-position:center 30%;max-width:100%;width:100%;object-fit:cover;display:block;background:var(--surface-2)}
+.pack .body{padding:16px 18px 18px}
+.pack .nm{font-family:var(--f-display);font-size:26px;font-weight:600;line-height:1.1}
+.pack .from{margin-top:4px;color:var(--ink-soft);font-weight:500}
+.pack .from b{color:var(--ink);font-size:20px;font-family:var(--f-display)}
+.pack .tag{display:inline-block;margin-top:10px;padding:5px 12px;border-radius:99px;font-weight:600;font-size:13px}
+.pack .tick{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;background:var(--surface);display:grid;place-items:center;box-shadow:var(--shadow);font-size:22px;color:var(--cta);font-weight:600}
+.pack:not(.sel) .tick{display:none}
+.prices{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.prices div{background:var(--surface-2);border-radius:14px;padding:8px 4px;text-align:center;font-size:12px;color:var(--ink-soft);font-weight:500}
+.prices div b{display:block;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+details.inc{margin-top:12px}
+details.inc summary{font-weight:600;color:var(--cta);list-style:none;padding:8px 0;cursor:pointer}
+details.inc summary::-webkit-details-marker{display:none}
+details.inc ul{margin:4px 0 0;padding-left:20px;display:grid;gap:3px}
+details.inc p{font-size:14px;color:var(--ink-soft);margin:10px 0 0}
+
+/* Champs */
+.card{background:var(--surface);border-radius:22px;padding:18px;box-shadow:var(--shadow)}
+.stack{display:grid;gap:14px}
+label.f{display:grid;gap:6px;font-weight:600}
+label.f span.hint{font-weight:600;color:var(--ink-soft);font-size:14px}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input[type=text],input[type=tel],input[type=date],select,textarea{width:100%;min-height:56px;border-radius:16px;border:2px solid var(--line);background:var(--bg);padding:12px 14px;font-size:18px}
+textarea{min-height:90px;resize:vertical}
+input:focus,textarea:focus{border-color:var(--lilac);outline:none}
+.err{border-color:var(--cta)!important}
+.stepper{display:flex;align-items:center;gap:12px}
+.stepper button{width:60px;height:60px;border-radius:50%;border:0;background:var(--rose-soft);font-size:30px;font-weight:500;line-height:1}
+.stepper output{min-width:70px;text-align:center;font-family:var(--f-display);font-size:38px;font-weight:600;font-variant-numeric:tabular-nums}
+.kidgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kid{border:3px solid var(--line);background:var(--bg);border-radius:20px;padding:12px 8px;display:grid;justify-items:center;gap:2px;min-height:96px}
+.kid b{font-family:var(--f-display);font-size:32px;font-weight:600;line-height:1}
+.kid span{font-weight:500;font-size:14px;color:var(--ink-soft)}
+.kid small{font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
+.kid.on{border-color:var(--cta);background:var(--rose-soft)}
+.note{background:var(--butter-soft);border-radius:16px;padding:12px 14px;font-size:15px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:var(--surface);border-radius:99px;padding:10px 16px;font-weight:500;min-height:48px}
+.chip.on{background:var(--lilac-soft);border-color:var(--lilac)}
+.big-choices{display:grid;gap:10px}
+.bigc{display:flex;align-items:center;gap:14px;border:2px solid var(--line);background:var(--surface);border-radius:18px;padding:14px 16px;min-height:64px;text-align:left;font-weight:500;width:100%}
+.bigc .dot{width:28px;height:28px;border-radius:50%;flex:none}
+.bigc.on{border-color:var(--cta);background:var(--rose-soft)}
+.row-opt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.row-opt:first-child{border-top:0}
+.row-opt .t{font-weight:600}
+.row-opt .p{color:var(--ink-soft);font-size:14px;font-weight:600}
+.mini{display:flex;align-items:center;gap:8px}
+.mini button{width:46px;height:46px;border-radius:50%;border:0;background:var(--peach-soft);font-size:24px;font-weight:500}
+.mini output{min-width:26px;text-align:center;font-weight:600;font-size:20px}
+.switch{width:64px;height:38px;border-radius:99px;border:0;background:var(--line);position:relative;flex:none}
+.switch::after{content:"";position:absolute;top:4px;left:4px;width:30px;height:30px;border-radius:50%;background:var(--surface);transition:left .15s}
+.switch.on{background:var(--mint)}
+.switch.on::after{left:30px}
+
+/* Activités */
+.tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:16px;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:8px}
+.tab{border:0;border-radius:18px;padding:12px 10px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;font-size:16px;opacity:.75}
+.tab.on{opacity:1;box-shadow:inset 0 0 0 3px var(--ink)}
+.tab .n{background:var(--surface);border-radius:99px;min-width:24px;height:24px;font-size:13px;display:grid;place-items:center;padding:0 6px}
+.acts{display:grid;gap:10px;margin-top:8px}
+.act{display:flex;align-items:center;gap:14px;background:var(--surface);border:2px solid transparent;border-radius:20px;padding:12px 14px;text-align:left;min-height:72px;width:100%;box-shadow:var(--shadow)}
+.act .ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:26px;flex:none}
+.act .tx{flex:1;min-width:0}
+.act .tx b{display:block;font-size:17px;line-height:1.2}
+.act .tx span{font-size:14px;color:var(--ink-soft);font-weight:500}
+.seeph{display:flex;width:fit-content;align-items:center;gap:4px;margin-top:6px;padding:5px 12px;border-radius:999px;background:var(--surface);border:1.5px solid var(--cta);color:var(--cta)!important;font-size:13px!important;font-weight:700!important;cursor:pointer}
+.act.on .seeph{background:#fff}
+#lbx{position:fixed;inset:0;z-index:1000;background:rgba(35,24,28,.94);display:flex;flex-direction:column;justify-content:center}
+#lbx[hidden]{display:none!important}
+.lb-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;color:#fff;font-size:16px}
+.lb-x{width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:22px;flex:none}
+.lb-row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.lb-row::-webkit-scrollbar{display:none}
+.lb-slide{flex:0 0 100%;scroll-snap-align:center;display:grid;place-items:center;padding:0 12px;box-sizing:border-box}
+.lb-slide img{max-width:100%;max-height:74vh;border-radius:14px;object-fit:contain}
+.lb-count{text-align:center;color:#fff;font-weight:700;margin-top:14px}
+.lb-hint{text-align:center;color:rgba(255,255,255,.7);font-size:13px;margin-top:4px}
+.act .ck{width:36px;height:36px;border-radius:50%;border:3px solid var(--line);flex:none;display:grid;place-items:center;font-weight:900;color:transparent}
+.act.on{border-color:var(--mint)}
+.act.on .ck{background:var(--mint);border-color:var(--mint);color:#fff}
+.sec-hint{font-size:15px;color:var(--ink-soft);font-weight:600;margin:10px 2px 0}
+
+/* Récap */
+.recap .line{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px dashed var(--line)}
+.recap .line:first-child{border-top:0}
+.recap .line span:first-child{min-width:0}
+.recap .line small{display:block;color:var(--ink-soft);font-weight:600}
+.recap .line b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.recap .tot{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;padding-top:12px;border-top:3px solid var(--ink);font-family:var(--f-display);font-size:24px;font-weight:600}
+.recap .dep{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-weight:600;color:var(--cta)}
+.recap .dep span:last-child{white-space:nowrap}
+.howto{margin:0;padding-left:22px;display:grid;gap:8px;font-weight:600}
+.howto li::marker{color:var(--cta);font-weight:600}
+.howcard{background:var(--butter-soft);box-shadow:none}
+.who{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:16px}
+.who dt{color:var(--ink-soft);font-weight:500}
+.who dd{margin:0;font-weight:500;min-width:0;overflow-wrap:anywhere}
+.conds{font-size:14px;color:var(--ink-soft);display:grid;gap:5px;padding-left:18px;margin:8px 0 0}
+.accept{display:flex;gap:12px;align-items:flex-start;font-weight:500;margin-top:14px}
+.accept input{width:28px;height:28px;flex:none;accent-color:var(--cta);margin:0}
+.editlink{border:0;background:none;color:var(--cta);font-weight:600;padding:4px 0}
+.h2row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:26px;margin-bottom:10px}
+.h2row h2{margin:0}
+
+/* Barre du bas */
+.bottom{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);box-shadow:0 -6px 24px rgba(120,70,80,.14);border-radius:24px 24px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
+.bottom .wrap{display:flex;align-items:center;gap:8px;padding-block:12px}
+/* Sur Netlify, un badge est ajouté en bas à droite : on lui laisse une bande libre sous les boutons */
+.hosted .bottom .wrap{padding-block:12px 78px}
+.hosted main{padding-bottom:220px}
+.bottom .sum{flex:1;min-width:0}
+.bottom .sum small{display:block;color:var(--ink-soft);font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bottom .sum b{font-family:var(--f-display);font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn{border:0;border-radius:20px;min-height:62px;padding:0 24px;font-weight:600;font-size:18px;background:var(--cta);color:var(--cta-ink);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.ghost{background:var(--surface-2);color:var(--ink)}
+.btn.back{width:62px;padding:0;background:var(--surface-2);color:var(--ink);font-size:34px;flex:none}
+.btn{text-decoration:none}
+.btn.wa{background:var(--wa);color:#fff;width:100%}
+.btn.full{width:100%}
+.msg{margin-top:12px;color:var(--cta);font-weight:600}
+
+/* Confirmation */
+.done-hero{text-align:center;padding-top:24px}
+.done-hero .big{font-size:64px}
+.ref{display:inline-block;margin-top:10px;background:var(--lilac-soft);border-radius:99px;padding:6px 16px;font-weight:600;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.contacts{display:grid;gap:8px;margin-top:12px}
+.contacts div{display:flex;justify-content:space-between;gap:10px;background:var(--surface-2);border-radius:14px;padding:12px 14px;font-weight:600}
+.contacts span{user-select:all}
+.social{display:flex;gap:10px}
+.soc{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;text-decoration:none}
+.soc.ig{background:linear-gradient(45deg,#f6b07e,#e0607e 50%,#b49ae0)}
+.soc.wa{background:var(--wa)}
+.socrow{display:flex;justify-content:center;gap:12px;margin-bottom:14px}
+.socrow a{display:inline-flex;align-items:center;gap:8px;border-radius:99px;padding:10px 16px;color:#fff;font-weight:600;text-decoration:none;font-size:15px}
+.socrow a.ig{background:linear-gradient(45deg,#f6b07e,#e0607e 50%,#b49ae0)}
+.socrow a.wa{background:var(--wa)}
+footer{color:var(--ink-soft);font-size:13px;text-align:center;padding-block:30px 10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (min-width:700px){h1{font-size:36px}}
+
+/* Mise en page douce et aérée */
+body{line-height:1.6;letter-spacing:.01em;font-variant-numeric:lining-nums}
+.wrap{max-width:600px}
+.top{background:var(--surface)}
+.top .wrap{padding-block:16px 14px}
+.brand small{font-family:var(--f-body);letter-spacing:.32em;font-size:10px;font-weight:500}
+.steps{padding-block:18px 6px}
+.steps .bar{height:3px}
+.steps .lbl{text-transform:uppercase;letter-spacing:.12em;font-size:10px;font-weight:500}
+h1{font-size:38px;font-weight:500;line-height:1.08;margin-top:26px;letter-spacing:-.01em}
+h2{font-size:26px;font-weight:500;margin-top:38px;margin-bottom:14px}
+.acc{font-style:italic;color:var(--cta)}
+.lead{font-size:16px;line-height:1.65;margin-top:10px}
+.card{border:1px solid var(--line);border-radius:20px;padding:20px}
+.pack{border:1px solid var(--line);border-radius:22px}
+.pack.sel{border:2px solid var(--cta)}
+.pack .body{padding:20px 20px 20px}
+.pack .nm{font-size:32px;font-weight:500}
+.pack .from b{font-size:24px;font-weight:600}
+.pack .tag{font-weight:500;letter-spacing:.04em}
+.custom-card{border:1px solid var(--line)}
+.prices div{background:var(--bg)}
+.prices div b{font-weight:500}
+details.inc summary{letter-spacing:.04em}
+label.f{font-weight:500;letter-spacing:.01em}
+input[type=text],input[type=tel],input[type=date],select,textarea{background:var(--surface);border:1.5px solid var(--line);font-size:17px}
+.stepper button,.mini button{background:var(--rose-soft);font-weight:400}
+.stepper output,.kid b{font-weight:500}
+.kid{background:var(--surface);border:1.5px solid var(--line)}
+.kid.on{border:2px solid var(--cta);background:var(--rose-soft)}
+.note{background:var(--butter-soft);font-weight:400}
+.chip{border:1.5px solid var(--line);font-weight:500}
+.chip.on{background:var(--rose-soft);border-color:var(--cta)}
+.bigc{border:1.5px solid var(--line);font-weight:500}
+.bigc.on{border:2px solid var(--cta)}
+.tab{background:var(--surface)!important;border:1.5px solid var(--line);opacity:1;font-weight:500}
+.tab.on{box-shadow:none;border:2px solid var(--cta);background:var(--rose-soft)!important}
+.tabs{background:var(--bg)}
+.act{box-shadow:none;border:1.5px solid var(--line)}
+.act.on{border:2px solid var(--mint);background:var(--mint-soft)}
+.act .tx b{font-weight:500}
+.recap .tot{font-size:28px;font-weight:600;border-top:1px solid var(--ink)}
+.bottom{box-shadow:0 -8px 30px rgba(120,80,70,.10);border-top:1px solid var(--line)}
+.bottom .sum b{font-size:30px;font-weight:600}
+.btn{font-weight:500;letter-spacing:.08em;text-transform:uppercase;font-size:15px;border-radius:16px}
+.btn.back{text-transform:none;letter-spacing:0;font-size:30px}
+.btn.back{width:auto;padding:0 10px;font-size:15px;font-weight:800;background:#5b6b8c;color:#fff}
+.howcard{background:var(--surface-2)}
+.ref{background:var(--rose-soft);font-weight:500}
+.done-hero .big{font-size:52px}
+.pack .ph{aspect-ratio:auto;height:auto;object-fit:contain}
+.brand .slogan{font-family:var(--f-display);font-style:italic;font-size:17px;color:var(--cta);margin-top:6px;letter-spacing:.01em}
+/* Chiffres en Jost : lisibles, alignés */
+.bottom .sum b,.recap .tot span:last-child,.kid b,.stepper output,.pack .from b,.mini output{font-family:var(--f-body);font-weight:500;font-variant-numeric:lining-nums tabular-nums}
+.bottom .sum b{font-size:26px}.kid b{font-size:28px}.stepper output{font-size:34px}.pack .from b{font-size:19px}.recap .tot span:last-child{font-size:22px}
+
+/* Retour à la police d'origine, textes plus petits, sélections bien visibles */
+body{font-size:16px;line-height:1.55;letter-spacing:0}
+h1{font-size:27px;font-weight:600;line-height:1.2;margin-top:24px;letter-spacing:.01em}
+h2{font-size:19px;font-weight:600;margin-top:32px;margin-bottom:12px;letter-spacing:.02em}
+.lead{font-size:15px;margin-top:8px}
+.acc{font-style:normal;color:var(--cta)}
+.brand .slogan{font-family:var(--f-body);font-style:italic;font-size:13px;font-weight:500}
+.pack .nm{font-size:23px;font-weight:600}
+.pack .from b{font-size:18px}
+.bottom .sum b,.recap .tot span:last-child,.kid b,.stepper output,.pack .from b,.mini output{font-family:var(--f-display);font-weight:600}
+.bottom .sum b{font-size:22px}.kid b{font-size:26px}.stepper output{font-size:32px}.recap .tot{font-size:22px}.recap .tot span:last-child{font-size:20px}
+.btn{text-transform:none;letter-spacing:.02em;font-size:17px;font-weight:600;font-family:var(--f-display)}
+label.f{font-size:15px}
+input[type=text],input[type=tel],input[type=date],select,textarea{font-size:16px;min-height:52px}
+.act .tx b{font-size:16px}
+.steps .lbl{font-size:10px}
+/* État choisi : couleur pleine, bien visible */
+.chip.on,.bigc.on,.kid.on,.tab.on{background:var(--cta)!important;border-color:var(--cta)!important;color:#fff}
+.kid.on span,.kid.on small,.kid.on b{color:#fff}
+.act.on{background:var(--cta);border-color:var(--cta);color:#fff}
+.act.on .tx span{color:#fff}
+.act.on .ic{background:rgba(255,255,255,.9)!important}
+.act.on .ck{background:#fff;border-color:#fff;color:var(--cta)}
+.tab.on .n{color:var(--cta)}
+.pack.sel{border:3px solid var(--cta);box-shadow:0 0 0 4px var(--rose-soft),var(--shadow)}
+.pack.sel .tick{background:var(--cta);color:#fff}
+.switch.on{background:var(--cta)}
+button:active,.btn:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){button:active,.btn:active{transform:none}}
+.prices{grid-template-columns:repeat(2,1fr)!important;gap:8px!important}
+.prices div{font-size:12px;padding:10px 6px}
+.prices div b{font-size:16px;white-space:nowrap;font-weight:600;color:var(--ink)}
+.prices div small{display:block;font-size:11px;font-weight:500;color:var(--ink-soft)}
+/* Carrousel photos des formules */
+.car-wrap{position:relative}
+.car{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.car::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:start;position:relative;aspect-ratio:4/3;max-width:100%;background:var(--surface-2);cursor:pointer}
+.zoom{position:absolute;right:8px;top:46px;z-index:2;background:rgba(255,255,255,.85);color:var(--cta);font-weight:700;font-size:12px;padding:3px 9px;border-radius:999px;box-shadow:var(--shadow);cursor:pointer}
+.arr{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.95);color:var(--cta);font-size:32px;font-weight:700;line-height:1;padding-bottom:4px;box-sizing:border-box;box-shadow:0 2px 10px rgba(0,0,0,.25);cursor:pointer;user-select:none}
+.arr.l{left:8px}.arr.r{right:8px}
+.lb-wrap{position:relative}
+.lb-wrap .arr{width:56px;height:56px;font-size:40px;top:auto;bottom:-78px;transform:none}
+.lb-wrap .arr.l{left:24px}.lb-wrap .arr.r{right:24px}
+.slide img{width:100%;height:100%;object-fit:contain;display:block}
+.ph-empty{width:100%;height:100%;display:grid;place-content:center;justify-items:center;gap:4px;text-align:center;color:var(--ink)}
+.ph-empty span{font-size:40px}.ph-empty b{font-family:var(--f-display);font-size:18px;font-weight:600}.ph-empty small{color:var(--ink-soft)}
+.slabel{position:absolute;left:10px;bottom:10px;background:rgba(255,253,251,.92);color:var(--ink);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:600}
+.dots{position:absolute;right:12px;bottom:14px;display:flex;gap:5px}
+.dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.7);box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.dots i.on{background:var(--cta)}
+.pack-pick{all:unset;display:block;cursor:pointer;width:100%;box-sizing:border-box}
+.pack-pick:focus-visible{outline:3px solid var(--lilac);outline-offset:-3px}
+.choose{display:block;margin-top:14px;text-align:center;background:var(--cta);color:#fff;border-radius:16px;padding:16px 10px;font-size:18px;font-weight:700;font-family:var(--f-display);box-shadow:0 4px 12px rgba(181,103,122,.35)}
+.pack.sel .choose{background:var(--cta);color:#fff}
+/* Rubriques « ce qui est inclus » */
+.rubs{display:grid;gap:10px;margin-top:6px}
+.rub{border-radius:16px;padding:12px 14px}
+.rub h4{margin:0 0 6px;font-family:var(--f-display);font-weight:600;font-size:16px}
+.rub ul{margin:0;padding-left:18px;display:grid;gap:3px;font-size:15px}
+.rub .qty{white-space:nowrap;color:var(--cta);font-weight:600}
+.rubnote{margin:8px 0 0!important;font-size:13px!important;color:var(--ink-soft)}
+/* Tables */
+.shapes{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 0 10px}
+.shape{display:flex;align-items:center;gap:10px;justify-content:center;border:1.5px solid var(--line);background:var(--surface);border-radius:16px;min-height:56px;font-weight:600}
+.shape.on{background:var(--cta);border-color:var(--cta);color:#fff}
+.sh{display:inline-block;flex:none;background:var(--surface-2);border:2px solid currentColor}
+.sh-cyl{width:18px;height:24px;border-radius:9px/4px}
+.sh-cube{width:20px;height:20px;border-radius:3px}
+.sh.big.sh-cyl{width:46px;height:64px;border-radius:23px/9px}
+.sh.big.sh-cube{width:56px;height:56px;border-radius:6px}
+.tables-card{display:grid;gap:12px}
+.tables-ill{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tables-ill div{display:grid;justify-items:center;align-content:end;gap:8px;background:var(--bg);border-radius:14px;padding:14px;font-weight:600;color:var(--ink-soft);min-height:110px}
+.incl{background:var(--mint-soft);border-radius:99px;padding:6px 12px;font-weight:600;font-size:14px;white-space:nowrap}
+.ainfo{display:block;font-style:normal;font-size:13px;color:var(--cta);font-weight:600;margin-top:2px}
+.act.on .ainfo{color:#fff}
+.bigc small{font-weight:500;color:var(--ink-soft)}
+.bigc.on small{color:#fff}
+.install{background:var(--rose-soft);border-bottom:1px solid var(--line)}
+.install-in{display:flex;align-items:center;gap:10px;padding-block:10px}
+.install-in img{border-radius:10px;flex:none}
+.install-tx{flex:1;min-width:0;display:grid;line-height:1.25}
+.install-tx b{font-family:var(--f-display);font-weight:600}
+.install-tx span{font-size:13px;color:var(--ink-soft)}
+.install-btn{min-height:44px;padding:0 16px;font-size:15px;width:auto}
+.install-x{border:0;background:none;font-size:24px;color:var(--ink-soft);width:36px;height:44px;flex:none}
+.install-help{padding-block:0 12px;font-size:14px}
+.kbd{display:inline-block;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:0 6px}
+.rule{background:var(--butter-soft);border:1.5px solid var(--butter);border-radius:16px;padding:12px 14px;margin-top:10px}
+.rule h4{margin:0 0 6px;font-family:var(--f-display);font-weight:600;font-size:16px}
+.rule ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:14.5px}
+.rule b{font-weight:600}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><span class="script">Bohemia Events</span><span class="slogan">Là où les idées prennent vie</span></div>
+    <div class="social"><a class="soc ig" href="https://www.instagram.com/bohemiabirthdays/" target="_blank" rel="noopener" id="igLink" aria-label="Instagram Bohemia Birthdays"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.3" fill="currentColor"/></svg></a><a class="soc wa" href="https://wa.me/212660408272" target="_blank" rel="noopener" aria-label="WhatsApp Bohemia Events"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg></a></div>
+  </div>
+</header>
+
+<div class="install" id="installBar" hidden>
+  <div class="wrap install-in">
+    <img src="icons/icon-192.png" alt="" width="40" height="40">
+    <div class="install-tx"><b>Installez l'appli</b><span>Gratuit, en un geste</span></div>
+    <button type="button" class="btn install-btn" id="installBtn">Installer</button>
+    <button type="button" class="install-x" id="installX" aria-label="Fermer">×</button>
+  </div>
+  <div class="wrap install-help" id="installHelp" hidden></div>
+</div>
+<main class="wrap">
+  <div class="toolbar" id="toolbar" hidden>
+    <button type="button" class="tb tb-back" id="backTop">← Retour</button>
+    <button type="button" class="tb tb-home" id="homeBtn">🏠 Accueil</button>
+    <button type="button" class="tb tb-reset" id="resetBtn">↺ Recommencer</button>
+  </div>
+  <nav class="steps" id="steps" aria-label="Étapes"></nav>
+  <div id="view"></div>
+  <footer><div class="socrow"><a class="ig" href="https://www.instagram.com/bohemiabirthdays/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.3" fill="currentColor"/></svg>Bohemia Birthdays</a><a class="wa" href="https://wa.me/212660408272" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg>WhatsApp</a></div>Prix en dirhams (DH). Les prix des formules sont fixes, une avance de 50 % réserve la date.</footer>
+</main>
+
+<div class="bottom" id="bottom">
+  <div class="wrap">
+    <button class="btn back" id="backBtn" aria-label="Étape précédente">‹ Retour</button>
+    <div class="sum"><small id="sumLbl">Total estimé</small><b id="sumVal">0 DH</b></div>
+    <button class="btn" id="nextBtn">Continuer</button>
+  </div>
+</div>
+
+<script>
+const WA_NUMBER = "212660408272";
+
+const PACKS = [
+  {id:"sparkle", name:"Simple Sparkle", soft:"var(--lilac-soft)", prices:{10:6400,15:7200,20:7990},
+   decor:["1 backdrop imprimé sur forex + 1 figurine","Prénom personnalisé","Arche de ballons sur un côté, aux couleurs du thème","Welcome board (pancarte + chevalet)"],
+   tables:["2 tables à gâteau, cylindriques ou cubiques","1 support à gâteau"],
+   cake:"Cake design à thème, bougie + flamme", sweets:["Pop cakes","Sablés"], stage:{size:"2 m × 1 m",price:800}},
+  {id:"midway", name:"Happy Midway", soft:"var(--butter-soft)", prices:{10:8750,15:9700,20:10700},
+   decor:["2 backdrops imprimés sur forex + 2 figurines","Prénom personnalisé","Arche de ballons sur deux côtés, aux couleurs du thème","Welcome board (pancarte + chevalet)"],
+   tables:["2 à 3 tables à gâteau, cylindriques ou cubiques","2 à 3 supports à gâteau"],
+   cake:"Cake design à thème, bougies + flammes", sweets:["Pop cakes","Sablés","Cupcakes"], stage:{size:"2 m × 4 m",price:1300}},
+  {id:"prestige", name:"Prestige Birthday", soft:"var(--peach-soft)", prices:{10:11600,15:12850,20:14050},
+   decor:["3 backdrops ou plus + 3 à 4 figurines","Prénom personnalisé en 3D","Arche de ballons sur deux côtés, aux couleurs du thème","Photobox 80 × 60 cm à thème","Chiffre géant lumineux","Welcome board (pancarte + chevalet)"],
+   tables:["3 à 4 tables à gâteau, cylindriques ou cubiques","3 à 4 supports à gâteau"],
+   cake:"Cake design à thème, bougies + flammes + big topper", sweets:["Pop cakes","Sablés","Cupcakes","Magnums"], stage:{size:"2 m × 6 m",price:2000}, digitIncluded:true}
+];
+/* Pack papeterie personnalisé : le même pour toutes les formules, 1 par enfant */
+const PAPETERIE = ["Assiette","Gobelet","Set de couverts","Boîte surprise 3D","Boîte à pop-corn","Petite bouteille d'eau personnalisée (ou sticker de bouteille)","Mini topper cake"];
+/* Photos du carrousel : décor, gâteau et douceurs, papeterie. Laisser "" tant que la photo n'est pas prête. */
+const ACT_PHOTOS = {toboggan:["images/activites/gblanc3.jpg","images/activites/gblanc4.jpg"],basket:["images/activites/basket1.jpg"],tramp:["images/activites/tramp1.jpg"],chateau:["images/activites/gblanc1.jpg","images/activites/chateau1.jpg","images/activites/gblanc2.jpg"],parcours:["images/activites/parcoursG.jpg"],tobcoul:["images/activites/parcours1.jpg","images/activites/parcours2.jpg"],perlage:["images/activites/perlage1.jpg"],recyc:["images/activites/recyc1.jpg"],diy:["images/activites/diy1.jpg","images/activites/diy2.jpg"],pacry:["images/activites/pacry1.jpg"],peau:["images/activites/peau1.jpg"],pbtable:["images/activites/pboard1.jpg"],pbmur:["images/activites/pboard2.jpg"],bhouse:["images/activites/bhouse1.jpg","images/activites/bhouse2.jpg"],tir:["images/activites/tir1.jpg"],mascot:["images/activites/mascot1.jpg","images/activites/mascot2.jpg","images/activites/mascot3.jpg","images/activites/mascot4.jpg","images/activites/mascot5.jpg","images/activites/mascot6.jpg","images/activites/mascot7.jpg","images/activites/mascot8.jpg","images/activites/mascot9.jpg","images/activites/mascot10.jpg","images/activites/mascot11.jpg"],noel:["images/activites/noel3.jpg"],noelch:["images/activites/noel1.jpg"],jongl:["images/activites/jongl1.jpg","images/activites/noel2.jpg"],percu:["images/activites/percu1.jpg"],spider:["images/activites/spider1.jpg"],giant:["images/activites/giant1.jpg","images/activites/giant2.jpg"],magic:["images/activites/magic1.jpg"],jdance:["images/activites/jdance1.jpg"],karaoke:["images/activites/karaoke1.jpg"],bubble:["images/activites/bubble1.jpg"],makeup:["images/activites/makeup1.jpg"],dj:["images/activites/dj1.jpg"],clown:["images/activites/clown1.jpg"],pinv:["images/activites/pinata1.jpg","images/activites/pinata2.jpg"],batman:["images/activites/batman1.jpg"]};
+const PHOTOS = {
+  sparkle:{setup:"images/activites/pk_sparkle_setup.jpg", cake:"images/activites/pk_sparkle_cake.jpg", paper:"images/activites/pk_paper.jpg"},
+  midway:{setup:"images/activites/pk_midway_setup.jpg", cake:"images/activites/pk_midway_cake.jpg", paper:"images/activites/pk_paper.jpg"},
+  prestige:{setup:"images/activites/pk_prestige_setup.jpg", cake:"images/activites/pk_prestige_cake.jpg", paper:"images/activites/pk_paper.jpg"}
+};
+for(const k in PHOTOS) ACT_PHOTOS["pk_"+k]=[PHOTOS[k].setup,PHOTOS[k].cake,PHOTOS[k].paper].filter(Boolean);
+const cakeSize=n=>n<=10?"1 niveau":n<=15?"1 niveau, plus haut":"2 niveaux";
+
+const EXTRA_DISCOUNT = 0.20; // au-delà de 20 enfants : prix moyen (prix 20 ÷ 20) moins 20 %, arrondi à 5 DH
+PACKS.forEach(p=>{p.extra=Math.round(p.prices[20]/20*(1-EXTRA_DISCOUNT)/5)*5;});
+const num=n=>n.toLocaleString("fr-FR").replace(/\u202f|\u00a0/g," ");
+
+const CATS = [
+  {id:"anim", name:"Animation", ic:"🎤", soft:"var(--rose-soft)", hint:"Prix fixe pour la fête."},
+  {id:"gonf", name:"Gonflables", ic:"🏰", soft:"var(--sky-soft)", hint:"Prix fixe pour la fête."},
+  {id:"stand", name:"Stands", ic:"🍿", soft:"var(--lilac-soft)", hint:"Prix pour 20 personnes minimum, puis un supplément par personne."},
+  {id:"atel", name:"Ateliers", ic:"🎨", soft:"var(--mint-soft)", hint:"Prix par enfant."}
+];
+const ACTS = [
+  ["anim","dj","Dj sonorisation + animateur (FR/EN)","🎧",3000],
+  ["anim","magic","Magicien","🎩",1100],
+  ["anim","makeup","Maquilleuse pro","🎨",850],
+  ["anim","jdance","Just Dance","🎵",800],
+  ["anim","karaoke","Karaoké","🎤",800],
+  ["anim","mascot","Mascottes","🧸",900,"à partir de"],
+  ["anim","giant","Homme géant","🎪",1500],
+  ["anim","jongl","Jongleurs (3 personnes)","🤹",3500],
+  ["anim","noel","Père Noël","🎅",1200],
+  ["anim","noelch","Père Noël avec sa chaise","🎅",1600],
+  ["anim","clown","Clown","🤡",850],
+  ["anim","percu","Groupe percussion","🥁",3000],
+  ["anim","spider","Spider-Man show","🕷️",1000],
+  ["anim","batman","Batman","🦇",900],
+  ["anim","bubble","Spectacle bulles","🫧",2300],
+  ["anim","pinv","Piñata 50 cm avec bâtonnet","🪅",400],
+  ["gonf","chateau","Château gonflable blanc ou rose","🏰",2000],
+  ["gonf","toboggan","Château gonflable blanc avec toboggan","🏰",2500],
+  ["gonf","parcours","Gonflable parcours 5 m × 3 m","🧗",1500],
+  ["gonf","tobcoul","Gonflable toboggan couleur","🛝",1500],
+  ["gonf","bhouse","Bubble House","🫧",2000],
+  ["gonf","gballon","Déco ballons sur le gonflable","🎈",500],
+  ["gonf","tir","Tir au but","⚽",1000],
+  ["gonf","basket","Basket-ball","🏀",950],
+  ["gonf","tramp","Trampoline 1,80 m de diamètre","🤸",1200],
+  ["stand","popcorn","Stand pop-corn","🍿",1100,null,50],
+  ["stand","barbe","Stand barbe à papa","🍭",1100,null,50],
+  ["stand","crepe","Stand crêpe Nutella","🥞",2000,null,80],
+  ["stand","gaufre","Stand gaufres","🧇",2000,null,80],
+  ["stand","wok","Stand wok","🥡",2000,null,100],
+  ["stand","burger","Stand burger","🍔",2700,null,135],
+  ["stand","chawarma","Stand chawarma","🌯",2400,null,120],
+  ["stand","grill","Stand grillade","🍢",3400,null,170],
+  ["stand","sushi","Stand sushi","🍣",3200,null,160],
+  ["stand","poke","Stand poké","🥗",3400,null,170],
+  ["stand","fromage","Stand fromagerie","🧀",3500,null,170],
+  ["stand","tiramisu","Stand tiramisu","🍰",3400,null,170],
+  ["stand","glace","Stand glace","🍦",3500,null,175],
+  ["atel","peau","Peinture à l'eau sur papier","🖌️",150],
+  ["atel","pacry","Peinture acrylique sur toile","🎨",250],
+  ["atel","perlage","Perlage","📿",200],
+  ["atel","recyc","Recyclage","♻️",180],
+  ["atel","diy","Atelier DIY : casquette ou tote bag (au choix)","🧢",300],
+  ["atel","pbtable","Painting board sur table","🖍️",1500],
+  ["atel","pbmur","Painting board sur tableau 1,20 m × 1,60 m","🖼️",1500]
+].map(a=>({cat:a[0],id:a[1],name:a[2],ic:a[3],price:a[4],from:a[5]||null,perPers:a[6]||0}));
+/* Durée / passages des animations */
+const ANIM_INFO = {dj:"DJ et animateur toute la fête · chorégraphies, danses, tir à la corde, saut en sac, chaises musicales", magic:"1 show de 20 à 30 min", spider:"Show de 20 à 30 min · 2 passages", makeup:"Toute la fête · elle apporte sa table et son maquillage", jdance:"Toute la fête · écran de projection fourni", karaoke:"Toute la fête · écran de projection et micro fournis", mascot:"Présente 3 h · vous choisissez la mascotte", batman:"Présent 3 h", percu:"2 passages de 15 min", giant:"Présent 2 h", clown:"Toute la fête", jongl:"2 spectacles de 15 min", noel:"Présent 3 h", noelch:"Présent 3 h · avec sa chaise pour les photos", pinv:"Livrée vide, sans remplissage"};
+/* Stands servis à 1,5 portion par personne (20 pers. = 30 portions) */
+const STAND_X15 = {popcorn:"cornets de pop-corn servis", barbe:"barbes à papa servies", crepe:"crêpes servies", gaufre:"gaufres servies", chawarma:"chawarmas servis"};
+const SEAT_HIGH = 1200; // table en S + chaises Napoléon blanches pour les ateliers, par groupe de 10 enfants
+const TABLE_SHAPES = ["Cylindrique","Cubique"];
+ACTS.forEach(a=>{
+  if(a.cat==="anim") a.info = a.id in ANIM_INFO ? ANIM_INFO[a.id] : "1 passage";
+});
+function actInfo(a){
+  if(a.cat==="anim") return a.info;
+  if(a.cat==="stand"){ const n=Math.max(20,S.people); return STAND_X15[a.id]?`${Math.round(n*1.5)} ${STAND_X15[a.id]} pour ${n} pers.`:`1 portion par personne (${n})`; }
+  if(a.id==="gballon") return "Supplément : ballons aux couleurs du thème sur le gonflable choisi";
+  if(a.id==="pbtable"||a.id==="pbmur") return `Grand dessin à colorier, feutres et animatrice (${groups10()}) inclus`;
+  if(a.cat==="atel") return `Fournitures, animatrice (${groups10()}) et tables basses avec coussins dans le thème inclus`;
+  return "";
+}
+const groups10=()=>Math.ceil(S.kids/10);
+
+const THEMES = ["Arc-en-ciel","Ourson","Licorne","Princesse","Papillons","Super-héros","Safari","Football","Sirène","Espace"];
+const FILLINGS = [["fruits","Fruits rouges","var(--rose)"],["caramel","Caramel beurre salé","var(--peach)"],["praline","Chocolat amande praliné","#8a5a44"]];
+const HOURS = Array.from({length:15},(_,i)=>i+9); // 9h à 23h
+const hh=h=>h?`${h}h`:"";
+const INCL_HOURS = 4, EXTRA_HOUR = 350; // un anniversaire dure 4 h ; chaque heure en plus 350 DH
+const extraHours=()=>(S.tStart&&S.tEnd&&+S.tEnd>+S.tStart)?Math.max(0,+S.tEnd-+S.tStart-INCL_HOURS):0;
+const hourHint=()=>{const x=extraHours(); return x?`${x} heure${x>1?"s":""} en plus : ${fmt(x*EXTRA_HOUR)}`:"";};
+const STEP_NAMES = ["Formule","Enfants","Activités","Date","Récap"];
+
+const blank = ()=>({mode:"",step:0,pack:null,kids:15,child:"",age:"",theme:"",filling:"",xTables:0,tableShape:"Cylindrique",xStands:0,stage:false,digits:0,seat:"basse",birth:"",custom:false,cKids:"",structure:"",details:"",acts:{},mascotName:"",people:20,peopleTouched:false,date:"",tStart:"",tEnd:"",city:"Casablanca",outside:false,place:"",parent:"",phone:"",notes:"",accept:false,cat:"anim",sent:null});
+let S = blank();
+try{ const d=JSON.parse(localStorage.getItem("bb-draft")||"null"); if(d&&typeof d==="object"){ S=Object.assign(blank(),d,{sent:null}); if(d.mode===undefined) S.mode=d.step>0?"full":""; } }catch(e){}
+let resumeOffer=null;
+if(S.pack||Object.keys(S.acts||{}).length||S.custom){ resumeOffer={mode:S.mode||"full",step:S.step,custom:S.custom}; }
+S.mode=""; S.custom=false;
+if(S.kids<=20 && ![10,15,20].includes(S.kids)) S.kids=S.kids<=10?10:S.kids<=15?15:20;
+const frDate=d=>d?new Date(d+"T12:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"}):"";
+function ageAt(){ if(!S.birth) return null; const b=new Date(S.birth+"T12:00"), r=S.date?new Date(S.date+"T12:00"):new Date(); let a=r.getFullYear()-b.getFullYear(); if(r.getMonth()<b.getMonth()||(r.getMonth()===b.getMonth()&&r.getDate()<b.getDate())) a--;
+  if(S.date){ const y=(r-b)/(365.25*864e5); a=Math.round(y); } // fête avant ou après l'anniversaire : âge de l'anniversaire le plus proche
+  return a>=0&&a<120?a:null; }
+function ageHint(){ const a=ageAt(); if(a===null) return "Pour calculer l'âge fêté automatiquement."; return S.date?`${S.child||"L'enfant"} fêtera ses ${a} ans le jour de la fête.`:`${S.child||"L'enfant"} a ${a} an${a>1?"s":""} aujourd'hui.`; }
+const save=()=>{try{localStorage.setItem("bb-draft",JSON.stringify(S))}catch(e){}};
+
+const fmt=n=>n.toLocaleString("fr-FR").replace(/ | /g," ")+" DH";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const packOf=()=>PACKS.find(p=>p.id===S.pack);
+function packPrice(p,n){ if(n<=10) return p.prices[10]; if(n<=15) return p.prices[15]; if(n<=20) return p.prices[20]; return p.prices[20]+Math.round((n-20)*p.extra); }
+function tierLabel(p,n){ if(n<=10) return "Tarif 10 enfants"; if(n<=15) return "Tarif 15 enfants"; if(n<=20) return "Tarif 20 enfants"; return `Tarif 20 enfants + ${n-20} × ${fmt(p.extra)}`; }
+const FLAT=a=>a.id==="pbtable"||a.id==="pbmur";
+function actPrice(a){ if(a.price==null) return 0; if(FLAT(a)) return a.price; if(a.cat==="atel") return a.price*S.kids; if(a.cat==="stand") return a.price+Math.max(0,S.people-20)*a.perPers; return a.price; }
+function actDetail(a){ if(a.price==null) return "Prix à confirmer avec le commercial"; if(FLAT(a)) return "Location du tableau"; if(a.cat==="atel") return `${a.price} DH × ${S.kids} enfants`; if(a.cat==="stand") return S.people>20?`${fmt(a.price)} + ${S.people-20} pers. × ${a.perPers} DH`:`${fmt(a.price)} (jusqu'à 20 pers.)`; return a.from?"à partir de":""; }
+
+function lines(){
+  const L=[]; const p=packOf();
+  if(p){ L.push({t:`Formule ${p.name}`,d:`${S.kids} enfants · ${tierLabel(p,S.kids)}`,v:packPrice(p,S.kids)}); }
+  if(extraHours()) L.push({t:`Heures en plus × ${extraHours()}`,d:`Au-delà de ${INCL_HOURS} h · ${fmt(EXTRA_HOUR)} l'heure`,v:extraHours()*EXTRA_HOUR});
+  if(S.xTables) L.push({t:`Table extra ${S.tableShape.toLowerCase()} × ${S.xTables}`,d:"200 DH l'unité",v:S.xTables*200});
+  if(S.xStands) L.push({t:`Support à gâteau extra × ${S.xStands}`,d:"50 DH l'unité, en location",v:S.xStands*50});
+  if(S.stage&&p) L.push({t:`Estrade ${p.stage.size}`,d:"10 cm de haut, moquette couleur du thème",v:p.stage.price});
+  if(S.digits&&p&&!p.digitIncluded) L.push({t:`Chiffre géant lumineux (${S.digits} chiffre${S.digits>1?"s":""})`,d:"400 DH par chiffre",v:S.digits*400});
+  ACTS.filter(a=>S.acts[a.id]).forEach(a=>L.push({t:a.id==="mascot"&&S.mascotName.trim()?`Mascotte : ${S.mascotName.trim()}`:a.name,d:[actDetail(a),actInfo(a)].filter(Boolean).join(" · "),v:actPrice(a),q:a.price==null}));
+  if(S.seat==="haute" && ACTS.some(a=>a.cat==="atel"&&S.acts[a.id])) L.push({t:`Table en S (serpentin) et chaises Napoléon blanches pour les ateliers × ${groups10()}`,d:`${fmt(SEAT_HIGH)} par groupe de 10 enfants`,v:groups10()*SEAT_HIGH});
+  return L;
+}
+const total=()=>lines().reduce((s,l)=>s+l.v,0);
+
+/* Rendu */
+const $=id=>document.getElementById(id);
+function renderSteps(){
+  const F=flow(), cur=F.indexOf(S.step);
+  $("steps").innerHTML=F.map((i,k)=>`<button type="button" class="${k<cur?"done":""} ${k===cur?"on":""}" ${k>cur||S.sent?"disabled":""} data-go="${i}"><span class="bar"></span><span class="lbl">${stepName(i)}</span></button>`).join("");
+}
+function rb(t){return `<em class="acc">${esc(t)}</em>`;}
+
+const SLIDES=[["setup","Le décor","🎈"],["cake","Gâteau et douceurs","🎂"],["paper","Papeterie personnalisée","🎁"]];
+function carousel(p){
+  return `<div class="car-wrap"><div class="car" data-car>${SLIDES.map(([k,label,ic])=>{const src=PHOTOS[p.id][k];
+    return `<div class="slide">${src?`<img src="${src}" alt="${label} · ${p.name}" loading="lazy">`:`<div class="ph-empty" style="background:${p.soft}"><span aria-hidden="true">${ic}</span><b>${label}</b><small>Photo bientôt disponible</small></div>`}<span class="slabel">${label}</span></div>`}).join("")}</div>
+   <span class="arr l" role="button" tabindex="0" data-arr="-1" aria-label="Photo précédente">‹</span><span class="arr r" role="button" tabindex="0" data-arr="1" aria-label="Photo suivante">›</span>
+   <span class="themeban">🎨 Thème au choix, à personnaliser</span>
+   <span class="zoom" role="button" tabindex="0" data-photo="pk_${p.id}">🔍 Agrandir</span>
+   <div class="dots" aria-hidden="true">${SLIDES.map((s,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div></div>`;
+}
+function incHTML(p,n){
+  const q=n?`× ${n}`:"1 par enfant";
+  const li=a=>a.map(x=>`<li>${x}</li>`).join("");
+  return `<div class="rubs">
+   <div class="rub" style="background:var(--rose-soft)"><h4>🎈 Le décor</h4><ul>${li(p.decor)}</ul></div>
+   <div class="rub" style="background:var(--mint-soft)"><h4>🪑 Les tables</h4><ul>${li(p.tables)}</ul><p class="rubnote">Tables de présentation, pas des tables basses.</p></div>
+   <div class="rub" style="background:var(--butter-soft)"><h4>🎂 Gâteau et douceurs</h4><ul><li>${p.cake}<b class="qty">${n?" · gâteau "+cakeSize(n):" · 1 ou 2 niveaux selon le nombre d'enfants"}</b></li>${p.sweets.map(x=>`<li>${x} <b class="qty">${q}</b></li>`).join("")}</ul></div>
+   <div class="rub" style="background:var(--lilac-soft)"><h4>🎁 Pack papeterie personnalisé</h4><ul>${PAPETERIE.map(x=>`<li>${x} <b class="qty">${q}</b></li>`).join("")}</ul><p class="rubnote">Le même pack pour toutes les formules. Les boîtes surprises sont livrées vides.</p></div>
+  </div>`;
+}
+const direct=()=>S.mode==="direct";
+const flow=()=>direct()?[2,3,4]:[0,1,2,3,4];
+const stepName=i=>direct()&&i===2?"Prestations":STEP_NAMES[i];
+const minPrice=c=>Math.min(...ACTS.filter(a=>a.cat===c&&a.price!=null&&!FLAT(a)).map(a=>a.price));
+const HOME_TILES=[
+ {go:"full",ic:"✨",t:"Tout organiser",d:"Décor + activités, étape par étape",bg:"var(--cta)",hero:true},
+ {go:"deco",ic:"🎂",t:"Déco, gâteau et papeterie",d:()=>`Formules dès ${fmt(PACKS[0].prices[10])}`,bg:"var(--rose-soft)"},
+ {go:"gonf",ic:"🏰",t:"Gonflables et jeux",d:()=>`Dès ${fmt(minPrice("gonf"))}`,bg:"var(--sky-soft)"},
+ {go:"anim",ic:"🎤",t:"Animation",d:()=>`Dès ${fmt(minPrice("anim"))}`,bg:"var(--butter-soft)"},
+ {go:"stand",ic:"🍿",t:"Stands",d:()=>`Dès ${fmt(minPrice("stand"))} pour 20 pers.`,bg:"var(--lilac-soft)"},
+ {go:"atel",ic:"🎨",t:"Ateliers créatifs",d:()=>`Dès ${minPrice("atel")} DH / enfant`,bg:"var(--mint-soft)"}
+];
+function homeView(){
+  const rs=resumeOffer?`<div class="resume"><b>📝 Vous avez une commande en cours${total()?` <span style="white-space:nowrap">(${fmt(total())})</span>`:""}</b><span class="p">Voulez-vous la reprendre ou repartir de zéro ?</span>
+   <div class="row2"><button type="button" class="btn" data-resume="1">Reprendre</button><button type="button" class="btn ghost" data-resume="0">Nouvelle commande</button></div></div>`:"";
+  return `${rs}<h1>Que souhaitez-vous ${rb("organiser")} ?</h1>
+  <p class="lead">Touchez une rubrique. Vous pouvez réserver seulement des activités, sans formule déco, ou tout organiser d'un coup.</p>
+  <div class="home-grid">${HOME_TILES.map(x=>`<button type="button" class="htile ${x.hero?"hero":""}" data-start="${x.go}" style="background:${x.bg}"><span class="hic" aria-hidden="true">${x.ic}</span><b>${x.t}</b><small>${typeof x.d==="function"?x.d():x.d}</small></button>`).join("")}</div>
+  <button type="button" class="pack custom-card" data-custom style="margin-top:16px;width:100%;text-align:left">
+    <div class="body"><div class="nm">Anniversaire sur mesure</div>
+    <div class="from">Votre idée, votre déco, votre lieu. Un commercial prend rendez-vous avec vous.</div>
+    <span class="tag" style="background:var(--surface)">Sur devis · Je décris mon projet ›</span></div></button>`;
+}
+function directKidsCard(){
+  return `<div class="card" style="margin-top:14px"><div class="row-opt"><div><div class="t">Nombre d'enfants</div><div class="p">Pour calculer les ateliers et préparer la fête</div></div><div class="mini"><button type="button" data-dkids="-1" aria-label="Un enfant de moins">−</button><output>${S.kids}</output><button type="button" data-dkids="1" aria-label="Un enfant de plus">+</button></div></div>
+   <button type="button" class="editlink" data-start="deco" style="margin-top:10px">🎈 Ajouter aussi une formule déco ›</button></div>`;
+}
+const VIEWS=[
+ ()=>`<h1>Choisissez votre ${rb("formule")}</h1><p class="lead">Trois décors complets, livrés et installés chez vous. Le prix dépend du nombre d'enfants. Animations, gonflables, stands et ateliers s'ajoutent à l'étape 3.</p>
+  <div class="packs">${PACKS.map(p=>`
+   <div class="pack ${S.pack===p.id?"sel":""}">
+    ${carousel(p)}
+    <span class="tick" aria-hidden="true">✓</span>
+    <button type="button" data-pack="${p.id}" class="pack-pick" aria-pressed="${S.pack===p.id}">
+     <div class="body" style="padding-bottom:4px">
+      <div class="nm">${p.name}</div>
+      <div class="from">à partir de <b>${fmt(p.prices[10])}</b></div>
+      <span class="choose">${S.pack===p.id?"✓ Formule choisie · Continuer ›":"👉 Sélectionner cette formule"}</span>
+     </div>
+    </button>
+    <div class="body" style="padding-top:0">
+     <details class="inc" ${S.pack===p.id?"open":""}><summary>Voir ce qui est inclus ▾</summary>${incHTML(p,null)}</details>
+    </div>
+   </div>`).join("")}
+   <button type="button" class="pack custom-card" data-custom>
+    <div class="body"><div class="nm">Anniversaire sur mesure</div>
+    <div class="from">Votre idée, votre déco, votre lieu. Envoyez-nous tous les détails et vos photos, un commercial prend rendez-vous avec vous.</div>
+    <span class="tag" style="background:var(--surface)">Sur devis · Je décris mon projet ›</span></div></button></div>`,
+
+ ()=>{const p=packOf(); return `<h1>Pour qui est la ${rb("fête")} ?</h1><p class="lead">Formule ${esc(p.name)}</p>
+  <h2>Nombre d'enfants</h2>
+  <div class="card stack">
+   <div class="kidgrid">${[10,15,20].map(n=>`<button type="button" class="kid ${S.kids===n?"on":""}" data-kidset="${n}"><b>${n}</b><span>enfants</span><small>${fmt(p.prices[n])}</small></button>`).join("")}
+    <button type="button" class="kid ${S.kids>20?"on":""}" data-kidset="21"><b>+20</b><span>enfants</span><small>${num(p.extra)} DH / enfant en plus</small></button></div>
+   ${S.kids>20?`<div style="display:grid;gap:8px;font-weight:800">Combien d'enfants exactement ?<div class="stepper"><button type="button" data-kids="-1" aria-label="Un enfant de moins">−</button><output id="kidsOut">${S.kids}</output><button type="button" data-kids="1" aria-label="Un enfant de plus">+</button></div></div>`:""}
+   <div class="note">${tierLabel(p,S.kids)} : <b>${fmt(packPrice(p,S.kids))}</b></div>
+   <details class="inc" open><summary>Ce que vous recevez pour ${S.kids} enfants ▾</summary>${incHTML(p,S.kids)}</details>
+  </div>
+  <h2>L'enfant fêté</h2>
+  <div class="card stack">
+   <label class="f">Prénom <input type="text" id="child" value="${esc(S.child)}" placeholder="Ex. Lina" autocomplete="off"></label>
+   <label class="f">Date de naissance * <input type="date" id="birth" max="${new Date().toISOString().slice(0,10)}" value="${esc(S.birth)}"><span class="hint" id="ageHint">${esc(ageHint())}</span></label>
+   <div class="f" style="display:grid;gap:8px;font-weight:800">🎨 Thème au choix, à personnaliser <span class="hint" style="font-weight:600;color:var(--ink-soft);font-size:14px">Touchez une idée ou écrivez le vôtre (personnage, couleurs, univers…)</span>
+    <div class="chips">${THEMES.map(t=>`<button type="button" class="chip ${S.theme===t?"on":""}" data-theme-pick="${t}">${t}</button>`).join("")}</div>
+    <input type="text" id="theme" value="${esc(S.theme)}" placeholder="Autre thème">
+   </div>
+  </div>
+  <h2>Fourrage du gâteau</h2>
+  <div class="big-choices">${FILLINGS.map(f=>`<button type="button" class="bigc ${S.filling===f[0]?"on":""}" data-fill="${f[0]}"><span class="dot" style="background:${f[2]}"></span>${f[1]}</button>`).join("")}</div>
+  <h2>Petits plus</h2>
+  <div class="card">
+   <div class="row-opt"><div><div class="t">Table en plus</div><div class="p">200 DH l'unité · table de présentation, pas une table basse</div></div><div class="mini"><button type="button" data-x="xTables:-1" aria-label="Moins">−</button><output>${S.xTables}</output><button type="button" data-x="xTables:1" aria-label="Plus">+</button></div></div>
+   ${S.xTables?`<div class="shapes">${TABLE_SHAPES.map(s=>`<button type="button" class="shape ${S.tableShape===s?"on":""}" data-shape="${s}"><span class="sh sh-${s==="Cubique"?"cube":"cyl"}" aria-hidden="true"></span>${s}</button>`).join("")}</div>`:""}
+   <div class="row-opt"><div><div class="t">Support à gâteau en plus</div><div class="p">50 DH l'unité, en location</div></div><div class="mini"><button type="button" data-x="xStands:-1" aria-label="Moins">−</button><output>${S.xStands}</output><button type="button" data-x="xStands:1" aria-label="Plus">+</button></div></div>
+   <div class="row-opt"><div><div class="t">Estrade ${p.stage.size}</div><div class="p">10 cm de haut, sur la longueur du décor, avec moquette à la couleur du thème · ${fmt(p.stage.price)}</div></div><button type="button" class="switch ${S.stage?"on":""}" data-stage aria-pressed="${S.stage}" aria-label="Ajouter une estrade"></button></div>
+   ${p.digitIncluded?`<div class="row-opt"><div><div class="t">Chiffre géant lumineux</div><div class="p">Déjà inclus dans la formule Prestige</div></div><span class="incl">Inclus</span></div>`:`<div class="row-opt" style="display:block"><div class="t">Chiffre géant lumineux</div><div class="p">L'âge de l'enfant en grand, lumineux · 400 DH par chiffre</div>
+    <div class="chips" style="margin-top:10px">${[[0,"Non merci"],[1,"1 chiffre · 400 DH"],[2,"2 chiffres · 800 DH"]].map(([v,l])=>`<button type="button" class="chip ${S.digits===v?"on":""}" data-digits="${v}">${l}</button>`).join("")}</div></div>`}
+  </div>
+  <h2>Nos tables</h2>
+  <div class="card tables-card">
+   <div class="tables-ill"><div><span class="sh sh-cyl big" aria-hidden="true"></span>Cylindrique</div><div><span class="sh sh-cube big" aria-hidden="true"></span>Cubique</div></div>
+   <p class="p" style="margin:0">Ce sont des tables de présentation pour le gâteau et les douceurs, comme sur les photos des décors. Ce ne sont pas des tables basses. Photo des tables bientôt disponible.</p>
+  </div>
+  <p class="msg" id="msg" hidden></p>`;},
+
+ ()=>{const cat=CATS.find(c=>c.id===S.cat); const anyStand=ACTS.some(a=>a.cat==="stand"&&S.acts[a.id]);
+  return `${direct()?`<h1>Choisissez vos ${rb("prestations")}</h1><p class="lead">Touchez une prestation pour l'ajouter, touchez encore pour l'enlever. Vous pouvez en prendre dans plusieurs rubriques.</p>${directKidsCard()}`:`<h1>Ajoutez des ${rb("activités")}</h1><p class="lead">Facultatif. Touchez une activité pour l'ajouter, touchez encore pour l'enlever.</p>`}
+  <div class="tabs">${CATS.map(c=>{const n=ACTS.filter(a=>a.cat===c.id&&S.acts[a.id]).length;return `<button type="button" class="tab ${S.cat===c.id?"on":""}" style="background:${c.soft}" data-cat="${c.id}"><span aria-hidden="true">${c.ic}</span>${c.name}${n?`<span class="n">${n}</span>`:""}</button>`}).join("")}</div>
+  <p class="sec-hint">${cat.hint}${cat.id==="atel"?` Calculé pour ${S.kids} enfants.`:""}</p>
+  ${cat.id==="anim"?`<div class="rule"><h4>⏱️ Durée des animations</h4><ul>
+   <li><b>DJ + animateur</b> : <b>toute la fête</b>. L'animateur fait les chorégraphies, les danses, le tir à la corde, le saut en sac et les chaises musicales</li>
+   <li><b>Just Dance</b> : <b>toute la fête</b>, écran de projection fourni</li>
+   <li><b>Karaoké</b> : <b>toute la fête</b>, écran de projection et micro fournis</li>
+   <li><b>Clown</b> : <b>toute la fête</b></li>
+   <li><b>Mascottes et Batman</b> : <b>3 heures</b></li>
+   <li><b>Homme géant</b> : <b>2 heures</b></li>
+   <li><b>Père Noël</b> (avec ou sans sa chaise) : <b>3 heures</b></li>
+   <li><b>Jongleurs</b> : <b>2 spectacles de 15 minutes</b></li>
+        <li><b>Magicien</b> : 1 show de 20 à 30 minutes</li>
+   <li><b>Spider-Man</b> : show de 20 à 30 minutes, <b>2 passages</b></li>
+   <li><b>Maquilleuse</b> : reste <b>toute la fête</b>, elle apporte sa table et son maquillage</li>
+   <li><b>Groupe percussion</b> : <b>2 passages de 15 minutes</b></li>
+   <li>Toutes les autres animations : <b>1 passage</b></li></ul></div>`:""}
+  ${cat.id==="stand"?`<div class="rule"><h4>🍽️ Combien de portions ?</h4><ul>
+   <li><b>Pop-corn, barbe à papa, crêpes, gaufres et chawarma</b> : 1,5 portion par personne. Pour 20 personnes, on sert <b>30 portions</b>.</li>
+   <li><b>Burger, wok et les autres stands</b> : <b>1 portion par personne</b>, le nombre exact de personnes choisi.</li></ul></div>`:""}
+  ${cat.id==="atel"?`<div class="card" style="margin-top:10px;gap:10px">
+   <div class="rule" style="margin:0"><h4>✅ Inclus dans chaque atelier</h4><ul>
+    <li><b>Toutes les fournitures</b> pour chaque enfant</li>
+    <li><b>Une animatrice pédagogique</b> spécialisée pour chaque groupe de 10 enfants (${groups10()} pour ${S.kids} enfants)</li>
+    <li><b>Tables basses avec coussins</b> assorties au thème, offertes</li></ul></div>
+   <div class="t" style="font-weight:600;font-size:16px">🪑 Où s'installent les enfants pendant l'atelier ?</div>
+   <div class="big-choices">
+    <button type="button" class="bigc ${S.seat==="basse"?"on":""}" data-seat="basse"><span aria-hidden="true">🧸</span><span>Tables basses avec coussins dans le thème<br><small>Offert</small></span></button>
+    <button type="button" class="bigc ${S.seat==="haute"?"on":""}" data-seat="haute"><span aria-hidden="true">🪑</span><span>Table en S (serpentin) avec chaises Napoléon blanches<br><small>${fmt(SEAT_HIGH)} par groupe de 10 enfants · ${fmt(groups10()*SEAT_HIGH)} pour ${S.kids}</small></span></button>
+   </div></div>`:""}
+  ${cat.id==="stand"?`<div class="card" style="margin-top:10px"><div class="row-opt"><div><div class="t">Nombre de personnes servies</div><div class="p">Enfants et adultes · 20 minimum</div></div><div class="mini"><button type="button" data-people="-1" aria-label="Moins">−</button><output>${S.people}</output><button type="button" data-people="1" aria-label="Plus">+</button></div></div></div>`:""}
+  <div class="acts">${ACTS.filter(a=>a.cat===cat.id).map(a=>`<button type="button" class="act ${S.acts[a.id]?"on":""}" data-act="${a.id}" aria-pressed="${!!S.acts[a.id]}">
+    <span class="ic" style="background:${cat.soft}" aria-hidden="true">${a.ic}</span>
+    <span class="tx"><b>${a.name}</b><span>${a.price==null?"Prix sur demande":FLAT(a)?`${fmt(a.price)} · location du tableau`:a.cat==="atel"?`${a.price} DH / enfant · ${fmt(actPrice(a))}`:a.cat==="stand"?`${fmt(actPrice(a))} · +${a.perPers} DH / pers. au-delà de 20`:(a.from?"à partir de ":"")+fmt(a.price)}</span>${actInfo(a)?`<em class="ainfo">${actInfo(a)}</em>`:""}${ACT_PHOTOS[a.id]?`<span class="seeph" role="button" tabindex="0" data-photo="${a.id}">📷 Voir ${ACT_PHOTOS[a.id].length>1?`les photos (${ACT_PHOTOS[a.id].length})`:"la photo"}</span>`:""}</span>
+    <span class="ck" aria-hidden="true">✓</span></button>${a.id==="mascot"&&S.acts.mascot?`<div class="card" style="border:2px solid var(--cta)"><label class="f">🧸 Quelle mascotte voulez-vous ? <span class="hint">Écrivez son nom : Stitch, Mickey, Minnie, Sonic, Mario, Minion, Pikachu, Masha…</span><input type="text" id="mascotName" value="${esc(S.mascotName)}" placeholder="Ex. Stitch"></label></div>`:""}`).join("")}</div>
+  <p class="msg" id="msg" hidden></p>`;},
+
+ ()=>{const min=new Date(Date.now()+7*864e5).toISOString().slice(0,10);
+  return `<h1>Date et ${rb("contact")}</h1><p class="lead">Un conseiller vous appelle pour confirmer la date et fixer l'heure d'installation.</p>
+  <h2>Quand ?</h2>
+  <div class="card stack">
+   <label class="f">Date de l'anniversaire * <span class="hint">Réservation au moins une semaine (7 jours) à l'avance.</span><input type="date" id="date" min="${min}" value="${esc(S.date)}"></label>
+   <div style="display:grid;gap:8px;font-weight:800">Horaire de la fête * <span class="hint" style="font-weight:600;color:var(--ink-soft);font-size:14px">Un anniversaire dure 4 heures, par exemple de 15h à 19h. Chaque heure en plus : 350 DH.</span>
+    <div class="times"><label class="f">De<select id="tStart"><option value="">--</option>${HOURS.map(h=>`<option value="${h}" ${+S.tStart===h?"selected":""}>${h}h</option>`).join("")}</select></label>
+    <label class="f">À<select id="tEnd"><option value="">--</option>${HOURS.map(h=>`<option value="${h}" ${+S.tEnd===h?"selected":""}>${h}h</option>`).join("")}</select></label></div>
+    <div id="hourHint" class="note" style="font-weight:700;${extraHours()?"":"display:none"}">⏱️ ${hourHint()}</div></div>
+  </div>
+  ${direct()?`<h2>L'enfant fêté</h2>
+  <div class="card stack">
+   <label class="f">Prénom <span class="hint">Facultatif</span><input type="text" id="child" value="${esc(S.child)}" placeholder="Ex. Lina" autocomplete="off"></label>
+   <label class="f">Date de naissance <span class="hint" id="ageHint">Facultatif · ${esc(ageHint())}</span><input type="date" id="birth" max="${new Date().toISOString().slice(0,10)}" value="${esc(S.birth)}"></label>
+  </div>`:""}
+  <h2>Où ?</h2>
+  <div class="card stack">
+   <div class="big-choices" style="grid-template-columns:1fr 1fr">
+    <button type="button" class="bigc ${!S.outside?"on":""}" data-out="0" style="justify-content:center">À Casablanca</button>
+    <button type="button" class="bigc ${S.outside?"on":""}" data-out="1" style="justify-content:center">Hors Casablanca</button></div>
+   ${S.outside?`<label class="f">Quelle ville ? * <input type="text" id="city" value="${esc(S.city)}" placeholder="Ex. Rabat, Marrakech…"></label>
+   <div class="note">Les frais de déplacement hors Casablanca sont calculés avec le commercial. Ils ne sont pas inclus dans le total affiché.</div>`:""}
+   <label class="f">Lieu ou quartier <span class="hint">Maison, salle, restaurant…</span><input type="text" id="place" value="${esc(S.place)}" placeholder="Ex. Villa à Bouskoura"></label>
+  </div>
+  <h2>Vos coordonnées</h2>
+  <div class="card stack">
+   <label class="f">Votre nom * <input type="text" id="parent" value="${esc(S.parent)}" autocomplete="name" placeholder="Ex. Salma Bennani"></label>
+   <label class="f">Numéro de téléphone * <span class="hint">De préférence votre WhatsApp</span><input type="tel" id="phone" value="${esc(S.phone)}" autocomplete="tel" inputmode="tel" placeholder="06 12 34 56 78"></label>
+   <label class="f">Note pour l'équipe <span class="hint">Facultatif · une demande spéciale, une idée, une allergie…</span><textarea id="notes" placeholder="Couleurs préférées, allergies, idées…">${esc(S.notes)}</textarea></label>
+  </div>
+  <p class="msg" id="msg" hidden></p>`;},
+
+ ()=>{const p=packOf(); const L=lines(); const t=total(); const fill=(FILLINGS.find(f=>f[0]===S.filling)||[])[1]||"";
+  const d=S.date?new Date(S.date+"T12:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):"";
+  return `<h1>Votre ${rb("récapitulatif")}</h1><p class="lead">Vérifiez, puis envoyez la demande. Rien n'est payé sur le site.</p>
+  <div class="h2row"><h2>La commande</h2><button type="button" class="editlink" data-go="2">Modifier</button></div>
+  <div class="card recap">
+   ${L.map(l=>`<div class="line"><span>${esc(l.t)}${l.d?`<small>${esc(l.d)}</small>`:""}</span><b>${l.q?"Sur devis":fmt(l.v)}</b></div>`).join("")}
+   <div class="tot"><span>Total</span><span>${fmt(t)}</span></div>
+   <div class="dep"><span>Avance de 50 % pour réserver</span><span>${fmt(Math.round(t/2))}</span></div>
+   ${S.outside?`<div class="note" style="margin-top:12px">Frais de déplacement hors Casablanca : calculés avec le commercial, non inclus dans ce total.</div>`:""}
+  </div>
+  <h2>Comment réserver</h2>
+  <div class="card howcard"><ol class="howto"><li>Vous envoyez votre demande sur WhatsApp.</li><li>Un commercial vous répond sur WhatsApp avec notre RIB.</li><li>Vous versez l'avance de 50 % (<b>${fmt(Math.round(total()/2))}</b>) <b>dans les 24 h</b>. Sans avance dans ce délai, la demande est annulée.</li></ol></div>
+  <div class="h2row"><h2>La fête</h2><button type="button" class="editlink" data-go="${direct()?3:1}">Modifier</button></div>
+  <div class="card"><dl class="who" style="margin:0">
+   ${S.child||S.birth?`<dt>Enfant</dt><dd>${esc(S.child)}${S.birth?`, né(e) le ${esc(frDate(S.birth))}`:""}${ageAt()!==null?` · fête ses ${ageAt()} ans`:""}</dd>`:""}
+   <dt>Enfants</dt><dd>${S.kids} enfants</dd>
+   ${p?`<dt>Thème</dt><dd>${esc(S.theme||"À définir ensemble")}</dd>
+   <dt>Gâteau</dt><dd>${esc(fill)}</dd>`:""}
+   <dt>Date</dt><dd>${esc(d)}${S.tStart?` · de ${hh(S.tStart)} à ${hh(S.tEnd)}`:""}</dd>
+   <dt>Lieu</dt><dd>${esc([S.place,S.city].filter(Boolean).join(", "))}</dd>
+   <dt>Contact</dt><dd>${esc(S.parent)} · ${esc(S.phone)}</dd>
+  </dl></div>
+  <h2>Bon à savoir</h2>
+  <div class="card">
+   <ul class="conds">
+    <li>La date est réservée seulement après le versement de l'avance de 50 %, à faire dans les 24 h suivant la demande. Passé ce délai, la demande est annulée.</li>
+    ${p?`<li>Les articles sont en location, y compris le welcome board et les figurines.</li>
+    <li>Une maquette vous est envoyée 3 à 4 jours avant la fête. Vous pouvez demander 2 corrections.</li>
+    <li>Les boîtes surprises sont livrées vides.</li>`:""}
+    <li>En cas de casse de matériel, un forfait de 500 DH est facturé.</li>
+    <li>Le prix des mascottes peut varier selon le personnage.</li>
+   </ul>
+   <label class="accept"><input type="checkbox" id="accept" ${S.accept?"checked":""}>J'ai lu ces conditions</label>
+  </div>
+  <p class="msg" id="msg" hidden></p>`;}
+];
+
+
+function customView(){ const min=new Date(Date.now()+7*864e5).toISOString().slice(0,10);
+  return `<button type="button" class="editlink" data-uncustom style="margin-top:14px">‹ Retour</button>
+  <h1 style="margin-top:6px">Anniversaire ${rb("sur mesure")}</h1>
+  <p class="lead">Vous avez une idée bien à vous ? Donnez-nous tous les détails. Un commercial prendra rendez-vous avec vous pour construire votre fête et vous faire un devis.</p>
+  <h2>La fête</h2>
+  <div class="card stack">
+   <label class="f">Prénom de l'enfant * <input type="text" id="child" value="${esc(S.child)}" placeholder="Ex. Adam" autocomplete="off"></label>
+   <label class="f">Date de naissance * <input type="date" id="birth" max="${new Date().toISOString().slice(0,10)}" value="${esc(S.birth)}"><span class="hint" id="ageHint">${esc(ageHint())}</span></label>
+   <label class="f">Nombre d'enfants * <input type="text" id="cKids" inputmode="numeric" value="${esc(S.cKids)}" placeholder="Ex. 30"></label>
+   <label class="f">Date de l'anniversaire * <span class="hint">Au moins une semaine à l'avance.</span><input type="date" id="date" min="${min}" value="${esc(S.date)}"></label>
+   <div class="big-choices" style="grid-template-columns:1fr 1fr">
+    <button type="button" class="bigc ${!S.outside?"on":""}" data-out="0" style="justify-content:center">À Casablanca</button>
+    <button type="button" class="bigc ${S.outside?"on":""}" data-out="1" style="justify-content:center">Hors Casablanca</button></div>
+   ${S.outside?`<label class="f">Quelle ville ? * <input type="text" id="city" value="${esc(S.city)}" placeholder="Ex. Rabat, Marrakech…"></label>`:""}
+   <label class="f">Lieu ou quartier <span class="hint">Maison, jardin, salle…</span><input type="text" id="place" value="${esc(S.place)}" placeholder="Ex. Jardin d'une villa à Dar Bouazza"></label>
+   <div style="display:grid;gap:8px;font-weight:800">Envie de couvrir l'espace avec une structure ? <span class="hint" style="font-weight:600;color:var(--ink-soft);font-size:14px">Tente, chapiteau ou structure pour protéger du soleil ou de la pluie</span>
+    <div class="chips">${["Oui","Non","Je ne sais pas encore"].map(v=>`<button type="button" class="chip ${S.structure===v?"on":""}" data-struct="${v}">${v}</button>`).join("")}</div></div>
+  </div>
+  <h2>Racontez-nous votre idée</h2>
+  <div class="card stack">
+   <label class="f">Tous les détails * <span class="hint">Thème, couleurs, décor, animations, gâteau, budget envisagé…</span><textarea id="details" style="min-height:150px" placeholder="Ex. Thème jungle pour les 6 ans d'Adam, couleurs vert sauge et beige, arche de ballons, un stand crêpes et un magicien…">${esc(S.details)}</textarea></label>
+   <div class="note">📷 <b>Vos photos</b> : après avoir touché « Envoyer », WhatsApp s'ouvre avec votre demande. Ajoutez-y vos <b>photos d'inspiration</b> et des <b>photos de l'espace</b> avec le trombone 📎.</div>
+  </div>
+  <h2>Vos coordonnées</h2>
+  <div class="card stack">
+   <label class="f">Votre nom * <input type="text" id="parent" value="${esc(S.parent)}" autocomplete="name" placeholder="Ex. Salma Bennani"></label>
+   <label class="f">Numéro de téléphone * <span class="hint">De préférence votre WhatsApp</span><input type="tel" id="phone" value="${esc(S.phone)}" autocomplete="tel" inputmode="tel" placeholder="06 12 34 56 78"></label>
+  </div>
+  <p class="msg" id="msg" hidden></p>`;
+}
+function doneView(){ const r=S.sent;
+  if(r.custom) return `<div class="done-hero"><div class="big" aria-hidden="true">🎈</div><h1>Votre demande est ${rb("prête")}</h1>
+   <p class="lead">Envoyez-la-nous maintenant sur WhatsApp.</p><div class="ref">Réf. ${r.ref}</div></div>
+   <div class="card howcard" style="margin-top:18px"><ol class="howto"><li>Touchez « Envoyer sur WhatsApp » : votre demande s'écrit toute seule.</li><li>Dans la discussion, ajoutez vos <b>photos d'inspiration</b> et des <b>photos de l'espace</b> avec le trombone 📎.</li><li>Un commercial prendra rendez-vous avec vous pour en parler et vous envoyer un devis.</li></ol></div>
+   <div class="stack" style="margin-top:22px"><a class="btn wa" href="${r.wa}" target="_blank" rel="noopener">Envoyer sur WhatsApp</a>
+    <button type="button" class="btn ghost full" id="copyBtn">Copier ma demande</button></div>
+   <h2>Pas de WhatsApp ? Appelez-nous</h2>
+   <div class="contacts"><div><span>+212 660-408272</span><span>📞</span></div><div><span>+212 775-623732</span><span>📞</span></div></div>
+   <div style="margin-top:22px"><button type="button" class="btn ghost full" id="newBtn">Faire une nouvelle demande</button></div>`;
+  return `<div class="done-hero"><div class="big" aria-hidden="true">🎈</div><h1>Votre demande est ${rb("prête")}</h1>
+   <p class="lead">Envoyez-la-nous maintenant sur WhatsApp.</p>
+   <div class="ref">Réf. ${r.ref}</div></div>
+   <div class="card howcard" style="margin-top:18px"><ol class="howto"><li>Vous envoyez votre demande sur WhatsApp.</li><li>Un commercial vous répond sur WhatsApp avec notre RIB.</li><li>Vous versez l'avance de 50 % (<b>${fmt(Math.round(total()/2))}</b>) <b>dans les 24 h</b>. Sans avance dans ce délai, la demande est annulée.</li></ol></div>
+   <div class="stack" style="margin-top:22px">
+    <a class="btn wa" href="${r.wa}" target="_blank" rel="noopener">Envoyer sur WhatsApp</a>
+    <button type="button" class="btn ghost full" id="copyBtn">Copier le récapitulatif</button>
+   </div>
+   <h2>Pas de WhatsApp ? Appelez-nous</h2>
+   <div class="contacts"><div><span>+212 660-408272</span><span>📞</span></div><div><span>+212 775-623732</span><span>📞</span></div></div>
+   <div style="margin-top:22px"><button type="button" class="btn ghost full" id="newBtn">Faire une nouvelle demande</button></div>`;
+}
+
+function render(){
+  renderSteps();
+  const home=!S.mode&&!S.custom&&!S.sent;
+  $("steps").hidden = (S.custom && !S.sent) || home;
+  $("toolbar").hidden = home || !!S.sent;
+  $("view").innerHTML = S.sent ? doneView() : S.custom ? customView() : home ? homeView() : VIEWS[S.step]();
+  const t=total();
+  $("sumVal").textContent=fmt(t);
+  $("sumLbl").textContent=t?`Avance : ${fmt(Math.round(t/2))}`:"Total estimé";
+  $("backBtn").hidden = !!S.sent;
+  $("bottom").hidden = !!S.sent || home;
+  $("nextBtn").textContent = S.step===4 ? "Envoyer" : "Continuer";
+  if(S.custom){ $("sumLbl").textContent="Anniversaire sur mesure"; $("sumVal").textContent="Sur devis"; $("backBtn").hidden=false; $("nextBtn").textContent="Envoyer"; }
+  save();
+}
+function soft(){ // met à jour sans perdre le focus des champs
+  const t=total(); $("sumVal").textContent=fmt(t); $("sumLbl").textContent=t?`Avance : ${fmt(Math.round(t/2))}`:"Total estimé"; save();
+}
+function showMsg(t,ids=[]){ const m=$("msg"); if(m){m.textContent=t;m.hidden=false;} ids.forEach(i=>{const e=$(i); if(e) e.classList.add("err");}); const f=ids.map($).find(Boolean); (f||m)?.scrollIntoView({behavior:"smooth",block:"center"}); }
+
+function validate(){
+  if(S.custom){ const miss=[]; if(!S.child.trim()) miss.push("child"); if(!S.birth) miss.push("birth"); if(!(+S.cKids>0)) miss.push("cKids"); if(!S.date) miss.push("date"); if(S.outside&&!S.city.trim()) miss.push("city"); if(!S.details.trim()) miss.push("details"); if(!S.parent.trim()) miss.push("parent"); if(S.phone.replace(/\D/g,"").length<9) miss.push("phone");
+    if(miss.length){ showMsg("Il manque : "+miss.map(m=>({child:"le prénom de l'enfant",birth:"la date de naissance",cKids:"le nombre d'enfants",date:"la date",city:"la ville",details:"les détails de votre idée",parent:"votre nom",phone:"un numéro de téléphone valide"}[m])).join(", ")+".",miss); return false; } return true; }
+  if(direct() && S.step===2 && !ACTS.some(a=>S.acts[a.id])){ showMsg("Touchez au moins une prestation pour l'ajouter."); window.scrollTo({top:0,behavior:"smooth"}); return false; }
+  if(S.step===0 && !S.pack){ window.scrollTo({top:0,behavior:"smooth"}); flash("Touchez une formule pour la choisir."); return false; }
+  if(S.step===1){ const miss=[]; if(!S.child.trim()) miss.push("child"); if(!S.birth) miss.push("birth"); if(miss.length||!S.filling){ showMsg("Il manque : "+[...miss.map(m=>({child:"le prénom",birth:"la date de naissance"}[m])),...(!S.filling?["le fourrage du gâteau"]:[])].join(", ")+".",miss); return false;} }
+  if(S.step===3){ const miss=[]; if(!S.date) miss.push("date"); if(!S.parent.trim()) miss.push("parent"); if(S.phone.replace(/\D/g,"").length<9) miss.push("phone"); if(!S.city.trim()) miss.push("city");
+    const badT=!S.tStart||!S.tEnd||+S.tEnd<=+S.tStart; if(!S.tStart) miss.push("tStart"); if(!S.tEnd||(S.tStart&&+S.tEnd<=+S.tStart)) miss.push("tEnd");
+    if(miss.length){ showMsg("Il manque : "+[...new Set(miss.map(m=>({date:"la date de l'anniversaire",parent:"votre nom",phone:"un numéro de téléphone valide",city:"la ville",tStart:"l'horaire",tEnd:"l'horaire"}[m])))].join(", ")+"."+(S.tStart&&S.tEnd&&badT?" L'heure de fin doit être après l'heure de début.":""),miss); return false;} }
+  if(S.step===4 && !S.accept){ showMsg("Cochez la case pour confirmer que vous avez lu les conditions."); return false; }
+  return true;
+}
+function flash(t){ const b=$("nextBtn"); const o=b.textContent; b.textContent=t.length>20?"Choisissez une formule":t; setTimeout(()=>{b.textContent=o},1800); }
+
+const SEP="━━━━━━━━━━━━━━━";
+const longDate=d=>{ if(!d) return ""; const s=new Date(d+"T12:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}); return s.charAt(0).toUpperCase()+s.slice(1); };
+const placeTxt=()=>[S.place,S.outside?`${S.city} (hors Casablanca)`:"Casablanca"].filter(Boolean).join(", ");
+const childLines=()=>[[S.child,S.birth?`né(e) le ${frDate(S.birth)}`:""].filter(Boolean).join(" · ")||"Non précisé",...(ageAt()!==null?[`Fête ses ${ageAt()} ans`]:[])];
+function customMessage(ref){
+  return [`🎈 *DEMANDE SUR MESURE · BOHEMIA BIRTHDAYS*`,`Réf. ${ref}`,SEP,``,
+   `👤 *Client*`,S.parent,`📞 ${S.phone}`,``,
+   `🎂 *L'enfant*`,...childLines(),``,
+   `📅 *Date*`,longDate(S.date),``,
+   `📍 *Lieu*`,placeTxt(),``,
+   `👧 *Invités*`,`${S.cKids} enfants`,``,
+   `⛺ *Structure pour couvrir l'espace*`,S.structure||"Non précisé",``,
+   `📝 *Le projet*`,S.details,``,SEP,
+   `📷 Je vous envoie mes photos d'inspiration et des photos de l'espace juste après ce message.`].join("\n");
+}
+/* La demande arrive aussi directement dans BOHEMIA OS (en plus du WhatsApp) */
+const CRM_URL = "https://bohemia-os.vercel.app/api/commande-site";
+function sendToCrm(ref,msg){
+  try{
+    const p=S.custom?null:packOf();
+    const acts=S.custom?[]:Object.keys(S.acts).map(id=>{ const a=ACTS.find(x=>x.id===id); return {code:id,qty:a&&a.cat==="stand"?S.people:a&&a.cat==="atel"?S.kids:1}; });
+    const age=typeof ageAt==="function"?ageAt():null;
+    const body={ref,parent:S.parent,phone:S.phone,date:S.date,tStart:S.tStart,tEnd:S.tEnd,place:placeTxt(),outside:!!S.outside,
+      pack:S.custom?"Sur mesure":(p?p.name:null),kids:S.custom?(+S.cKids||null):S.kids,child:S.child,age:age==null?"":String(age),
+      theme:S.theme,acts,total:S.custom?null:total(),message:msg};
+    fetch(CRM_URL,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain"},body:JSON.stringify(body)}).catch(()=>{});
+  }catch(e){}
+}
+function buildMessage(ref){
+  const p=packOf(); const L=lines(); const t=total(); const fill=(FILLINGS.find(f=>f[0]===S.filling)||[])[1];
+  const [pk,...rest]=p?L:[null,...L];
+  return [`🎈 *NOUVELLE DEMANDE · BOHEMIA BIRTHDAYS*`,`Réf. ${ref}`,SEP,``,
+   `👤 *Client*`,S.parent,`📞 ${S.phone}`,``,
+   `🎂 *L'enfant*`,...childLines(),``,
+   `📅 *Date et horaire*`,longDate(S.date),`De ${hh(S.tStart)} à ${hh(S.tEnd)}`,``,
+   `📍 *Lieu*`,placeTxt(),``,
+   ...(p?[`🎁 *Formule ${p.name}*`,`${S.kids} enfants`,`Thème : ${S.theme||"à définir ensemble"}`,`Gâteau : ${fill}`]:[`🎉 *Prestations à la carte (sans formule déco)*`,`${S.kids} enfants`]),``,
+   SEP,`🧾 *DÉTAIL DE LA COMMANDE*`,``,...(p?[`• Formule ${p.name} (${S.kids} enfants) : ${fmt(pk.v)}`]:[]),...rest.map(l=>`• ${l.t} : ${l.q?"prix à confirmer":fmt(l.v)}`),SEP,
+   `💰 *TOTAL : ${fmt(t)}*`,`💳 *Acompte 50 % : ${fmt(Math.round(t/2))}*`,
+   ...(S.outside?[`🚗 Déplacement hors Casablanca : à calculer avec le commercial (non inclus)`]:[]),``,
+   ...(S.notes?[`📝 *Note*`,S.notes,``]:[]),
+   SEP,`ℹ️ J'attends le RIB par WhatsApp. Je verse l'acompte dans les 24 h, sinon la demande est annulée.`].join("\n");
+}
+
+function openPhotos(id){
+  const a=ACTS.find(x=>x.id===id)||PACKS.find(x=>"pk_"+x.id===id), L=ACT_PHOTOS[id]; if(!L) return;
+  let o=document.getElementById("lbx");
+  if(!o){ o=document.createElement("div"); o.id="lbx"; o.setAttribute("role","dialog"); o.setAttribute("aria-modal","true"); document.body.appendChild(o);
+    o.addEventListener("click",ev=>{ if(ev.target===o||ev.target.closest("[data-lbclose]")) closePhotos(); });
+    o.addEventListener("scroll",ev=>{ const r=ev.target; if(!r.classList||!r.classList.contains("lb-row")) return; const i=Math.round(r.scrollLeft/r.clientWidth); const c=o.querySelector(".lb-count"); if(c) c.textContent=(i+1)+" / "+L.length; },true); }
+  o.innerHTML=`<div class="lb-top"><b>${a?a.name:""}</b><button type="button" class="lb-x" data-lbclose aria-label="Fermer">✕</button></div>
+   <div class="lb-wrap"><div class="lb-row">${L.map(u=>`<div class="lb-slide"><img src="${u}" alt="${a?a.name:""}"></div>`).join("")}</div>${L.length>1?'<span class="arr l" role="button" tabindex="0" data-arr="-1" aria-label="Photo précédente">‹</span><span class="arr r" role="button" tabindex="0" data-arr="1" aria-label="Photo suivante">›</span>':""}</div>
+   ${L.length>1?`<div class="lb-count">1 / ${L.length}</div><div class="lb-hint">Glissez ou touchez les flèches</div>`:""}`;
+  o.hidden=false; document.documentElement.style.overflow="hidden";
+}
+function slideBy(el,dir){ const w=el.closest(".car-wrap,.lb-wrap"); const c=w&&w.querySelector(".car,.lb-row"); if(!c) return;
+  const n=c.children.length, i=Math.round(c.scrollLeft/c.clientWidth); const j=(i+dir+n)%n; c.scrollTo({left:j*c.clientWidth,behavior:"smooth"}); }
+function closePhotos(){ const o=document.getElementById("lbx"); if(o){ o.hidden=true; o.innerHTML=""; } document.documentElement.style.overflow=""; }
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closePhotos(); if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.arr){ e.preventDefault(); slideBy(e.target,+e.target.dataset.arr); return; } if(e.key==="ArrowRight"||e.key==="ArrowLeft"){ const o=document.getElementById("lbx"); if(o&&!o.hidden){ const x=o.querySelector("[data-arr]"); if(x) slideBy(x,e.key==="ArrowRight"?1:-1); } } if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.photo){ e.preventDefault(); openPhotos(e.target.dataset.photo); } });
+document.addEventListener("click",e=>{
+  const ar=e.target.closest("[data-arr]"); if(ar){ e.preventDefault(); e.stopPropagation(); slideBy(ar,+ar.dataset.arr); return; }
+  const ph=e.target.closest("[data-photo]"); if(ph){ e.preventDefault(); e.stopPropagation(); openPhotos(ph.dataset.photo); return; }
+  const b=e.target.closest("button,[data-pack]"); if(!b) return; const ds=b.dataset;
+  if(ds.resume!==undefined){ if(ds.resume==="1"){ const r=resumeOffer; resumeOffer=null; if(r.custom){ S.custom=true; } else { S.mode=r.mode; S.step=flow().includes(r.step)?r.step:flow()[0]; } } else { resumeOffer=null; S=blank(); } render(); window.scrollTo(0,0); return; }
+  if(b.id==="homeBtn"){ S.mode=""; S.custom=false; resumeOffer=null; render(); window.scrollTo(0,0); return; }
+  if(b.id==="resetBtn"){ if(!b.classList.contains("warn")){ b.classList.add("warn"); b.textContent="Tout effacer ? Touchez encore"; clearTimeout(b._t); b._t=setTimeout(()=>{b.classList.remove("warn"); b.textContent="↺ Recommencer";},4000); return; }
+    resumeOffer=null; S=blank(); try{localStorage.removeItem("bb-draft")}catch(e){} render(); window.scrollTo(0,0); return; }
+  if(ds.start){ if(resumeOffer){ resumeOffer=null; S=blank(); } const g=ds.start; if(g==="full"||g==="deco"){ S.mode="full"; S.step=0; } else { S.mode="direct"; S.pack=null; S.cat=g; S.step=2; } render(); window.scrollTo(0,0); return; }
+  if(ds.dkids){ S.kids=Math.min(80,Math.max(1,S.kids+ +ds.dkids)); if(!S.peopleTouched) S.people=Math.max(20,S.kids); render(); return; }
+  if(ds.custom!==undefined){ if(resumeOffer){ resumeOffer=null; S=blank(); } S.custom=true; render(); window.scrollTo(0,0); return; }
+  if(ds.uncustom!==undefined){ S.custom=false; render(); window.scrollTo(0,0); return; }
+  if(ds.struct){ S.structure=ds.struct; render(); return; }
+  if(ds.pack){ S.pack=ds.pack; S.step=1; render(); window.scrollTo(0,0); return; }
+  if(ds.go!==undefined){ S.step=+ds.go; render(); window.scrollTo(0,0); return; }
+  if(ds.out!==undefined){ S.outside=ds.out==="1"; S.city=S.outside?(S.city==="Casablanca"?"":S.city):"Casablanca"; render(); return; }
+  if(ds.kidset){ S.kids=+ds.kidset; if(!S.peopleTouched) S.people=Math.max(20,S.kids); render(); return; }
+  if(ds.kids){ S.kids=Math.min(80,Math.max(21,S.kids+ +ds.kids)); if(!S.peopleTouched) S.people=Math.max(20,S.kids); render(); return; }
+  if(ds.themePick){ S.theme=S.theme===ds.themePick?"":ds.themePick; render(); return; }
+  if(ds.fill){ S.filling=ds.fill; render(); return; }
+  if(ds.x){ const [k,d]=ds.x.split(":"); S[k]=Math.min(6,Math.max(0,S[k]+ +d)); render(); return; }
+  if(ds.stage!==undefined){ S.stage=!S.stage; render(); return; }
+  if(ds.shape){ S.tableShape=ds.shape; render(); return; }
+  if(ds.digits!==undefined){ S.digits=+ds.digits; render(); return; }
+  if(ds.seat){ S.seat=ds.seat; render(); return; }
+  if(ds.cat){ S.cat=ds.cat; render(); return; }
+  if(ds.act){ S.acts[ds.act]=!S.acts[ds.act]; if(!S.acts[ds.act]) delete S.acts[ds.act]; render(); return; }
+  if(ds.people){ S.people=Math.min(300,Math.max(20,S.people+ +ds.people*5)); S.peopleTouched=true; render(); return; }
+  if(b.id==="nextBtn"){ if(!validate()) return;
+    if(S.step<4 && !S.custom){ const F=flow(); S.step=F[F.indexOf(S.step)+1]; render(); window.scrollTo(0,0); }
+    else { const n=new Date(); const ref="BB-"+String(n.getFullYear()).slice(2)+String(n.getMonth()+1).padStart(2,"0")+String(n.getDate()).padStart(2,"0")+"-"+Math.floor(1000+Math.random()*9000);
+      const msg=S.custom?customMessage(ref):buildMessage(ref); S.sent={ref,msg,custom:S.custom,wa:`https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(msg)}`}; sendToCrm(ref,msg); render(); window.scrollTo(0,0); }
+    return; }
+  if(b.id==="backBtn"||b.id==="backTop"){ if(S.custom){S.custom=false; render(); window.scrollTo(0,0); return;} const F=flow(), k=F.indexOf(S.step); if(k>0) S.step=F[k-1]; else S.mode=""; render(); window.scrollTo(0,0); return; }
+  if(b.id==="copyBtn"){ const txt=S.sent.msg; const ok=()=>{b.textContent="Récapitulatif copié ✓"};
+    try{ navigator.clipboard.writeText(txt).then(ok,()=>fallbackCopy(txt,ok)); }catch(err){ fallbackCopy(txt,ok); } return; }
+  if(b.id==="newBtn"){ resumeOffer=null; S=blank(); render(); window.scrollTo(0,0); return; }
+});
+function fallbackCopy(txt,ok){ const ta=document.createElement("textarea"); ta.value=txt; document.body.appendChild(ta); ta.select(); try{document.execCommand("copy");ok();}catch(e){} ta.remove(); }
+
+document.addEventListener("input",e=>{
+  const el=e.target; if(!el.id) return;
+  if(el.id==="accept"){ S.accept=el.checked; save(); return; }
+  if(["mascotName","child","birth","theme","date","city","place","parent","phone","notes","cKids","details"].includes(el.id)){
+    S[el.id]=el.value; el.classList.remove("err");
+    if(el.id==="birth"||el.id==="child"){ const h=$("ageHint"); if(h) h.textContent=ageHint(); }
+    if(el.id==="theme") document.querySelectorAll("[data-theme-pick]").forEach(c=>c.classList.toggle("on",c.dataset.themePick===el.value));
+    soft();
+  }
+});
+document.addEventListener("change",e=>{ if(e.target.id==="accept"){ S.accept=e.target.checked; save(); } if(e.target.id==="date"){ S.date=e.target.value; save(); }
+  if(e.target.id==="tStart"||e.target.id==="tEnd"){ S[e.target.id]=e.target.value; e.target.classList.remove("err");
+    if(e.target.id==="tStart"&&S.tStart&&(!S.tEnd||+S.tEnd<=+S.tStart)){ S.tEnd=String(Math.min(23,+S.tStart+4)); const x=$("tEnd"); if(x){x.value=S.tEnd;x.classList.remove("err");} } save();
+    const hn=$("hourHint"); if(hn){ hn.textContent="⏱️ "+hourHint(); hn.style.display=extraHours()?"":"none"; } soft(); } });
+
+document.addEventListener("scroll",e=>{ const c=e.target; if(!(c.classList&&c.classList.contains("car"))) return; const i=Math.round(c.scrollLeft/c.clientWidth); c.parentNode.querySelectorAll(".dots i").forEach((d,k)=>d.classList.toggle("on",k===i)); },true);
+
+/* Appli installable (seulement sur le site en ligne) */
+(function(){
+  const hosted=/netlify\.app$/.test(location.hostname)||location.protocol==="https:"&&!/claude|claudeusercontent/.test(location.hostname);
+  if(!hosted) return;
+  if("serviceWorker" in navigator){ try{ navigator.serviceWorker.register("sw.js"); }catch(e){} }
+  const standalone=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone;
+  let closed=false; try{ closed=localStorage.getItem("bb-install-x")==="1"; }catch(e){}
+  if(standalone||closed) return;
+  const bar=$("installBar"), help=$("installHelp"); let ev=null;
+  const ua=navigator.userAgent, ios=/iphone|ipad|ipod/i.test(ua);
+  window.addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); ev=e; bar.hidden=false; });
+  if(ios) bar.hidden=false;
+  $("installBtn").addEventListener("click",async()=>{
+    if(ev){ ev.prompt(); try{ const r=await ev.userChoice; if(r.outcome==="accepted") bar.hidden=true; }catch(e){} ev=null; return; }
+    help.hidden=false;
+    help.innerHTML=ios?`Sur iPhone : touchez <b>Partager</b> <span class="kbd">⬆︎</span> en bas de Safari, puis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.`
+      :`Ouvrez le menu <span class="kbd">⋮</span> de votre navigateur, puis <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>.`;
+  });
+  $("installX").addEventListener("click",()=>{ bar.hidden=true; try{ localStorage.setItem("bb-install-x","1"); }catch(e){} });
+})();
+try{ if(/netlify\.app$/.test(location.hostname)) document.documentElement.classList.add("hosted"); }catch(e){}
+render();
+</script>
+
+</body>
+</html>
