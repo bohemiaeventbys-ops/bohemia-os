@@ -4,7 +4,12 @@ export interface Supplier {
   id: string; name: string; kind: "fournisseur" | "prestataire" | "sous_traitant"; categories: string[];
   contact_name: string | null; phone: string | null; whatsapp: string | null; email: string | null; address: string | null;
   notes: string | null; rating: number | null; is_active: boolean; created_at: string;
+  /** Caisse : peut-il nous remettre une facture ? et qui contacter pour la demander */
+  can_invoice?: "oui" | "non" | "a_verifier" | null; invoice_contact?: string | null;
 }
+export const CAN_INVOICE: Record<"oui" | "non" | "a_verifier", { label: string; tone: "sage" | "neutral" | "ochre" }> = {
+  oui: { label: "Oui", tone: "sage" }, non: { label: "Non", tone: "neutral" }, a_verifier: { label: "À vérifier", tone: "ochre" },
+};
 export interface EventService {
   id: string; event_id: string; supplier_id: string; description: string; service_date: string | null; service_time: string | null;
   status: "a_reserver" | "reserve" | "confirme" | "realise" | "annule"; notes: string | null; created_at: string;

@@ -26,6 +26,7 @@ function simpleNav(s: Session): NavItem[] {
     { key: "terrain", label: "Terrain", href: "/terrain", icon: "truck", tone: "teal" },
     { key: "vehicule", label: "Véhicule", href: "/vehicule", icon: "truck", tone: "teal" },
   ];
+  if (s.can("cash.entry")) main.splice(1, 0, { key: "caisse", label: "Caisse espèces", href: "/caisse", icon: "wallet", tone: "sage" });
   if (s.can("stock.move") || s.can("stock.manage")) main.push({ key: "stock", label: "Dépôt & Stock", href: "/stock", icon: "warehouse", tone: "ochre" });
   main.push({ key: "conges", label: "Mes congés", href: "/conges", icon: "plane", tone: "clay" });
   main.push({ key: "pointage", label: "Mon pointage", href: "/pointage", icon: "clock", tone: "teal" });
@@ -59,6 +60,7 @@ export function buildNav(s: Session, lang: Lang = "fr") {
     if (s.can("dashboard.direction") || managerish) main.push({ key: "dashboard", label: "Tableau de bord", href: "/tableau-de-bord", icon: "layout", tone: "ink" });
     main.push({ key: "demandes", label: fin ? "Demandes & attestations" : "Mes demandes", href: "/demandes", icon: "file", tone: "rose" });
     if (fin) main.push({ key: "paie", label: "Paie", href: "/paie", icon: "receipt", tone: "sage" });
+    if (fin || s.can("cash.entry")) main.splice(1, 0, { key: "caisse", label: "Caisse espèces", href: "/caisse", icon: "wallet", tone: "sage" });
     if (fin) main.push({ key: "banque", label: "Banque & caisse", href: "/banque", icon: "receipt", tone: "sage" });
     if (fin) main.push({ key: "tva", label: "TVA", href: "/tva", icon: "receipt", tone: "ochre" });
     main.push({ key: "ma-journee", label: "Ma journée", href: "/ma-journee", icon: "sun", tone: "ochre" });
