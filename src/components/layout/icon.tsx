@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Sun, CalendarDays, Sparkles, ListChecks, Users, Clock, Bell, Settings, Contact, Palette, Factory,
-  Warehouse, ShoppingBag, Store, Truck, Plane, Award, BarChart3, Box, FileText, Receipt, PanelsTopLeft, Armchair, Shapes, Frame, Trees, Shirt, FlaskRound, Gift, Lightbulb, Cable, Wrench, FolderOpen, type LucideProps,
+  Warehouse, ShoppingBag, Store, Truck, Plane, Award, BarChart3, Box, FileText, Receipt, PanelsTopLeft, Armchair, Shapes, Frame, Trees, Shirt, FlaskRound, Gift, Lightbulb, Cable, Wrench, FolderOpen, Wallet, type LucideProps,
 } from "lucide-react";
 
 const map = {
@@ -8,7 +8,7 @@ const map = {
   bell: Bell, settings: Settings, contact: Contact, palette: Palette, factory: Factory, warehouse: Warehouse, shopping: ShoppingBag,
   store: Store, truck: Truck, plane: Plane, award: Award, chart: BarChart3,
   box: Box, panel: PanelsTopLeft, table: Armchair, shapes: Shapes, frame: Frame, trees: Trees, fabric: Shirt, vase: FlaskRound,
-  balloon: Sparkles, light: Lightbulb, cable: Cable, tool: Wrench, gift: Gift, file: FileText, receipt: Receipt, folder: FolderOpen,
+  balloon: Sparkles, light: Lightbulb, cable: Cable, tool: Wrench, gift: Gift, file: FileText, receipt: Receipt, folder: FolderOpen, wallet: Wallet,
 } as const;
 
 export function NavIcon({ name, ...props }: { name: string } & LucideProps) {

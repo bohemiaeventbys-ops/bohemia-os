@@ -10,7 +10,7 @@ import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/dates";
 import { formatMAD } from "@/lib/format";
-import { PURCHASE_BUCKET, vatOf, PURCHASE_STATUS, SERVICE_STATUS, SUPPLIER_KIND, type EventService, type Expense, type Purchase, type Supplier } from "@/lib/suppliers";
+import { CAN_INVOICE, PURCHASE_BUCKET, vatOf, PURCHASE_STATUS, SERVICE_STATUS, SUPPLIER_KIND, type EventService, type Expense, type Purchase, type Supplier } from "@/lib/suppliers";
 import type { EventRow } from "@/lib/types";
 import { ContactButtons } from "../contact-buttons";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -197,6 +197,11 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
               {x.address && <p className="flex gap-2"><MapPin className="h-4 w-4 text-ink-300" />{x.address}</p>}
               {x.rating && <p className="flex items-center gap-1 text-ochre-600">{Array.from({ length: x.rating }, (_, i) => <Star key={i} className="h-4 w-4 fill-current" />)}</p>}
               {x.notes && <p className="whitespace-pre-line rounded-xl bg-sand-50 p-3 text-ink-600">{x.notes}</p>}
+              <p className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                <span className="font-medium">Peut fournir une facture :</span>
+                <Badge tone={CAN_INVOICE[x.can_invoice ?? "a_verifier"]?.tone ?? "ochre"}>{CAN_INVOICE[x.can_invoice ?? "a_verifier"]?.label ?? "À vérifier"}</Badge>
+              </p>
+              {x.invoice_contact && <p className="text-ink-600">Contact facture : {x.invoice_contact}</p>}
             </CardBody>
           </Card>
           {fin && (

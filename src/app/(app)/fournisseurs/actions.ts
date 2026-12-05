@@ -27,6 +27,8 @@ function supplierPayload(fd: FormData) {
     address: str(fd, "address"),
     notes: str(fd, "notes"),
     rating: rating >= 1 && rating <= 5 ? rating : null,
+    can_invoice: (["oui", "non", "a_verifier"].includes(str(fd, "can_invoice") ?? "") ? str(fd, "can_invoice") : "a_verifier") as "oui" | "non" | "a_verifier",
+    invoice_contact: str(fd, "invoice_contact"),
   };
 }
 

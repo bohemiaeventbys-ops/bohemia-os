@@ -58,8 +58,8 @@ export function Sidebar({ main, upcoming, bottom, unread }: { main: NavItem[]; u
 export function MobileNav({ main, bottom, unread, moreLabel = "Plus", keepOrder = false }: { main: NavItem[]; bottom: NavItem[]; unread: number; moreLabel?: string; keepOrder?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const SHORT: Record<string, string> = { dashboard: "Accueil", "ma-journee": "Ma journée", calendrier: "Agenda", evenements: "Événements", taches: "Tâches", equipe: "Équipe", pointage: "Pointage", stock: "Stock", conges: "Congés", achats: "Achats", fournisseurs: "Fournisseurs", clients: "Clients", devis: "Devis", tva: "TVA" };
-  const PRIORITY = ["semaine", "evenements", "devis", "stock", "calendrier", "taches", "ma-journee", "terrain", "dashboard", "conges", "pointage", "equipe"];
+  const SHORT: Record<string, string> = { dashboard: "Accueil", "ma-journee": "Ma journée", calendrier: "Agenda", evenements: "Événements", taches: "Tâches", equipe: "Équipe", pointage: "Pointage", stock: "Stock", conges: "Congés", achats: "Achats", fournisseurs: "Fournisseurs", clients: "Clients", devis: "Devis", tva: "TVA", caisse: "Caisse" };
+  const PRIORITY = ["semaine", "caisse", "evenements", "devis", "stock", "calendrier", "taches", "ma-journee", "terrain", "dashboard", "conges", "pointage", "equipe"];
   const rank = (k: string) => (PRIORITY.includes(k) ? PRIORITY.indexOf(k) : 99);
   const sorted = keepOrder ? main : [...main].sort((a, b) => rank(a.key) - rank(b.key));
   const visible = sorted.slice(0, 4);

@@ -1,6 +1,6 @@
 import { ActionForm, FormReset, SubmitButton } from "@/components/ui/action-form";
 import { Field, Input, Textarea } from "@/components/ui/field";
-import { SUPPLIER_CATEGORIES, SUPPLIER_KIND, type Supplier } from "@/lib/suppliers";
+import { CAN_INVOICE, SUPPLIER_CATEGORIES, SUPPLIER_KIND, type Supplier } from "@/lib/suppliers";
 import { saveSupplier } from "./actions";
 
 const chip = "cursor-pointer rounded-full bg-paper px-4 py-2.5 text-base font-semibold ring-1 ring-line has-[:checked]:bg-ink has-[:checked]:text-ivory has-[:checked]:ring-ink";
@@ -33,6 +33,19 @@ export function SupplierForm({ s }: { s?: Supplier }) {
           ))}
         </div>
         <Input name="categories_extra" defaultValue={extra.join(", ")} placeholder="Autre (séparer par des virgules)" className="mt-2" />
+      </fieldset>
+      <fieldset className="rounded-2xl bg-sand-50 p-4 ring-1 ring-line">
+        <legend className="label px-1">Peut fournir une facture</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {Object.entries(CAN_INVOICE).map(([k, v]) => (
+            <label key={k} className="cursor-pointer rounded-xl bg-paper px-3 py-3 text-center text-base font-bold ring-1 ring-line has-[:checked]:bg-olive-700 has-[:checked]:text-white has-[:checked]:ring-olive-700">
+              <input type="radio" name="can_invoice" value={k} defaultChecked={(s?.can_invoice ?? "a_verifier") === k} className="sr-only" />{v.label}
+            </label>
+          ))}
+        </div>
+        <Field label="Contact pour demander la facture" className="mt-3" hint="Nom, téléphone ou email à utiliser. Vide : le contact principal.">
+          <Input name="invoice_contact" defaultValue={s?.invoice_contact ?? ""} placeholder="Ex. Comptabilité · 05 22 00 00 00" />
+        </Field>
       </fieldset>
       <details className="rounded-2xl bg-sand-50 ring-1 ring-line">
         <summary className="cursor-pointer list-none px-4 py-3 text-base font-bold text-plum-700">+ Plus d&apos;infos (facultatif)</summary>
