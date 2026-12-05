@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertCircle, AlertTriangle, CheckCircle2, PackageCheck, CalendarClock, Calculator, FileText, Hammer, Lock, PackagePlus, Pencil, Plus, Sparkles, Warehouse } from "lucide-react";
+import { AlertCircle, AlertTriangle, Camera, CheckCircle2, PackageCheck, CalendarClock, Calculator, FileText, Hammer, Lock, PackagePlus, Pencil, Plus, Sparkles, Warehouse } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Empty } from "@/components/ui/empty";
@@ -29,6 +29,7 @@ import { FormulaBox } from "./formula-box";
 import { ClientDocsCard } from "./client-docs-card";
 import { MaterialsCard } from "./materials-card";
 import { TeamCard } from "./team-card";
+import { InstallCard } from "./install-card";
 import { DesignUpload } from "./design-upload";
 import { DesignValidations, Inspirations, RemoveDesignButton, Zoomable } from "./event-widgets";
 import { PrintChoice } from "@/components/print-choice";
@@ -56,6 +57,12 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     supabase.from("field_docs").select("item_id").eq("event_id", id).eq("kind", "manque"),
   ]);
   const people = (staff ?? []) as Employee[];
+  const [{ data: canField }, { data: instDocs }] = await Promise.all([
+    supabase.rpc("can_field", { p_event: id }),
+    supabase.from("field_docs").select("id, file_path, created_by").eq("event_id", id).eq("kind", "photo_installation").order("created_at"),
+  ]);
+  const instUrls = await signedUrls(supabase, "field-docs", (instDocs ?? []).map((d) => d.file_path as string | null));
+  const firstName = (empId: string | null | undefined) => (empId ? (people.find((p) => p.id === empId)?.first_name ?? null) : null);
   const tasks = sortTasks((taskData ?? []) as Task[]);
   const done = tasks.filter((t) => DONE_STATUSES.includes(t.status)).length;
   const lines = (lineData ?? []) as EventItem[];
@@ -130,6 +137,14 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
       <div className="grid gap-5 xl:grid-cols-3">
         <div className="space-y-5 xl:col-span-2">
+          <Card>
+            <div id="installation" className="scroll-mt-24" />
+            <CardHeader icon={<Camera />} tone="teal" title="📸 Installation" subtitle={(instDocs ?? []).length ? `${(instDocs ?? []).length} photo(s)` : "Marquez « installé » et ajoutez les photos"} />
+            <InstallCard eventId={id} installedAt={(e as { installed_at?: string | null }).installed_at ?? null}
+              installedBy={firstName((e as { installed_by?: string | null }).installed_by)}
+              canAct={!!canField} canManage={canEdit}
+              photos={(instDocs ?? []).map((d) => ({ id: d.id as string, url: d.file_path ? instUrls.get(d.file_path as string) ?? null : null, by: firstName(d.created_by as string | null), mine: d.created_by === s.employee.id }))} />
+          </Card>
           {/* Design de l'événement */}
           <Card>
             <div id="design" className="scroll-mt-24" />

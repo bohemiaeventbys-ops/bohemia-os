@@ -38,7 +38,7 @@ const FR = {
   "t.noItems": "Aucun matériel prévu pour cet événement.", "t.allLoaded": "Tout est chargé",
   // Installation
   "t.visual": "Visuel validé par le client", "t.noVisual": "Pas encore de visuel validé.", "t.reportProblem": "Signaler un problème",
-  "t.addPhoto": "Ajouter une photo de l'installation", "t.problemSaved": "Problème signalé", "t.photoSaved": "Photo enregistrée", "t.photos": "Photos de l'installation",
+  "t.addPhoto": "Ajouter une photo de l'installation", "t.install": "C'est installé", "t.installed": "Installé", "t.problemSaved": "Problème signalé", "t.photoSaved": "Photo enregistrée", "t.photos": "Photos de l'installation",
   // Envoi de photos
   "p.take": "Prendre la photo", "p.retake": "Reprendre", "p.send": "Envoyer", "p.sending": "Envoi en cours…", "p.pending": "Photo en attente d'envoi",
   "p.pendingN": "photo(s) en attente d'envoi : elles partiront dès que le réseau revient", "p.retry": "Réessayer maintenant", "p.note": "Commentaire (facultatif)",
@@ -77,7 +77,7 @@ const AR: Record<Key, string> = {
   "t.howMany": "شحال ناقص؟", "t.missingSaved": "النقص تسجل", "t.damagedSaved": "الحاجة المخسرة تسجلات",
   "t.noItems": "ما كاين حتى معدات لهاد الحفلة.", "t.allLoaded": "كلشي تحمل",
   "t.visual": "التصميم اللي وافق عليه الزبون", "t.noVisual": "باقي ما كاين تصميم موافق عليه.", "t.reportProblem": "بلغ على مشكل",
-  "t.addPhoto": "زيد صورة ديال التركيب", "t.problemSaved": "المشكل تسجل", "t.photoSaved": "الصورة تسجلات", "t.photos": "صور التركيب",
+  "t.addPhoto": "زيد صورة ديال التركيب", "t.install": "سالينا التركيب", "t.installed": "تركب", "t.problemSaved": "المشكل تسجل", "t.photoSaved": "الصورة تسجلات", "t.photos": "صور التركيب",
   "p.take": "صور", "p.retake": "عاود الصورة", "p.send": "صيفط", "p.sending": "كيتصيفط…", "p.pending": "الصورة كتسنى الإرسال",
   "p.pendingN": "صورة كتسنى الإرسال: غادي تمشي ملي يرجع الريزو", "p.retry": "عاود دابا", "p.note": "ملاحظة (اختياري)",
   "p.cancel": "إلغاء", "p.error": "ما قدرناش نصيفطو دابا", "p.saved": "تسجل",

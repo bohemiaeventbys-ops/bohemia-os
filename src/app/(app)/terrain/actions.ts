@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const FIELD_BUCKET = "field-docs";
 const KINDS = ["bl", "facture", "photo_installation", "probleme", "manque", "abime"] as const;
@@ -41,16 +42,30 @@ export async function sendFieldDoc(fd: FormData): Promise<FieldResult> {
   const { error } = await supabase.from("field_docs").insert({ event_id: eventId, kind, file_path: path, note, item_id: itemId, qty, client_uid: uid });
   if (error && error.code !== "23505") return { ok: false, error: error.message.includes("row-level") ? "denied" : "server" };
   revalidatePath("/terrain");
+  revalidatePath(`/evenements/${eventId}`);
   return { ok: true };
 }
 
 /** Livraison confirmée / facture remise (ou annulation) */
-export async function markField(eventId: string, what: "livre" | "facture", value: boolean): Promise<FieldResult> {
-  if (!UUID.test(eventId) || !["livre", "facture"].includes(what)) return { ok: false, error: "invalid" };
+export async function markField(eventId: string, what: "livre" | "facture" | "installe", value: boolean): Promise<FieldResult> {
+  if (!UUID.test(eventId) || !["livre", "facture", "installe"].includes(what)) return { ok: false, error: "invalid" };
   const supabase = await createClient();
   const { error } = await supabase.rpc("field_mark", { p_event: eventId, p_what: what, p_value: value });
   if (error) return { ok: false, error: error.message.includes("Permission") ? "denied" : "server" };
   revalidatePath("/terrain");
+  revalidatePath(`/evenements/${eventId}`);
+  return { ok: true };
+}
+
+/** Retirer une photo d'installation envoyée par erreur */
+export async function removeInstallPhoto(docId: string): Promise<FieldResult> {
+  if (!UUID.test(docId)) return { ok: false, error: "invalid" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("field_docs").delete().eq("id", docId).eq("kind", "photo_installation").select("event_id, file_path");
+  if (error) return { ok: false, error: "server" };
+  if (!data?.length) return { ok: false, error: "denied" };
+  if (data[0].file_path) await createAdminClient().storage.from(FIELD_BUCKET).remove([data[0].file_path]);
+  revalidatePath(`/evenements/${data[0].event_id}`);
   return { ok: true };
 }
 

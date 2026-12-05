@@ -222,7 +222,7 @@ function Flash({ tone, children }: { tone: "ok" | "wait" | "err"; children: Reac
 /* Boutons d'état : livraison confirmée, facture remise, chargé */
 /* ------------------------------------------------------------------ */
 export function MarkButton({ lang, eventId, what, done, labelOn, labelOff, kind = "button" }: {
-  lang: Lang; eventId: string; what: "livre" | "facture"; done: boolean; labelOn: Key; labelOff: Key; kind?: "button" | "check";
+  lang: Lang; eventId: string; what: "livre" | "facture" | "installe"; done: boolean; labelOn: Key; labelOff: Key; kind?: "button" | "check";
 }) {
   const [pending, start] = useTransition();
   const [err, setErr] = useState<Key | null>(null);

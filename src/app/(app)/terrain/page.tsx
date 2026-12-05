@@ -19,7 +19,7 @@ type Ev = {
   id: string; name: string; event_date: string; status: string; address: string | null; client_name: string | null; client_phone: string | null;
   load_at: string | null; delivery_at: string | null; setup_at: string | null; start_at: string | null; teardown_at: string | null;
   access_notes: string | null; site_contact_name: string | null; site_contact_phone: string | null;
-  delivered_at: string | null; invoice_handed_at: string | null;
+  delivered_at: string | null; invoice_handed_at: string | null; installed_at?: string | null;
 };
 type View = "chauffeur" | "depot" | "installation";
 const VIEWS: View[] = ["chauffeur", "depot", "installation"];
@@ -270,6 +270,7 @@ async function Installation({ lang, events }: { lang: Lang; events: Ev[] }) {
             </div>
           )}
         </div>
+        <MarkButton lang={lang} eventId={e.id} what="installe" done={!!e.installed_at} labelOn="t.installed" labelOff="t.install" />
         <FieldReport lang={lang} eventId={e.id} kind="photo_installation" label={t(lang, "t.addPhoto")} icon={<Camera className="h-6 w-6" />} tone="teal" success="t.photoSaved" />
         <SheetLink lang={lang} id={e.id} />
         <FieldReport lang={lang} eventId={e.id} kind="probleme" label={t(lang, "t.reportProblem")} icon={<AlertTriangle className="h-6 w-6" />} tone="clay" photo="optional" note success="t.problemSaved" />
