@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireSession } from "@/lib/auth";
 import { fail, str, type ActionResult } from "@/lib/action";
 import { isValidISODate } from "@/lib/dates";
@@ -21,12 +22,34 @@ export async function requestLeave(_: ActionResult, fd: FormData): Promise<Actio
   if (!start || !end || !isValidISODate(start) || !isValidISODate(end)) return { error: "Indiquez la date." };
   if (end < start) return { error: "La date de fin est avant la date de début." };
 
+  const dur = str(fd, "duree") ?? "journee";
+  let startTime: string | null = null, endTime: string | null = null;
+  if (dur === "matin") { startTime = "09:00"; endTime = "13:00"; }
+  else if (dur === "apres_midi") { startTime = "14:00"; endTime = "18:00"; }
+  else if (dur === "heures") {
+    startTime = str(fd, "start_time"); endTime = str(fd, "end_time");
+    const ok = (t: string | null) => !!t && /^\d{2}:\d{2}$/.test(t);
+    if (!ok(startTime) || !ok(endTime)) return { error: "Indiquez l'heure de début et de fin." };
+    if (endTime! <= startTime!) return { error: "L'heure de fin doit être après l'heure de début." };
+  }
+
   const canManage = s.can("leaves.manage");
   const forWho = canManage ? str(fd, "employee_id") ?? s.employee.id : s.employee.id;
   const direct = canManage && fd.get("direct") === "on";
+  let attachment: string | null = null;
+  const file = fd.get("file");
+  if (file instanceof File && file.size > 0) {
+    if (!(file.type.startsWith("image/") || file.type === "application/pdf")) return { error: "Le justificatif doit être une photo ou un PDF." };
+    if (file.size > 9.5 * 1024 * 1024) return { error: "Fichier trop lourd (10 Mo maximum)." };
+    const ext = file.type === "application/pdf" ? "pdf" : (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "jpg";
+    attachment = `${forWho}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const { error: upErr } = await createAdminClient().storage.from("leave-docs").upload(attachment, file, { contentType: file.type });
+    if (upErr) return { error: "Le justificatif n'a pas pu être envoyé. Réessayez." };
+  }
   const supabase = await createClient();
   const { error } = await supabase.from("leave_requests").insert({
     employee_id: forWho, leave_type: type, start_date: start, end_date: end, comment: str(fd, "comment"),
+    start_time: startTime, end_time: endTime, attachment_path: attachment,
     status: direct ? "validee" : "en_attente",
     ...(direct ? { reviewed_by: s.employee.id, reviewed_at: new Date().toISOString() } : {}),
   });

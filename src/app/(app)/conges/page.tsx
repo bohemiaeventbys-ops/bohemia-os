@@ -16,6 +16,8 @@ import { fullName } from "@/lib/format";
 import { LEAVE_HINT, LEAVE_STATUS, LEAVE_TONE, LEAVE_TYPE } from "@/lib/labels";
 import type { Employee, LeaveRequest } from "@/lib/types";
 import { cancelLeave, requestLeave, reviewLeave } from "./actions";
+import { DurationPicker } from "./duration-picker";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata = { title: "Congés & absences" };
 
@@ -27,7 +29,14 @@ type SP = { vue?: string; employe?: string; type?: string; statut?: string; nouv
 
 function period(l: LeaveRequest) {
   const n = diffDays(l.end_date, l.start_date) + 1;
-  return l.start_date === l.end_date ? `Le ${formatDayShort(l.start_date)}` : `Du ${formatDayShort(l.start_date)} au ${formatDayShort(l.end_date)} · ${n} jours`;
+  const hh = (t: string) => t.slice(0, 5).replace(":", "h");
+  const hours = l.start_time && l.end_time ? ` · ${hh(l.start_time)} → ${hh(l.end_time)}` : " · toute la journée";
+  return (l.start_date === l.end_date ? `Le ${formatDayShort(l.start_date)}` : `Du ${formatDayShort(l.start_date)} au ${formatDayShort(l.end_date)} · ${n} jours`) + hours;
+}
+
+function Attachment({ url }: { url?: string }) {
+  if (!url) return null;
+  return <a href={url} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-plum-100 px-3 py-1.5 text-sm font-bold text-plum-700">📎 Voir le justificatif</a>;
 }
 
 export default async function CongesPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -50,6 +59,14 @@ export default async function CongesPage({ searchParams }: { searchParams: Promi
   const pending = (pendingData ?? []) as LeaveRequest[];
   const people = new Map(((staff ?? []) as Employee[]).map((p) => [p.id, p]));
 
+  const attachPaths = [...mine, ...pending].map((l) => l.attachment_path).filter((p): p is string => !!p);
+  const attachUrls = new Map<string, string>();
+  if (attachPaths.length) {
+    const { data: signed } = await createAdminClient().storage.from("leave-docs").createSignedUrls(attachPaths, 3600);
+    for (const x of signed ?? []) if (x.path && x.signedUrl) attachUrls.set(x.path, x.signedUrl);
+  }
+  const att = (l: LeaveRequest) => (l.attachment_path ? attachUrls.get(l.attachment_path) : undefined);
+
   let history: LeaveRequest[] = [];
   if (vue === "historique") {
     let q = supabase.from("leave_requests").select("*").order("start_date", { ascending: false }).limit(300);
@@ -71,7 +88,7 @@ export default async function CongesPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title={followsTeam ? "Congés & absences" : "Mes congés"}
-        subtitle="Demandez un congé en trois gestes. La direction valide ou refuse, et vous êtes prévenu(e) tout de suite." />
+        subtitle="Sortie, demi-journée ou congé : choisissez, envoyez. La direction valide ou refuse, et vous êtes prévenu(e) tout de suite." />
       {tabs.length > 1 && <Tabs active={vue} items={tabs} />}
 
       {vue === "miennes" && (
@@ -97,6 +114,8 @@ export default async function CongesPage({ searchParams }: { searchParams: Promi
                   <Field label="Du (ou le)"><Input type="date" name="start_date" required min={canManage ? undefined : addDays(today, -30)} defaultValue={today} /></Field>
                   <Field label="Au" hint="Laissez vide pour un seul jour"><Input type="date" name="end_date" /></Field>
                 </div>
+                <DurationPicker />
+                <Field label="📎 Justificatif (facultatif)" hint="Photo ou PDF : certificat, convocation…"><Input type="file" name="file" accept="image/*,application/pdf" /></Field>
                 <Field label="Un mot pour la direction (facultatif)"><Textarea name="comment" rows={2} placeholder="Ex. mariage de ma sœur, rendez-vous médical…" /></Field>
                 {canManage && (
                   <div className="grid gap-4 rounded-xl bg-sand-50 p-4 sm:grid-cols-2">
@@ -129,6 +148,7 @@ export default async function CongesPage({ searchParams }: { searchParams: Promi
                       </div>
                       <p className="text-[13px] text-ink-500">{period(l)}</p>
                       {l.comment && <p className="mt-0.5 text-xs text-ink-400">« {l.comment} »</p>}
+                      <Attachment url={att(l)} />
                       {l.review_comment && <p className={cn("mt-1.5 rounded-lg px-2.5 py-1.5 text-xs", l.status === "refusee" ? "bg-clay-50 text-clay-700" : "bg-sage-50 text-sage-700")}>Réponse : {l.review_comment}</p>}
                     </div>
                     {l.status === "en_attente" && (
@@ -162,6 +182,7 @@ export default async function CongesPage({ searchParams }: { searchParams: Promi
                           <Badge tone={LEAVE_TONE[l.leave_type]}>{LEAVE_TYPE[l.leave_type]}</Badge> {period(l)}
                         </p>
                         {l.comment && <p className="mt-1 text-sm text-ink-500">« {l.comment} »</p>}
+                        <Attachment url={att(l)} />
                         {l.created_at && <p className="mt-1 text-xs text-ink-300">Demandé {relativeTime(l.created_at)}</p>}
                       </div>
                     </div>
@@ -205,7 +226,7 @@ export default async function CongesPage({ searchParams }: { searchParams: Promi
                         <tr key={l.id}>
                           <td><span className="flex items-center gap-2.5">{p && <Avatar person={p} size={28} />}<span className="font-medium">{fullName(p)}</span></span></td>
                           <td><Badge tone={LEAVE_TONE[l.leave_type]}>{LEAVE_TYPE[l.leave_type]}</Badge></td>
-                          <td className="whitespace-nowrap text-ink-600">{formatDate(l.start_date)}{l.end_date !== l.start_date ? ` → ${formatDate(l.end_date)}` : ""}</td>
+                          <td className="whitespace-nowrap text-ink-600">{formatDate(l.start_date)}{l.end_date !== l.start_date ? ` → ${formatDate(l.end_date)}` : ""}{l.start_time && l.end_time ? ` · ${l.start_time.slice(0, 5)}–${l.end_time.slice(0, 5)}` : ""}</td>
                           <td><Badge tone={LEAVE_STATUS[l.status].tone}>{LEAVE_STATUS[l.status].label}</Badge></td>
                           <td className="max-w-[280px] text-xs text-ink-500">{l.comment}{l.review_comment && <span className="block text-ink-400">Réponse : {l.review_comment}</span>}</td>
                           <td className="text-xs text-ink-500">{l.reviewed_by ? fullName(people.get(l.reviewed_by)) : "—"}</td>

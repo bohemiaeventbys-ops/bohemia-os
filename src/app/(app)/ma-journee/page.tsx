@@ -61,7 +61,7 @@ export default async function MaJournee({ searchParams }: { searchParams: Promis
   const tiles = (
       <div className={cn(s.simple ? "mt-8" : "mb-8", "grid grid-cols-2 gap-3 md:grid-cols-4")}>
         <QuickTile href="/taches?vue=miennes" tone="sage" icon={<ListChecks />} label="Mes tâches" hint={`${tasks.length} en cours`} />
-        <QuickTile href="/conges?nouveau=1" tone="clay" icon={<Plane />} label="Demander un congé" hint="Congé, maladie, absence…" />
+        <QuickTile href="/conges?nouveau=1" tone="clay" icon={<Plane />} label="Demander : sortie, demi-journée, congé" hint="De telle heure à telle heure, ou la journée" />
         <QuickTile href="/pointage" tone="teal" icon={<Clock />} label="Mon pointage" hint="Mes heures" />
         {s.can("stock.move") || s.can("stock.manage")
           ? <QuickTile href="/stock?vue=sorties" tone="ochre" icon={<Warehouse />} label="Matériel" hint="À préparer, charger, faire revenir" />

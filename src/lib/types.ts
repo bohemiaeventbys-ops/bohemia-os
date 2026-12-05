@@ -47,6 +47,7 @@ export interface NotificationRow {
 export interface LeaveRequest {
   id: string; employee_id: string; leave_type: string; start_date: string; end_date: string; status: string; comment: string | null;
   reviewed_by?: string | null; reviewed_at?: string | null; review_comment?: string | null; created_at?: string;
+  start_time?: string | null; end_time?: string | null; attachment_path?: string | null;
 }
 
 export type EventFinance = {
