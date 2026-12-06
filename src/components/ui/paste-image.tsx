@@ -17,6 +17,7 @@ function visible(el: Element) {
 export function PasteImage() {
   const last = useRef<{ el: HTMLInputElement; at: number } | null>(null);
   const [has, setHas] = useState(false);
+  const [scrolling, setScrolling] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -43,7 +44,11 @@ export function PasteImage() {
       if (put(files)) e.preventDefault();
     };
     document.addEventListener("paste", onPaste);
-    return () => { mo.disconnect(); document.removeEventListener("pointerdown", remember, true); document.removeEventListener("focusin", remember, true); document.removeEventListener("paste", onPaste); };
+    // Le bouton se cache pendant qu'on fait défiler (il ne gêne plus les cases)
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => { setScrolling(true); clearTimeout(timer); timer = setTimeout(() => setScrolling(false), 900); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { clearTimeout(timer); window.removeEventListener("scroll", onScroll); mo.disconnect(); document.removeEventListener("pointerdown", remember, true); document.removeEventListener("focusin", remember, true); document.removeEventListener("paste", onPaste); };
   }, []);
 
   function target(): HTMLInputElement | null {
@@ -95,8 +100,9 @@ export function PasteImage() {
     <>
       {has && (
         <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={fromButton}
-          className="fixed bottom-24 right-4 z-[45] rounded-full bg-teal-700 px-4 py-3 text-sm font-bold text-ivory shadow-lg ring-2 ring-ivory lg:bottom-6 print:hidden">
-          📋 Coller une image
+          aria-label="Coller une image" title="Coller une image"
+          className={`fixed bottom-24 right-3 z-[45] grid h-12 w-12 place-items-center rounded-full bg-teal-700/90 text-xl shadow-lg ring-2 ring-ivory transition-opacity duration-200 lg:bottom-6 print:hidden ${scrolling ? "pointer-events-none opacity-0" : "opacity-100"}`}>
+          📋
         </button>
       )}
       {msg && <div role="status" className="fixed bottom-40 right-4 z-50 max-w-xs rounded-2xl bg-ink px-4 py-3 text-sm font-semibold text-ivory shadow-lg lg:bottom-20 print:hidden">{msg}</div>}
