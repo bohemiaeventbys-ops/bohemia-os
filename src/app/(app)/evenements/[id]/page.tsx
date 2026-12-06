@@ -30,6 +30,7 @@ import { ClientDocsCard } from "./client-docs-card";
 import { MaterialsCard } from "./materials-card";
 import { TeamCard } from "./team-card";
 import { InstallCard } from "./install-card";
+import { eventStage } from "@/lib/event-stage";
 import { DesignUpload } from "./design-upload";
 import { DesignValidations, Inspirations, RemoveDesignButton, Zoomable } from "./event-widgets";
 import { PrintChoice } from "@/components/print-choice";
@@ -139,8 +140,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
         <div className="space-y-5 xl:col-span-2">
           <Card>
             <div id="installation" className="scroll-mt-24" />
-            <CardHeader icon={<Camera />} tone="teal" title="📸 Installation" subtitle={(instDocs ?? []).length ? `${(instDocs ?? []).length} photo(s)` : "Marquez « installé » et ajoutez les photos"} />
-            <InstallCard eventId={id} installedAt={(e as { installed_at?: string | null }).installed_at ?? null}
+            <CardHeader icon={<Camera />} tone="teal" title="🚦 Étape et photos" subtitle={(instDocs ?? []).length ? `${(instDocs ?? []).length} photo(s)` : "Marquez « installé » et ajoutez les photos"} />
+            <InstallCard eventId={id} stage={eventStage(e as never)} installedAt={(e as { installed_at?: string | null }).installed_at ?? null}
               installedBy={firstName((e as { installed_by?: string | null }).installed_by)}
               canAct={!!canField} canManage={canEdit}
               photos={(instDocs ?? []).map((d) => ({ id: d.id as string, url: d.file_path ? instUrls.get(d.file_path as string) ?? null : null, by: firstName(d.created_by as string | null), mine: d.created_by === s.employee.id }))} />

@@ -13,6 +13,8 @@ import { AGENDA_KINDS, AGENDA_STYLE, type AgendaKind } from "@/lib/agenda";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Input, Textarea } from "@/components/ui/field";
 import { addAgenda, deleteAgenda } from "../calendrier/actions";
+import { signedUrls } from "@/lib/storage";
+import { eventStage, stageInfo } from "@/lib/event-stage";
 
 type Agenda = { id: string; day: string; start_time: string | null; end_time: string | null; kind: AgendaKind; title: string; details: string | null; phone: string | null; place?: string | null; created_by: string | null };
 
@@ -59,6 +61,15 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
   const mineEvents = new Set(mine.map((a) => a.event_id));
   const events = ((evData ?? []) as EventRow[]).filter((e) => seesAll || mineEvents.has(e.id));
   const evMap = new Map(events.map((e) => [e.id, e]));
+  // Événements faits : passés ou marqués « installé » → icône verte + photos de l'installation
+  const { data: instDocs } = events.length
+    ? await supabase.from("field_docs").select("event_id, file_path").eq("kind", "photo_installation").in("event_id", events.map((e) => e.id)).order("created_at").limit(600)
+    : { data: [] };
+  const photosOf = new Map<string, string[]>();
+  for (const d of instDocs ?? []) if (d.file_path) photosOf.set(d.event_id as string, [...(photosOf.get(d.event_id as string) ?? []), d.file_path as string]);
+  const thumbPaths = [...photosOf.values()].flatMap((v) => v.slice(0, 3));
+  const thumbUrls = thumbPaths.length ? await signedUrls(supabase, "field-docs", thumbPaths) : new Map<string, string>();
+  const isDone = (e: EventRow) => e.event_date < today || ["installe", "desinstalle"].includes(eventStage(e as never));
   const gridDays: string[] = [];
   for (let d = monday; d <= sunday; d = addDays(d, 1)) gridDays.push(d);
   const dayName = (d: string) => new Intl.DateTimeFormat(ar ? "ar-MA" : "fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(d + "T12:00:00Z"));
@@ -78,18 +89,20 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
   const pickedEvents = evsOn(picked);
   const pickedMissions = myMissionsOn(picked);
   const upcoming = monthEvents.filter((e) => e.event_date >= (isThisMonth ? today : first) && e.event_date !== picked);
+  const pastDone = monthEvents.filter((e) => e.event_date < today && e.event_date !== picked).sort((a, b) => (a.event_date < b.event_date ? 1 : -1));
   const href = (q: Record<string, string>) => `/semaine?${new URLSearchParams(q).toString()}`;
 
   const EventCard = ({ e }: { e: EventRow }) => {
     const color = TYPE_COLOR[e.event_type] ?? TYPE_COLOR.autre;
     return (
-      <li className="flex items-stretch gap-2">
+      <div className="flex items-stretch gap-2">
         <Link href={`/evenements/${e.id}/fiche`} className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden rounded-2xl bg-white py-3 pe-4 ps-3 shadow-card ring-1 ring-line" style={{ borderInlineStart: `6px solid ${color}` }}>
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-2xl" style={{ background: `${color}22` }} aria-hidden>{TYPE_EMOJI[e.event_type] ?? "✨"}</span>
           <span className="min-w-0 flex-1">
             <span className="block text-[17px] font-bold leading-tight" dir="auto">{e.name}</span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-ink-500">
               <span className="font-semibold" style={{ color }}>{EVENT_TYPE[e.event_type] ?? ""}</span>
+              {(() => { const i = stageInfo(eventStage(e as never)); return <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${i.cls}`}>{i.emoji} {ar ? i.ar : i.label}</span>; })()}
               {firstTime(e) && <span className="font-semibold tabular-nums text-ink" dir="ltr">{toLocalTime(firstTime(e))}</span>}
               {e.guests ? <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" />{e.guests}</span> : null}
             </span>
@@ -97,7 +110,26 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
           </span>
         </Link>
         <PrintChoice eventId={e.id} compact className="self-center" />
-      </li>
+      </div>
+    );
+  };
+  const Card = ({ e }: { e: EventRow }) => {
+    const done = isDone(e);
+    const ph = photosOf.get(e.id) ?? [];
+    if (!done) return <EventCard e={e} />;
+    return (
+      <div className="space-y-1.5">
+        <div className="relative"><EventCard e={e} />
+          <span className="pointer-events-none absolute -start-1 -top-2 rounded-full bg-sage-600 px-2.5 py-0.5 text-xs font-bold text-white shadow">✅ {(() => { const st = eventStage(e as never); const i = stageInfo(st); return st === "installe" || st === "desinstalle" ? (ar ? i.ar : i.label) : ar ? "تدار" : "Fait"; })()}</span>
+        </div>
+        <Link href={`/evenements/${e.id}#installation`} className="flex items-center gap-2 rounded-xl bg-sage-50 px-3 py-2 ring-1 ring-sage-200">
+          {ph.slice(0, 3).map((p) => thumbUrls.get(p) ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={p} src={thumbUrls.get(p)} alt="" className="h-12 w-12 rounded-lg object-cover" />
+          ) : null)}
+          <span className="text-sm font-bold text-sage-800">📸 {ph.length ? `${ph.length} photo${ph.length > 1 ? "s" : ""}` : ar ? "زيد الصور" : "Ajouter les photos"}</span>
+        </Link>
+      </div>
     );
   };
   const dayLabel = (d: string) => new Intl.DateTimeFormat(ar ? "ar-MA" : "fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(d + "T12:00:00Z"));
@@ -228,7 +260,7 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
           </ul>
         )}
         {pickedEvents.length === 0 && agOn(picked).length === 0 ? <p className="text-ink-500">{ar ? "ما كاين والو" : "Rien ce jour-là."}</p>
-          : <ul className="space-y-2.5">{pickedEvents.map((e) => <EventCard key={e.id} e={e} />)}</ul>}
+          : <ul className="space-y-2.5">{pickedEvents.map((e) => <li key={e.id}><Card e={e} /></li>)}</ul>}
         {agOn(picked).length > 0 && (
           <ul className="mt-2.5 space-y-2">
             {agOn(picked).map((a) => {
@@ -258,9 +290,16 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
           {Array.from(new Set(upcoming.map((e) => e.event_date))).map((d) => (
             <div key={d} className="space-y-2">
               <p className="px-1 text-sm font-bold capitalize text-rose-700">{dayLabel(d)}</p>
-              <ul className="space-y-2.5">{upcoming.filter((e) => e.event_date === d).map((e) => <EventCard key={e.id} e={e} />)}</ul>
+              <ul className="space-y-2.5">{upcoming.filter((e) => e.event_date === d).map((e) => <li key={e.id}><Card e={e} /></li>)}</ul>
             </div>
           ))}
+        </section>
+      )}
+
+      {pastDone.length > 0 && (
+        <section className="space-y-2.5">
+          <h2 className="px-1 text-[17px] font-bold text-sage-700">✅ {ar ? "اللي تدارو هاد الشهر" : "Déjà faits ce mois-ci"}</h2>
+          <ul className="space-y-3.5">{pastDone.map((e) => <li key={e.id}><p className="mb-1 px-1 text-xs font-bold capitalize text-ink-400">{dayLabel(e.event_date)}</p><Card e={e} /></li>)}</ul>
         </section>
       )}
     </div>

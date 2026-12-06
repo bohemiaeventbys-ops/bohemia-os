@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { Camera, CheckCircle2, Loader2, Trash2 } from "lucide-react";
 import { shrinkImage } from "@/lib/client/files";
 import { markField, removeInstallPhoto, sendFieldDoc } from "../../terrain/actions";
+import { STAGES, type Stage } from "@/lib/event-stage";
 
 export interface InstallPhoto { id: string; url: string | null; by: string | null; mine: boolean }
 
-export function InstallCard({ eventId, installedAt, installedBy, photos, canAct, canManage }: {
-  eventId: string; installedAt: string | null; installedBy: string | null; photos: InstallPhoto[]; canAct: boolean; canManage: boolean;
+export function InstallCard({ eventId, stage, installedAt, installedBy, photos, canAct, canManage }: {
+  eventId: string; stage: Stage; installedAt: string | null; installedBy: string | null; photos: InstallPhoto[]; canAct: boolean; canManage: boolean;
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -40,6 +41,13 @@ export function InstallCard({ eventId, installedAt, installedBy, photos, canAct,
     router.refresh();
   };
 
+  const setStage = (k: Stage) => start(async () => {
+    const r = k === "creation" ? await markField(eventId, "creation", true)
+      : k === "livraison" ? await markField(eventId, "livre", true)
+      : await markField(eventId, k === "installe" ? "installe" : "desinstalle", true);
+    setMsg(r.ok ? null : { ok: false, text: "Impossible. Réessayez." });
+    router.refresh();
+  });
   const mark = (v: boolean) => start(async () => {
     const r = await markField(eventId, "installe", v);
     setMsg(r.ok ? null : { ok: false, text: "Impossible. Réessayez." });
@@ -48,6 +56,18 @@ export function InstallCard({ eventId, installedAt, installedBy, photos, canAct,
 
   return (
     <div className="space-y-4 p-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {STAGES.map((st, i) => {
+          const cur = STAGES.findIndex((x) => x.key === stage);
+          const reached = i <= cur;
+          return (
+            <button key={st.key} type="button" disabled={!canAct || pending || st.key === stage} onClick={() => setStage(st.key)}
+              className={`min-h-14 rounded-2xl px-2 py-2 text-sm font-bold ring-2 transition ${st.key === stage ? `${st.cls} ring-transparent shadow-card` : reached ? "bg-sage-50 text-sage-700 ring-sage-200" : "bg-paper text-ink-500 ring-line"}`}>
+              {st.emoji} {st.label}
+            </button>
+          );
+        })}
+      </div>
       {installedAt ? (
         <div className="flex flex-wrap items-center gap-2">
           <p className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-sage-100 px-4 text-lg font-bold text-sage-700">

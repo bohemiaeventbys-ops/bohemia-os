@@ -47,8 +47,8 @@ export async function sendFieldDoc(fd: FormData): Promise<FieldResult> {
 }
 
 /** Livraison confirmée / facture remise (ou annulation) */
-export async function markField(eventId: string, what: "livre" | "facture" | "installe", value: boolean): Promise<FieldResult> {
-  if (!UUID.test(eventId) || !["livre", "facture", "installe"].includes(what)) return { ok: false, error: "invalid" };
+export async function markField(eventId: string, what: "livre" | "facture" | "installe" | "desinstalle" | "creation", value: boolean): Promise<FieldResult> {
+  if (!UUID.test(eventId) || !["livre", "facture", "installe", "desinstalle", "creation"].includes(what)) return { ok: false, error: "invalid" };
   const supabase = await createClient();
   const { error } = await supabase.rpc("field_mark", { p_event: eventId, p_what: what, p_value: value });
   if (error) return { ok: false, error: error.message.includes("Permission") ? "denied" : "server" };

@@ -43,15 +43,15 @@ export function EventFields({ e, employees, clients = [], clientId, lang = "fr",
         <Field label={L("Adresse mail du client", "الإيميل ديال الزبون")}><Input name="client_email" type="email" autoComplete="off" placeholder="exemple@gmail.com" /></Field>
         <Field label={L("Adresse du client", "عنوان الزبون")}><Input name="client_address" placeholder={L("Domicile du client (pas le lieu de l'événement)", "")} /></Field>
         <Field label={L("Statut", "الحالة")}><Select name="status" defaultValue={e?.status ?? "confirme"}>{Object.entries(EVENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select></Field>
+        <Field label={L("🎨 Thème", "🎨 الموضوع")}><Input name="theme" defaultValue={e?.theme ?? ""} placeholder={L("Ex. Princesse, Stitch, Bohème, Champêtre…", "")} /></Field>
         <Field label={L("Date", "التاريخ")}><Input type="date" name="event_date" defaultValue={e?.event_date} required /></Field>
         <Field label={L("Nombre de personnes", "عدد الأشخاص")}><Input type="number" name="guests" min={0} inputMode="numeric" defaultValue={e?.guests ?? ""} placeholder="Ex. 150" /></Field>
         <Field label={L("Adresse / lieu", "العنوان / المكان")}><Input name="address" defaultValue={e?.address ?? ""} /></Field>
         <Field label={L("Responsable", "المسؤول")}><Select name="manager_id" defaultValue={e?.manager_id ?? ""}><option value="">—</option>{employees.map((x) => <option key={x.id} value={x.id}>{fullName(x)}</option>)}</Select></Field>
       </section>
-      <section className="enfant-bloc hidden gap-4 rounded-2xl border border-plum-200 bg-plum-50/60 p-4 md:grid-cols-3">
+      <section className="enfant-bloc hidden gap-4 rounded-2xl border border-plum-200 bg-plum-50/60 p-4 md:grid-cols-2">
         <Field label={L("Prénom de l'enfant", "سمية الطفل")}><Input name="child_name" defaultValue={e?.child_name ?? ""} placeholder="Ex. Lina" /></Field>
         <Field label={L("Âge", "العمر")}><Input name="child_age" inputMode="numeric" defaultValue={e?.child_age ?? ""} placeholder="Ex. 5" /></Field>
-        <Field label={L("Thème", "الموضوع")}><Input name="theme" defaultValue={e?.theme ?? ""} placeholder="Ex. Princesse, Stitch…" /></Field>
       </section>
       {packs.length > 0 && (
         <section className="formule-bloc hidden rounded-2xl border border-rose-200 bg-rose-50/60 p-4">

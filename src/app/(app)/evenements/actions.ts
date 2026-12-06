@@ -48,7 +48,8 @@ function payload(fd: FormData) {
     guests: (() => { const n = Number(str(fd, "guests")); return Number.isInteger(n) && n > 0 ? n : null; })(),
     site_contact_name: str(fd, "site_contact_name"),
     site_contact_phone: str(fd, "site_contact_phone"),
-    ...(fd.has("child_name") ? { child_name: str(fd, "child_name"), child_age: str(fd, "child_age"), theme: str(fd, "theme") } : {}),
+    ...(fd.has("child_name") ? { child_name: str(fd, "child_name"), child_age: str(fd, "child_age") } : {}),
+    ...(fd.has("theme") ? { theme: str(fd, "theme") } : {}),
   };
 }
 
