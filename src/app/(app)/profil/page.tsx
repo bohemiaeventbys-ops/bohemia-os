@@ -61,7 +61,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
         </CardBody>
       </Card>
 
-      <Card>
+      <Card id="documents">
         <CardHeader icon={<FileText />} tone="teal" title="Mes documents" subtitle="CIN, attestation CNSS, contrat : prenez une photo ou choisissez un PDF. Une fois envoyé, seule la Direction peut le retirer." />
         <CardBody className="space-y-4">
           <ActionForm action={uploadMyDoc} className="space-y-3">

@@ -4,6 +4,8 @@ import { Topbar } from "@/components/layout/topbar";
 import { BackNav } from "@/components/layout/back-nav";
 import { TapProgress } from "@/components/layout/tap-progress";
 import { PasteImage } from "@/components/ui/paste-image";
+import { DocsReminder } from "@/components/layout/docs-reminder";
+import { missingEmployeeDocs } from "@/lib/employee-docs";
 import { Suspense } from "react";
 import { getSession } from "@/lib/auth";
 import { buildNav } from "@/lib/navigation";
@@ -16,10 +18,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await getSession();
   if (!session) redirect("/connexion?erreur=compte");
   const supabase = await createClient();
-  const [{ count }, urls, lang] = await Promise.all([
+  const [{ count }, urls, lang, missingDocs] = await Promise.all([
     supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
     signedUrls(supabase, "avatars", [session.employee.photo_path]),
     getLang(),
+    session.can("finance.view") ? Promise.resolve([] as string[]) : missingEmployeeDocs(session.employee.id),
   ]);
   const nav = buildNav(session, lang);
   return (
@@ -27,6 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar {...nav} unread={count ?? 0} />
       <TapProgress />
       <PasteImage />
+      <DocsReminder missing={missingDocs} />
       <MobileNav main={nav.main} bottom={nav.bottom} unread={count ?? 0} moreLabel={t(lang, "nav.plus")} keepOrder={session.simple} />
       <div className="lg:ps-64 print:ps-0">
         <Topbar lang={lang} employee={session.employee} unread={count ?? 0} photoUrl={session.employee.photo_path ? urls.get(session.employee.photo_path) ?? null : null} />

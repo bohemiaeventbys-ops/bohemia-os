@@ -20,3 +20,16 @@ export async function listEmployeeDocs(employeeId: string) {
     return [];
   }
 }
+
+/** Documents obligatoires pas encore envoyés par l'employé (CIN, CNSS, contrat). */
+export async function missingEmployeeDocs(employeeId: string): Promise<string[]> {
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin.storage.from("employee-docs").list(employeeId, { limit: 200 });
+    if (error) return [];
+    const have = new Set((data ?? []).map((f) => f.name.split("-")[0]));
+    return ["cin", "contrat", "cnss"].filter((k) => !have.has(k)).map((k) => DOC_KINDS[k]);
+  } catch {
+    return [];
+  }
+}
