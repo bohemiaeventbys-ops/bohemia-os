@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (63 fichiers).
+-- Généré à partir de supabase/migrations/ (64 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -6731,3 +6731,13 @@ begin
 end $$;
 revoke execute on function public.record_birthday_sale(uuid, numeric, numeric) from public, anon;
 grant execute on function public.record_birthday_sale(uuid, numeric, numeric) to authenticated;
+
+-- ==================== 20261206000064_vente_anniv_direction.sql ====================
+-- record_birthday_sale : utilisable aussi par la direction depuis la console (pas d'utilisateur connecté).
+do $$
+declare v text;
+begin
+  v := pg_get_functiondef('public.record_birthday_sale(uuid, numeric, numeric)'::regprocedure);
+  v := replace(v, 'if not public.has_perm(''finance.view'') then', 'if auth.uid() is not null and not public.has_perm(''finance.view'') then');
+  execute v;
+end $$;
