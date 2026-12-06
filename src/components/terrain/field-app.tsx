@@ -156,6 +156,7 @@ export function FieldApp() {
             <Download className="h-6 w-6" /> {progress ?? (pack ? t.update : t.download)}
           </button>
         )}
+        {online && <a href="/terrain" className="inline-flex items-center gap-1 text-[15px] font-semibold text-ink-500"><ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {lang === "ar" ? "الرجوع إلى التطبيق" : "Retour à l'application"}</a>}
         {needLogin && <a href="/connexion?suite=/hors-ligne" className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-ink font-bold text-white"><LogIn className="h-5 w-5" /> {t.login}</a>}
         {notice && <p role="status" className="rounded-xl bg-ochre-50 px-3 py-2 text-[15px] font-semibold text-ochre-700">{notice}</p>}
       </header>

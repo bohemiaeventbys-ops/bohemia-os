@@ -4,7 +4,7 @@ import { requirePerm } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Empty } from "@/components/ui/empty";
-import { formatDateTime } from "@/lib/dates";
+import { addDays, formatDate, formatDateTime, todayISO } from "@/lib/dates";
 import { fullName } from "@/lib/format";
 import { TEMPLATE_LABEL, telLink, waLink } from "@/lib/whatsapp";
 import type { Employee } from "@/lib/types";
@@ -37,6 +37,13 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
   ]);
   const names = new Map([...(cl ?? []), ...(ev ?? [])].map((x) => [x.id as string, x.name as string]));
   const matches = sp.tel ? await findByPhone(sp.tel) : [];
+  const today = todayISO();
+  const [{ data: toConfirm }, { data: pendingProofs }] = await Promise.all([
+    supabase.from("events").select("id, name, event_date, client_name").gte("event_date", today).lte("event_date", addDays(today, 3))
+      .is("delivery_confirmed_at", null).not("status", "in", "(annule,prospect,devis_envoye,cloture)").order("event_date"),
+    supabase.from("design_proofs").select("id, title, version, event_id, created_at, events(name)").eq("status", "a_valider").order("created_at").limit(50),
+  ]);
+  const evName = (x: unknown) => ((Array.isArray(x) ? x[0] : x) as { name?: string } | null)?.name ?? "Événement";
   const now = new Date().toISOString();
 
   const Item = ({ r }: { r: Row }) => {
@@ -102,6 +109,31 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
               ))}
             </ul>
           ) : <div className="p-5"><Link href={`/appels/nouveau?tel=${encodeURIComponent(sp.tel)}`} className="font-bold text-teal-700 underline">Noter un appel avec ce numéro</Link></div>}
+        </Card>
+      )}
+
+      {(toConfirm ?? []).length > 0 && (
+        <Card id="livraisons" className="scroll-mt-24">
+          <CardHeader tone="mist" icon={<CheckCircle2 />} title="Livraisons à confirmer" subtitle="Événements des 3 prochains jours : créneau à confirmer avec la cliente" />
+          <ul className="divide-y divide-line">
+            {(toConfirm ?? []).map((e) => (
+              <li key={e.id}><Link href={`/evenements/${e.id}#cliente`} className="flex flex-wrap items-center gap-2 px-5 py-3 hover:bg-sand-50">
+                <span className="flex-1 font-semibold">{e.name}</span><span className="text-sm text-ink-500">{formatDate(e.event_date)}{e.client_name ? ` · ${e.client_name}` : ""}</span>
+              </Link></li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {(pendingProofs ?? []).length > 0 && (
+        <Card id="designs" className="scroll-mt-24">
+          <CardHeader tone="rose" icon={<MessageCircle />} title="Designs en attente de la cliente" subtitle="Relancer par WhatsApp depuis l'événement" />
+          <ul className="divide-y divide-line">
+            {(pendingProofs ?? []).map((d) => (
+              <li key={d.id}><Link href={`/evenements/${d.event_id}#cliente`} className="flex flex-wrap items-center gap-2 px-5 py-3 hover:bg-sand-50">
+                <span className="flex-1 font-semibold">{evName(d.events)} · {d.title} (v{d.version})</span><span className="text-sm text-ink-500">envoyé le {formatDate((d.created_at as string).slice(0, 10))}</span>
+              </Link></li>
+            ))}
+          </ul>
         </Card>
       )}
 
