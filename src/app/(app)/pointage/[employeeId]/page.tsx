@@ -70,7 +70,7 @@ export default async function EmployeeAttendance({ params, searchParams }: { par
                     <tr key={p.id} className={p.voided ? "opacity-50" : ""}>
                       <td className={`tabular-nums font-medium ${p.voided ? "line-through" : ""}`}>{toLocalTime(p.punched_at)}</td>
                       <td>{PUNCH_KIND[p.kind]}{(p as { motif?: string | null }).motif ? ` (${PUNCH_MOTIF[(p as { motif?: string | null }).motif!] ?? ""})` : ""}</td>
-                      <td className="text-ink-400">{p.source === "kiosque" ? "Kiosque" : "Correction"}</td>
+                      <td className="text-ink-400">{p.source === "kiosque" ? "Kiosque" : p.source === "telephone" ? "Téléphone (wifi bureau)" : "Correction"}</td>
                       <td>{p.voided ? <Badge tone="neutral">Annulé</Badge> : <Badge tone="sage">Valide</Badge>}</td>
                       {canCorrect && (
                         <td>

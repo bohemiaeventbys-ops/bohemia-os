@@ -17,7 +17,7 @@ export async function middleware(request: NextRequest) {
 
   // Configuration incomplète : on l'explique clairement au lieu de planter.
   const missing = [
-    !/^https:\/\/.+\.supabase\.co$/.test(supabaseUrl()) && "NEXT_PUBLIC_SUPABASE_URL",
+    !/^(https:\/\/.+\.supabase\.co|http:\/\/(127\.0\.0\.1|localhost):\d+)$/.test(supabaseUrl()) && "NEXT_PUBLIC_SUPABASE_URL",
     !supabaseAnonKey() && "NEXT_PUBLIC_SUPABASE_ANON_KEY",
     !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() && "SUPABASE_SERVICE_ROLE_KEY",
   ].filter(Boolean) as string[];

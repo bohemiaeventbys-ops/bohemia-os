@@ -1,6 +1,10 @@
 import type { Session } from "./auth";
 import type { Tone } from "./labels";
 import { hasKey, t, type Lang } from "./i18n";
+import { COMPTA_PATHS, TEAM_PATHS } from "./hubs";
+
+const COMPTA: NavItem = { key: "comptabilite", label: "Comptabilité", href: "/comptabilite", icon: "receipt", tone: "ink", short: "Compta", match: COMPTA_PATHS };
+const TEAM: NavItem = { key: "equipe-pointage", label: "Équipe et pointage", href: "/equipe-pointage", icon: "clock", tone: "teal", short: "Équipe", match: TEAM_PATHS };
 
 export interface NavItem {
   key: string;
@@ -10,6 +14,7 @@ export interface NavItem {
   phase?: number; // module prévu dans une phase ultérieure
   tone?: Tone;
   short?: string; // libellé court pour la barre du téléphone
+  match?: string[]; // autres pages qui allument cette entrée (rubriques)
 }
 
 export const UPCOMING: Record<string, { label: string; phase: number; icon: string; summary: string; features: string[] }> = {
@@ -28,8 +33,8 @@ function simpleNav(s: Session): NavItem[] {
   ];
   if (s.can("stock.move") || s.can("stock.manage")) main.push({ key: "stock", label: "Dépôt & Stock", href: "/stock", icon: "warehouse", tone: "ochre" });
   main.push({ key: "conges", label: "Mes congés", href: "/conges", icon: "plane", tone: "clay" });
-  main.push({ key: "pointage", label: "Mon pointage", href: "/pointage", icon: "clock", tone: "teal" });
-  main.push({ key: "achats", label: "Demander un achat", href: "/achats", icon: "shopping", tone: "teal" });
+  main.push(TEAM);
+  main.push(COMPTA);
   main.push({ key: "fichiers", label: "Fichiers", href: "/fichiers", icon: "folder", tone: "plum" });
   main.push({ key: "demandes", label: "Mes demandes", href: "/demandes", icon: "file", tone: "rose" });
   // Les figurines sont dans le stock (catégorie « Figurines polypro ») : tout le monde doit pouvoir les voir.
@@ -47,26 +52,19 @@ export function buildNav(s: Session, lang: Lang = "fr") {
     main.push({ key: "evenements", label: "Événements", href: "/evenements", icon: "sparkles", tone: "rose" });
     if (fin || s.can("quotes.make") || s.can("events.manage")) main.push({ key: "commandes-site", label: "Commandes du site", href: "/commandes-site", icon: "shopping", tone: "rose" });
     main.push({ key: "calendrier", label: "Calendrier", href: "/calendrier", icon: "calendar", tone: "mist" });
-    if (fin || s.can("quotes.make")) main.push({ key: "devis", label: fin ? "Devis & factures" : "Devis", href: "/devis", icon: "receipt", tone: "ink" });
+    main.push(COMPTA);
     if (s.can("clients.manage") || s.can("events.manage") || fin || s.can("quotes.make")) main.push({ key: "clients", label: "Clients", href: "/clients", icon: "contact", tone: "rose" });
     main.push({ key: "stock", label: "Dépôt & Stock", href: "/stock", icon: "warehouse", tone: "ochre" });
     main.push({ key: "fichiers", label: "Fichiers", href: "/fichiers", icon: "folder", tone: "plum" });
     main.push({ key: "fournisseurs", label: "Fournisseurs", href: "/fournisseurs", icon: "store", tone: "plum" });
-    main.push({ key: "achats", label: "Achats", href: "/achats", icon: "shopping", tone: "teal" });
     if (s.can("vehicles.manage") || s.can("finance.view")) main.push({ key: "vehicules", label: "Véhicules", href: "/vehicules", icon: "truck", tone: "teal" });
     main.push({ key: "taches", label: managerish ? "Tâches" : "Mes tâches", href: "/taches", icon: "check", tone: "sage" });
-    if (s.can("employees.view") || s.can("employees.manage") || managerish) main.push({ key: "equipe", label: "Équipe", href: "/equipe", icon: "users", tone: "plum" });
+    main.push(TEAM);
     if (s.can("dashboard.direction") || managerish) main.push({ key: "dashboard", label: "Tableau de bord", href: "/tableau-de-bord", icon: "layout", tone: "ink" });
     main.push({ key: "demandes", label: fin ? "Demandes & attestations" : "Mes demandes", href: "/demandes", icon: "file", tone: "rose" });
-    if (fin) main.push({ key: "ventes-anniversaires", label: "Ventes anniversaires", href: "/ventes-anniversaires", icon: "receipt", tone: "rose" });
-    if (fin) main.push({ key: "paie", label: "Paie", href: "/paie", icon: "receipt", tone: "sage" });
-    if (fin) main.push({ key: "caisse", label: "Caisse", href: "/caisse", icon: "receipt", tone: "teal" });
-    if (fin) main.push({ key: "banque", label: "Banque & caisse", href: "/banque", icon: "receipt", tone: "sage" });
-    if (fin) main.push({ key: "tva", label: "TVA", href: "/tva", icon: "receipt", tone: "ochre" });
     main.push({ key: "ma-journee", label: "Ma journée", href: "/ma-journee", icon: "sun", tone: "ochre" });
     main.push({ key: "terrain", label: "Terrain", href: "/terrain", icon: "truck", tone: "teal" });
     main.push({ key: "vehicule", label: "Prendre / déposer le véhicule", href: "/vehicule", icon: "truck", tone: "teal" });
-    main.push({ key: "pointage", label: s.can("attendance.view_all") || managerish ? "Pointage" : "Mon pointage", href: "/pointage", icon: "clock", tone: "teal" });
     main.push({ key: "conges", label: s.can("leaves.manage") || s.isAdmin ? "Congés & absences" : "Mes congés", href: "/conges", icon: "plane", tone: "clay" });
   }
 
