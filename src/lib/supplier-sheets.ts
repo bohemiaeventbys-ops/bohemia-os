@@ -99,6 +99,22 @@ export async function buildSupplierSheets(supabase: SupabaseClient, e: EventRow)
     if (v.notes) sh.notes.push(v.notes);
   }
 
+  // Activités et stands choisis (ex. stand crêpes → Mouna, burger → Mehdi, glace → Mondolina). Ceux de Bohemia : pas de fiche.
+  const [{ data: acts }, { data: cat }] = await Promise.all([
+    supabase.from("event_activities").select("code, qty, note").eq("event_id", e.id),
+    supabase.from("activity_catalog").select("code, name, emoji, category, made_by"),
+  ]);
+  for (const a of acts ?? []) {
+    const c = (cat ?? []).find((x) => x.code === a.code);
+    const who = (c?.made_by as string | null) ?? null;
+    if (!c || !who || /bohemia/i.test(who)) continue;
+    const x = suppliers.find((s) => norm(s.name).includes(norm(who)) || norm(who).includes(norm(s.name))) ?? null;
+    const sh = get(x ? `sup-${x.id}` : `f-${norm(who)}`, x, who);
+    const label = `${c.emoji ? `${c.emoji} ` : ""}${c.name}${c.category === "stand" || c.category === "atelier" ? ` — ${a.qty} personnes` : ""}`;
+    if (sh.items.some((it) => it.label.toLowerCase().includes(String(c.name).toLowerCase()))) continue;
+    sh.items.push({ label, note: (a.note as string | null) ?? undefined });
+  }
+
   const out = [...sheets.values()];
   for (const sh of out) {
     sh.notes = [...new Set(sh.notes)];
