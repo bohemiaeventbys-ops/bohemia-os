@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (71 fichiers).
+-- Généré à partir de supabase/migrations/ (72 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -6864,3 +6864,9 @@ update public.stock_items set qty_good = 3 where upper(code) = 'DEC-09';
 -- Confirmé le 6 déc : 2 barres lumineuses, 1 miroir.
 update public.stock_items set qty_good = 2, notes = null where upper(code) = 'LUM-01';
 update public.stock_items set qty_good = 1, notes = null where upper(code) = 'MIR-01';
+
+-- ==================== 20261206000072_caisse_bons.sql ====================
+-- Caisse espèces : bon (photo ou PDF) joint à chaque ligne. Propriétaire seule.
+alter table public.bank_lines add column if not exists attachment_path text;
+insert into storage.buckets (id, name, public, file_size_limit) values ('cash-docs', 'cash-docs', false, 10485760)
+on conflict (id) do nothing;

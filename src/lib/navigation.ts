@@ -60,6 +60,7 @@ export function buildNav(s: Session, lang: Lang = "fr") {
     main.push({ key: "demandes", label: fin ? "Demandes & attestations" : "Mes demandes", href: "/demandes", icon: "file", tone: "rose" });
     if (fin) main.push({ key: "ventes-anniversaires", label: "Ventes anniversaires", href: "/ventes-anniversaires", icon: "receipt", tone: "rose" });
     if (fin) main.push({ key: "paie", label: "Paie", href: "/paie", icon: "receipt", tone: "sage" });
+    if (fin) main.push({ key: "caisse", label: "Caisse", href: "/caisse", icon: "receipt", tone: "teal" });
     if (fin) main.push({ key: "banque", label: "Banque & caisse", href: "/banque", icon: "receipt", tone: "sage" });
     if (fin) main.push({ key: "tva", label: "TVA", href: "/tva", icon: "receipt", tone: "ochre" });
     main.push({ key: "ma-journee", label: "Ma journée", href: "/ma-journee", icon: "sun", tone: "ochre" });
