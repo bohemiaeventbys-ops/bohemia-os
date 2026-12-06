@@ -32,7 +32,7 @@ const TYPE_EMOJI: Record<string, string> = {
 const firstTime = (e: EventRow) => e.load_at ?? e.delivery_at ?? e.setup_at ?? e.start_at ?? null;
 
 /** Cette semaine : les événements jour par jour (heure, nom, lieu) et mes missions. Un toucher ouvre la fiche technique. */
-export default async function Semaine({ searchParams }: { searchParams: Promise<{ du?: string; jour?: string; acces?: string }> }) {
+export default async function Semaine({ searchParams }: { searchParams: Promise<{ du?: string; jour?: string; acces?: string; vue?: string }> }) {
   const sp = await searchParams;
   const s = await requireSession();
   const lang = await getLang();
@@ -41,9 +41,12 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
   // Le mois affiché (?du=2026-12-01) et le jour touché (?jour=…, aujourd'hui par défaut)
   const first = startOfMonth(isValidISODate(sp.du) ? sp.du : today);
   const last = endOfMonth(first);
-  const monday = startOfWeek(first);
-  const sunday = addDays(startOfWeek(last), 6);
-  const picked = isValidISODate(sp.jour) ? sp.jour : first <= today && today <= last ? today : first;
+  // Vue « 2 semaines » (par défaut, plus lisible sur téléphone) ou « mois »
+  const twoWeeks = sp.vue !== "mois";
+  const start2 = startOfWeek(isValidISODate(sp.du) ? sp.du : today);
+  const monday = twoWeeks ? start2 : startOfWeek(first);
+  const sunday = twoWeeks ? addDays(start2, 13) : addDays(startOfWeek(last), 6);
+  const picked = isValidISODate(sp.jour) ? sp.jour : twoWeeks ? (monday <= today && today <= sunday ? today : monday) : first <= today && today <= last ? today : first;
   const supabase = await createClient();
 
   const seesAll = s.isAdmin || s.can("events.manage") || s.can("stock.move") || s.can("stock.manage");
@@ -78,7 +81,7 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
   const myMissionsOn = (d: string) => mine.filter((a) => (a.start_at ? toLocalISODate(a.start_at) : evMap.get(a.event_id)?.event_date) === d)
     .sort((a, b) => (a.start_at ?? "").localeCompare(b.start_at ?? ""));
 
-  const monthEvents = events.filter((e) => e.event_date >= first && e.event_date <= last);
+  const monthEvents = twoWeeks ? events.filter((e) => e.event_date >= monday && e.event_date <= sunday) : events.filter((e) => e.event_date >= first && e.event_date <= last);
   const isThisMonth = first === startOfMonth(today);
   const hour = Number(new Intl.DateTimeFormat("fr-FR", { hour: "numeric", hour12: false, timeZone: "Africa/Casablanca" }).format(new Date()));
   const hello = ar ? "السلام" : hour < 18 ? "Bonjour" : "Bonsoir";
@@ -88,9 +91,10 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
   const evsOn = (d: string) => events.filter((e) => e.event_date === d).sort((a, b) => (firstTime(a) ?? "").localeCompare(firstTime(b) ?? ""));
   const pickedEvents = evsOn(picked);
   const pickedMissions = myMissionsOn(picked);
-  const upcoming = monthEvents.filter((e) => e.event_date >= (isThisMonth ? today : first) && e.event_date !== picked);
+  const upcoming = monthEvents.filter((e) => e.event_date >= (twoWeeks ? (today > monday ? today : monday) : isThisMonth ? today : first) && e.event_date !== picked);
   const pastDone = monthEvents.filter((e) => e.event_date < today && e.event_date !== picked).sort((a, b) => (a.event_date < b.event_date ? 1 : -1));
-  const href = (q: Record<string, string>) => `/semaine?${new URLSearchParams(q).toString()}`;
+  const href = (q: Record<string, string>) => `/semaine?${new URLSearchParams(twoWeeks ? q : { vue: "mois", ...q }).toString()}`;
+  const fmt2 = (d: string) => new Intl.DateTimeFormat(ar ? "ar-MA" : "fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(d + "T12:00:00Z"));
 
   const EventCard = ({ e }: { e: EventRow }) => {
     const color = TYPE_COLOR[e.event_type] ?? TYPE_COLOR.autre;
@@ -142,7 +146,7 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
         <h1 className="relative text-3xl font-bold tracking-tight text-ivory sm:text-4xl">{hello} {s.employee.first_name} 👋</h1>
         <p className="relative mt-1 text-[17px] text-ivory/90">
           {monthEvents.length === 0 ? (ar ? "ما كاين حتى حفلة هاد الشهر." : "Pas d'événement ce mois-ci.")
-            : ar ? `${monthEvents.length} حفلة هاد الشهر` : `${monthEvents.length} événement${monthEvents.length > 1 ? "s" : ""} ce mois-ci ✨`}
+            : ar ? `${monthEvents.length} حفلة هاد الشهر` : `${monthEvents.length} événement${monthEvents.length > 1 ? "s" : ""} ${twoWeeks ? "sur ces 2 semaines" : "ce mois-ci"} ✨`}
         </p>
       </div>
 
@@ -157,12 +161,15 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
       {/* Le calendrier du mois : semaines × jours, une couleur par sorte */}
       <section className="overflow-hidden rounded-3xl bg-paper shadow-card ring-1 ring-line">
         <div className="flex items-center justify-between gap-2 bg-rose-50 px-3 py-3 sm:px-5" dir="ltr">
-          <Link href={href({ du: addMonths(first, -1) })} className="grid h-12 w-12 place-items-center rounded-2xl bg-white ring-1 ring-rose-200" aria-label="Mois précédent"><ChevronLeft className="h-6 w-6" /></Link>
+          <Link href={href({ du: twoWeeks ? addDays(monday, -14) : addMonths(first, -1) })} className="grid h-12 w-12 place-items-center rounded-2xl bg-white ring-1 ring-rose-200" aria-label="Précédent"><ChevronLeft className="h-6 w-6" /></Link>
           <div className="text-center">
-            <p className="text-2xl font-bold capitalize text-rose-700">{monthName}</p>
-            {!isThisMonth && <Link href="/semaine" className="text-sm font-semibold text-rose-700 underline">{ar ? "رجع لهاد الشهر" : "Revenir à ce mois"}</Link>}
+            <p className="text-2xl font-bold capitalize text-rose-700">{twoWeeks ? `${fmt2(monday)} → ${fmt2(sunday)}` : monthName}</p>
+            <div className="mt-1 flex justify-center gap-1">
+              <Link href="/semaine" className={cn("rounded-full px-3 py-1 text-sm font-bold", twoWeeks ? "bg-rose-500 text-white" : "bg-white text-rose-700 ring-1 ring-rose-200")}>{ar ? "جوج سيمانات" : "2 semaines"}</Link>
+              <Link href="/semaine?vue=mois" className={cn("rounded-full px-3 py-1 text-sm font-bold", !twoWeeks ? "bg-rose-500 text-white" : "bg-white text-rose-700 ring-1 ring-rose-200")}>{ar ? "الشهر" : "Mois"}</Link>
+            </div>
           </div>
-          <Link href={href({ du: addMonths(first, 1) })} className="grid h-12 w-12 place-items-center rounded-2xl bg-white ring-1 ring-rose-200" aria-label="Mois suivant"><ChevronRight className="h-6 w-6" /></Link>
+          <Link href={href({ du: twoWeeks ? addDays(monday, 14) : addMonths(first, 1) })} className="grid h-12 w-12 place-items-center rounded-2xl bg-white ring-1 ring-rose-200" aria-label="Mois suivant"><ChevronRight className="h-6 w-6" /></Link>
         </div>
 
         {/* Les couleurs */}
@@ -179,30 +186,43 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
               <div key={wk} className="contents">
                 <span className="grid place-items-center bg-rose-50 text-[9px] font-bold text-rose-700 [writing-mode:vertical-rl] sm:text-[11px] sm:[writing-mode:horizontal-tb]">{ar ? `أ${wk + 1}` : `SEM ${wk + 1}`}</span>
                 {gridDays.slice(wk * 7, wk * 7 + 7).map((d) => {
-                  const inMonth = d >= first && d <= last;
+                  const inMonth = twoWeeks || (d >= first && d <= last);
                   const evs = evsOn(d);
                   const ags = agOn(d);
                   const all = evs.length + ags.length;
                   const isToday = d === today;
                   const isPicked = d === picked;
                   return (
-                    <Link key={d} href={href({ du: first, jour: d }) + "#jour"} scroll={false}
-                      className={cn("flex min-h-[76px] min-w-0 flex-col gap-0.5 p-0.5 text-start sm:min-h-[104px] sm:gap-1 sm:p-1.5",
+                    <Link key={d} href={href({ du: twoWeeks ? monday : first, jour: d }) + "#jour"} scroll={false}
+                      className={cn("flex min-w-0 flex-col gap-0.5 p-0.5 text-start sm:gap-1 sm:p-1.5", twoWeeks ? "min-h-[150px] sm:min-h-[170px]" : "min-h-[76px] sm:min-h-[104px]",
                         isPicked ? "bg-white ring-2 ring-inset ring-rose-500" : "bg-white", !inMonth && "bg-sand-50 opacity-50")}>
                       <span className={cn("grid h-6 w-6 place-items-center rounded-full text-[12px] font-bold tabular-nums", isToday ? "bg-rose-500 text-white" : "text-ink")}>{dayNum(d)}</span>
-                      {evs.slice(0, 2).map((e) => (
+                      {twoWeeks && evs.slice(0, 3).map((e) => (
+                        <span key={e.id} className="flex min-w-0 flex-col items-center rounded-lg bg-rose-500 px-0.5 py-1 text-white">
+                          <span className="text-2xl leading-7">{TYPE_EMOJI[e.event_type] ?? "✨"}</span>
+                          <span className="line-clamp-2 w-full break-words text-center text-[10px] font-bold leading-3 sm:text-xs sm:leading-4">{e.name}</span>
+                        </span>
+                      ))}
+                      {twoWeeks && ags.slice(0, Math.max(0, 4 - Math.min(3, evs.length))).map((a) => (
+                        <span key={a.id} className={cn("flex min-w-0 flex-col items-center rounded-lg px-0.5 py-1", AGENDA_STYLE[a.kind].pill)}>
+                          <span className="text-xl leading-6">{AGENDA_STYLE[a.kind].emoji}</span>
+                          <span className="line-clamp-2 w-full break-words text-center text-[10px] font-semibold leading-3 sm:text-xs sm:leading-4">{a.title}</span>
+                        </span>
+                      ))}
+                      {twoWeeks && all > 4 && <span className="text-center text-xs font-bold text-rose-700">+{all - 4}</span>}
+                      {!twoWeeks && evs.slice(0, 2).map((e) => (
                         <span key={e.id} className="block min-w-0 rounded-md bg-rose-500 px-1 py-0.5 text-white sm:rounded-lg sm:px-1.5 sm:py-1">
                           <span className="hidden text-[10px] font-bold uppercase leading-3 opacity-90 sm:block">{TYPE_EMOJI[e.event_type] ?? "✨"} {EVENT_TYPE[e.event_type] ?? ""}</span>
                           <span className="block truncate text-[9px] font-bold leading-3 sm:text-[11px] sm:leading-4"><span className="sm:hidden">{TYPE_EMOJI[e.event_type] ?? "✨"}</span>{e.name}</span>
                         </span>
                       ))}
-                      {ags.slice(0, Math.max(0, 3 - Math.min(2, evs.length))).map((a) => (
+                      {!twoWeeks && ags.slice(0, Math.max(0, 3 - Math.min(2, evs.length))).map((a) => (
                         <span key={a.id} className={cn("block min-w-0 rounded-md px-1 py-0.5 sm:rounded-lg sm:px-1.5 sm:py-1", AGENDA_STYLE[a.kind].pill)}>
                           <span className="hidden text-[10px] font-bold leading-3 sm:block">{AGENDA_STYLE[a.kind].emoji} {AGENDA_STYLE[a.kind].short}</span>
                           <span className="block truncate text-[9px] font-semibold leading-3 sm:text-[11px] sm:leading-4"><span className="sm:hidden">{AGENDA_STYLE[a.kind].emoji}</span>{a.title}</span>
                         </span>
                       ))}
-                      {all > 3 && <span className="text-[9px] font-bold text-rose-700 sm:text-[11px]">+{all - 3}</span>}
+                      {!twoWeeks && all > 3 && <span className="text-[9px] font-bold text-rose-700 sm:text-[11px]">+{all - 3}</span>}
                     </Link>
                   );
                 })}
@@ -286,7 +306,7 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
 
       {upcoming.length > 0 && (
         <section className="space-y-2.5">
-          <h2 className="px-1 text-[17px] font-bold">{ar ? "الجايين هاد الشهر" : "À venir ce mois-ci"}</h2>
+          <h2 className="px-1 text-[17px] font-bold">{ar ? "الجايين" : twoWeeks ? "À venir" : "À venir ce mois-ci"}</h2>
           {Array.from(new Set(upcoming.map((e) => e.event_date))).map((d) => (
             <div key={d} className="space-y-2">
               <p className="px-1 text-sm font-bold capitalize text-rose-700">{dayLabel(d)}</p>
@@ -298,7 +318,7 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
 
       {pastDone.length > 0 && (
         <section className="space-y-2.5">
-          <h2 className="px-1 text-[17px] font-bold text-sage-700">✅ {ar ? "اللي تدارو هاد الشهر" : "Déjà faits ce mois-ci"}</h2>
+          <h2 className="px-1 text-[17px] font-bold text-sage-700">✅ {ar ? "اللي تدارو" : twoWeeks ? "Déjà faits" : "Déjà faits ce mois-ci"}</h2>
           <ul className="space-y-3.5">{pastDone.map((e) => <li key={e.id}><p className="mb-1 px-1 text-xs font-bold capitalize text-ink-400">{dayLabel(e.event_date)}</p><Card e={e} /></li>)}</ul>
         </section>
       )}
