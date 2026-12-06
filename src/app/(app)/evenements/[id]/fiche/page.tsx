@@ -8,6 +8,8 @@ import { formatMAD } from "@/lib/format";
 import { EVENT_STATUS } from "@/lib/labels";
 import { MISSION_AR, ROLES, type Assignment, type RoleKey } from "@/lib/team";
 import { requireSession } from "@/lib/auth";
+import { InstallCard } from "../install-card";
+import { eventStage } from "@/lib/event-stage";
 import { createClient } from "@/lib/supabase/server";
 import { signedUrls } from "@/lib/storage";
 import { PrintButton } from "@/components/print-button";
@@ -84,6 +86,11 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
   const contact = e.site_contact_name ?? e.client_name;
   const phone = e.site_contact_phone ?? e.client_phone;
 
+  const [{ data: canField }, { data: instDocs }] = await Promise.all([
+    supabase.rpc("can_field", { p_event: id }),
+    supabase.from("field_docs").select("id, file_path, created_by").eq("event_id", id).eq("kind", "photo_installation").order("created_at"),
+  ]);
+  const instUrls = await signedUrls(supabase, "field-docs", (instDocs ?? []).map((d) => d.file_path as string | null));
   return (
     <div className="mx-auto max-w-4xl print:max-w-none">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -100,6 +107,12 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
           {s.can("events.manage") && <Link href={`/evenements/${id}/modifier`} className="rounded-xl bg-paper px-4 py-2.5 text-sm font-bold ring-1 ring-line-strong">Modifier</Link>}
           <PrintButton label="Imprimer / PDF" />
         </div>
+      </div>
+      <div className="overflow-hidden rounded-3xl bg-white shadow-card ring-2 ring-sage-200 print:hidden">
+        <p className="px-5 pt-4 text-lg font-bold">🚦 Étape et photos de l&apos;installation</p>
+        <InstallCard eventId={id} stage={eventStage(e as never)} installedAt={(e as { installed_at?: string | null }).installed_at ?? null}
+          installedBy={null} canAct={!!canField} canManage={s.can("events.manage")}
+          photos={(instDocs ?? []).map((d) => ({ id: d.id as string, url: d.file_path ? instUrls.get(d.file_path as string) ?? null : null, by: null, mine: d.created_by === s.employee.id }))} />
       </div>
       <Link href={`/evenements/${id}/fiches`} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 py-3 text-lg font-bold text-white shadow-card print:hidden">🎂 Fiches prestataires · WhatsApp</Link>
 
