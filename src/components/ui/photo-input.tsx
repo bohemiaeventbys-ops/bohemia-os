@@ -55,7 +55,7 @@ export function PhotoInput({ name = "photo", label = "Prendre une photo", requir
   );
 }
 
-async function shrink(file: File, max = 1600, quality = 0.82): Promise<File> {
+export async function shrink(file: File, max = 1600, quality = 0.82): Promise<File> {
   if (!file.type.startsWith("image/")) return file;
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
