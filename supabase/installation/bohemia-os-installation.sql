@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (70 fichiers).
+-- Généré à partir de supabase/migrations/ (71 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -6859,3 +6859,8 @@ where not exists (select 1 from public.stock_items s where upper(s.code) = upper
 -- ==================== 20261206000070_chevalets_qte.sql ====================
 -- Grand chevalet bois : 3 pièces (confirmé le 6 déc).
 update public.stock_items set qty_good = 3 where upper(code) = 'DEC-09';
+
+-- ==================== 20261206000071_barre_miroir_qte.sql ====================
+-- Confirmé le 6 déc : 2 barres lumineuses, 1 miroir.
+update public.stock_items set qty_good = 2, notes = null where upper(code) = 'LUM-01';
+update public.stock_items set qty_good = 1, notes = null where upper(code) = 'MIR-01';
