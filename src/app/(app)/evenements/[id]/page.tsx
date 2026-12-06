@@ -32,6 +32,7 @@ import { TeamCard } from "./team-card";
 import { InstallCard } from "./install-card";
 import { eventStage } from "@/lib/event-stage";
 import { DesignUpload } from "./design-upload";
+import { DesignSections } from "./design-sections";
 import { DesignValidations, Inspirations, RemoveDesignButton, Zoomable } from "./event-widgets";
 import { PrintChoice } from "@/components/print-choice";
 import { designGroups, designState, isPdf, type Proof } from "@/lib/design";
@@ -63,6 +64,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     supabase.from("field_docs").select("id, file_path, created_by").eq("event_id", id).eq("kind", "photo_installation").order("created_at"),
   ]);
   const instUrls = await signedUrls(supabase, "field-docs", (instDocs ?? []).map((d) => d.file_path as string | null));
+  const { data: secData } = await supabase.from("event_design_photos").select("id, section, file_path").eq("event_id", id).order("created_at");
+  const secUrls = await signedUrls(supabase, PROOF_BUCKET, (secData ?? []).map((d) => d.file_path as string));
   const firstName = (empId: string | null | undefined) => (empId ? (people.find((p) => p.id === empId)?.first_name ?? null) : null);
   const tasks = sortTasks((taskData ?? []) as Task[]);
   const done = tasks.filter((t) => DONE_STATUSES.includes(t.status)).length;
@@ -192,6 +195,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                 })}
               </div>
             ) : <Empty title="Aucun design pour l'instant.">{canDesign ? "Touchez « Ajouter un fichier » (image ou PDF)." : "Le graphisme l'ajoutera ici."}</Empty>}
+            <div className="border-t border-line px-5 py-4">
+              <DesignSections eventId={id} canEdit={canDesign} photos={(secData ?? []).map((d) => ({ id: d.id as string, section: d.section as string, url: secUrls.get(d.file_path as string) ?? null }))} />
+            </div>
             <div className="border-t border-line px-5 py-4">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-bold text-ink-600">Photos d&apos;inspiration{(inspData ?? []).length ? ` (${(inspData ?? []).length})` : ""}</p>

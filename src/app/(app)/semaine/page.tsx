@@ -194,22 +194,27 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
                   const isPicked = d === picked;
                   return (
                     <Link key={d} href={href({ du: twoWeeks ? monday : first, jour: d }) + "#jour"} scroll={false}
-                      className={cn("flex min-w-0 flex-col gap-0.5 p-0.5 text-start sm:gap-1 sm:p-1.5", twoWeeks ? "min-h-[150px] sm:min-h-[170px]" : "min-h-[76px] sm:min-h-[104px]",
+                      className={cn("flex min-w-0 flex-col gap-0.5 p-0.5 text-start sm:gap-1 sm:p-1.5", twoWeeks ? "min-h-[92px] sm:min-h-[110px]" : "min-h-[76px] sm:min-h-[104px]",
                         isPicked ? "bg-white ring-2 ring-inset ring-rose-500" : "bg-white", !inMonth && "bg-sand-50 opacity-50")}>
                       <span className={cn("grid h-6 w-6 place-items-center rounded-full text-[12px] font-bold tabular-nums", isToday ? "bg-rose-500 text-white" : "text-ink")}>{dayNum(d)}</span>
-                      {twoWeeks && evs.slice(0, 3).map((e) => (
-                        <span key={e.id} className="flex min-w-0 flex-col items-center rounded-lg bg-rose-500 px-0.5 py-1 text-white">
-                          <span className="text-2xl leading-7">{TYPE_EMOJI[e.event_type] ?? "✨"}</span>
-                          <span className="line-clamp-2 w-full break-words text-center text-[10px] font-bold leading-3 sm:text-xs sm:leading-4">{e.name}</span>
+                      {twoWeeks && all > 0 && (
+                        <span className="flex flex-wrap items-center gap-0.5 sm:gap-1">
+                          {evs.slice(0, 4).map((e) => (
+                            <span key={e.id} title={e.name} className="flex min-w-0 max-w-full items-center gap-1 rounded-lg bg-rose-500 px-1 py-0.5 text-white">
+                              <span className="text-xl leading-6 sm:text-2xl sm:leading-7">{TYPE_EMOJI[e.event_type] ?? "✨"}</span>
+                              <span className="hidden truncate text-xs font-bold sm:inline">{e.name}</span>
+                            </span>
+                          ))}
+                          {ags.slice(0, Math.max(0, 6 - Math.min(4, evs.length))).map((a) => (
+                            <span key={a.id} title={a.title} className={cn("flex min-w-0 max-w-full items-center gap-1 rounded-lg px-1 py-0.5", AGENDA_STYLE[a.kind].pill)}>
+                              <span className="text-lg leading-6 sm:text-xl">{AGENDA_STYLE[a.kind].emoji}</span>
+                              <span className="hidden truncate text-xs font-semibold sm:inline">{a.title}</span>
+                            </span>
+                          ))}
+                          {all > 6 && <span className="text-xs font-bold text-rose-700">+{all - 6}</span>}
                         </span>
-                      ))}
-                      {twoWeeks && ags.slice(0, Math.max(0, 4 - Math.min(3, evs.length))).map((a) => (
-                        <span key={a.id} className={cn("flex min-w-0 flex-col items-center rounded-lg px-0.5 py-1", AGENDA_STYLE[a.kind].pill)}>
-                          <span className="text-xl leading-6">{AGENDA_STYLE[a.kind].emoji}</span>
-                          <span className="line-clamp-2 w-full break-words text-center text-[10px] font-semibold leading-3 sm:text-xs sm:leading-4">{a.title}</span>
-                        </span>
-                      ))}
-                      {twoWeeks && all > 4 && <span className="text-center text-xs font-bold text-rose-700">+{all - 4}</span>}
+                      )}
+                      {twoWeeks && evs[0] && <span className="truncate text-[10px] font-bold leading-3 text-rose-700 sm:hidden">{evs[0].name}</span>}
                       {!twoWeeks && evs.slice(0, 2).map((e) => (
                         <span key={e.id} className="block min-w-0 rounded-md bg-rose-500 px-1 py-0.5 text-white sm:rounded-lg sm:px-1.5 sm:py-1">
                           <span className="hidden text-[10px] font-bold uppercase leading-3 opacity-90 sm:block">{TYPE_EMOJI[e.event_type] ?? "✨"} {EVENT_TYPE[e.event_type] ?? ""}</span>

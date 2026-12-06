@@ -110,3 +110,26 @@ export async function removeDesign(eventId: string, proofId: string): Promise<R>
   done(eventId);
   return { ok: true };
 }
+
+const SECTIONS = ["setup", "welcome", "autres"] as const;
+
+/** Photos des rubriques Set up / Welcome board / Autres (déjà envoyées dans le stockage). */
+export async function registerSectionPhotos(eventId: string, section: string, paths: string[]): Promise<R> {
+  if (!UUID.test(eventId) || !SECTIONS.includes(section as never) || !paths.length || paths.length > 30 || !paths.every((p) => okPath(eventId, p))) return { ok: false, error: "Fichiers invalides." };
+  const s = await requireSession();
+  if (!(s.can("design.manage") || s.can("events.manage"))) return { ok: false, error: "Réservé au graphisme et à la direction." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("event_design_photos").insert(paths.map((p) => ({ event_id: eventId, section, file_path: p, created_by: s.employee.id })));
+  if (error) return { ok: false, error: error.message };
+  done(eventId);
+  return { ok: true };
+}
+
+export async function removeSectionPhoto(eventId: string, id: string): Promise<R> {
+  if (!UUID.test(eventId) || !UUID.test(id) || !(await allowed())) return { ok: false, error: "Invalide." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("event_design_photos").delete().eq("id", id).eq("event_id", eventId);
+  if (error) return { ok: false, error: error.message };
+  done(eventId);
+  return { ok: true };
+}

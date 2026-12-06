@@ -9,6 +9,7 @@ import { EVENT_STATUS } from "@/lib/labels";
 import { MISSION_AR, ROLES, type Assignment, type RoleKey } from "@/lib/team";
 import { requireSession } from "@/lib/auth";
 import { InstallCard } from "../install-card";
+import { DesignSections } from "../design-sections";
 import { eventStage } from "@/lib/event-stage";
 import { createClient } from "@/lib/supabase/server";
 import { signedUrls } from "@/lib/storage";
@@ -91,6 +92,9 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
     supabase.from("field_docs").select("id, file_path, created_by").eq("event_id", id).eq("kind", "photo_installation").order("created_at"),
   ]);
   const instUrls = await signedUrls(supabase, "field-docs", (instDocs ?? []).map((d) => d.file_path as string | null));
+  const { data: secData } = await supabase.from("event_design_photos").select("id, section, file_path").eq("event_id", id).order("created_at");
+  const secUrls = await signedUrls(supabase, PROOF_BUCKET, (secData ?? []).map((d) => d.file_path as string));
+  const canDesign = s.can("events.manage") || s.can("design.manage");
   return (
     <div className="mx-auto max-w-4xl print:max-w-none">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -168,6 +172,11 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
               </figure>
             );
           })}
+        </section>
+
+        {/* Set up / Welcome board / Autres */}
+        <section className="break-inside-avoid">
+          <DesignSections eventId={id} canEdit={canDesign} photos={(secData ?? []).map((d) => ({ id: d.id as string, section: d.section as string, url: secUrls.get(d.file_path as string) ?? null }))} />
         </section>
 
         {(inspData ?? []).length > 0 && (
