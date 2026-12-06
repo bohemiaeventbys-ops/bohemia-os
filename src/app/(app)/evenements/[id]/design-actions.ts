@@ -51,15 +51,17 @@ export async function graphicOk(eventId: string, proofId: string, ok = true): Pr
 }
 
 /** « Approuvé par la cliente » : date + preuve d'accord facultative (capture WhatsApp, photo, PDF). Les anciennes versions sont gardées. */
-export async function clientOk(eventId: string, proofId: string, proofPath: string | null): Promise<R> {
+export async function clientOk(eventId: string, proofId: string, proofPath: string | null, channel: "whatsapp" | "telephone" | "sur_place" = "whatsapp"): Promise<R> {
   if (!UUID.test(eventId) || !UUID.test(proofId) || (proofPath && !okPath(eventId, proofPath))) return { ok: false, error: "Invalide." };
   if (!(await allowed())) return { ok: false, error: "Réservé au graphisme et à la direction." };
   const supabase = await createClient();
   const { data: p } = await supabase.from("design_proofs").select("status").eq("id", proofId).eq("event_id", eventId).maybeSingle();
   if (!p) return { ok: false, error: "Design introuvable." };
   if (p.status === "a_modifier") return { ok: false, error: "Ce design est à modifier : ajoutez une nouvelle version." };
-  if (p.status !== "valide") {
-    const { error } = await supabase.rpc("proof_decide", { p_proof: proofId, p_ok: true, p_comment: null });
+  // Version exacte, date, canal et personne qui l'enregistre (la base fige ensuite cette version)
+  if (!["whatsapp", "telephone", "sur_place"].includes(channel)) return { ok: false, error: "Canal invalide." };
+  {
+    const { error } = await supabase.rpc("proof_decide_channel", { p_proof: proofId, p_channel: channel });
     if (error) return { ok: false, error: error.message };
   }
   if (proofPath) {

@@ -7,6 +7,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { listEmployeeDocs } from "@/lib/employee-docs";
 import { formatDate } from "@/lib/dates";
 import { changeMyPassword, saveMyInfo, uploadMyDoc } from "./actions";
+import { MfaCard } from "./mfa-card";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Mon profil" };
 export const dynamic = "force-dynamic";
@@ -24,11 +26,16 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
     p = data;
   } catch { p = null; }
   const docs = await listEmployeeDocs(me.id);
+  const { data: factors } = await (await createClient()).auth.mfa.listFactors();
+  const mfaActive = !!factors?.totp?.some((f) => f.status === "verified");
+  const sensitive = s.isAdmin || s.can("finance.view") || s.can("quotes.make") || s.can("employees.private") || s.can("employees.manage");
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <h1 className="text-3xl font-bold tracking-tight">Mon profil</h1>
       {sp.nouveau === "1" && <p className="rounded-2xl bg-teal-50 px-4 py-3 font-semibold text-teal-700 ring-1 ring-teal-200">Choisissez votre nouveau mot de passe ci-dessous.</p>}
+
+      <MfaCard active={mfaActive} recommended={sensitive} />
 
       <Card id="mot-de-passe">
         <CardHeader icon={<KeyRound />} tone="plum" title="Mon mot de passe" subtitle="8 caractères minimum" />

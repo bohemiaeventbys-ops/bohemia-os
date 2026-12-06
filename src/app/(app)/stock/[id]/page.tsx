@@ -58,7 +58,10 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           {item.themes.map((t) => <span key={t} className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">{t}</span>)}
           {!item.is_active && <Badge tone="neutral">Retiré de l&apos;inventaire</Badge>}
         </span>}
-        actions={canManage && <Link href={`/stock/${id}/modifier`} className={buttonClass("secondary")}><Pencil className="h-4 w-4" /> Modifier</Link>} />
+        actions={canManage && <span className="flex flex-wrap gap-2">
+          <a href={`/api/etiquettes?id=${id}`} className={buttonClass("secondary")}>🏷️ Étiquette {(item as { ref_code?: string }).ref_code ?? ""}</a>
+          <Link href={`/stock/${id}/modifier`} className={buttonClass("secondary")}><Pencil className="h-4 w-4" /> Modifier</Link>
+        </span>} />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="space-y-6 lg:col-span-2">

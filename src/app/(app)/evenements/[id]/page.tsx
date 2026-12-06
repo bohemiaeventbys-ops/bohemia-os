@@ -30,6 +30,8 @@ import { ClientDocsCard } from "./client-docs-card";
 import { MaterialsCard } from "./materials-card";
 import { TeamCard } from "./team-card";
 import { InstallCard } from "./install-card";
+import { ClientFollowCard } from "./client-follow-card";
+import { ScanCard } from "./scan-card";
 import { eventStage } from "@/lib/event-stage";
 import { DesignUpload } from "./design-upload";
 import { DesignSections } from "./design-sections";
@@ -49,6 +51,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const canDesign = canEdit || s.can("design.manage");
   const canMove = canEdit || s.can("stock.move") || s.can("stock.manage");
   const showMoney = s.can("finance.view");
+  const canFollow = showMoney || s.can("quotes.make") || s.can("clients.manage") || canEdit;
 
   const [{ data: staff }, { data: taskData }, { data: lineData }, { data: proofData }, { data: inspData }, { data: missing }] = await Promise.all([
     supabase.from("employees").select("*").eq("status", "actif").order("first_name"),
@@ -87,7 +90,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const staffMap = new Map(people.map((p) => [p.id, p]));
   const validations = (p: Proof) => ({
     graphic: p.graphic_ok_at ? { at: p.graphic_ok_at, by: p.graphic_ok_by ? (staffMap.get(p.graphic_ok_by) ? fullName(staffMap.get(p.graphic_ok_by)!) : "Infographiste") : null } : null,
-    client: p.status === "valide" ? { at: p.decided_at, proofUrl: p.client_proof_path ? proofUrls.get(p.client_proof_path) ?? null : null } : null,
+    client: p.status === "valide" ? { at: p.decided_at, proofUrl: p.client_proof_path ? proofUrls.get(p.client_proof_path) ?? null : null, channel: (p as { validated_channel?: string | null }).validated_channel ?? null, version: p.version } : null,
   });
   const calc = showMoney ? await eventCalc(supabase, id, e.client_id ?? null) : null;
   const days = diffDays(e.event_date, todayISO());
@@ -141,6 +144,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
       <div className="grid gap-5 xl:grid-cols-3">
         <div className="space-y-5 xl:col-span-2">
+          {canFollow && <ClientFollowCard e={e} s={s} />}
           <Card>
             <div id="installation" className="scroll-mt-24" />
             <CardHeader icon={<Camera />} tone="teal" title="🚦 Étape et photos" subtitle={(instDocs ?? []).length ? `${(instDocs ?? []).length} photo(s)` : "Marquez « installé » et ajoutez les photos"} />
@@ -271,6 +275,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           <div id="impression" className="scroll-mt-24"><PrintCard event={e} s={s} /></div>
 
           <MaterialsCard eventId={id} canEdit={canMove} />
+          <ScanCard eventId={id} s={s} />
 
           {/* Moins utilisé : replié */}
           <Fold icon={<CalendarClock className="h-5 w-5" />} title="Horaires, accès et notes">

@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
-const PUBLIC_PATHS = ["/connexion", "/installation", "/kiosque", "/validation", "/mot-de-passe-oublie", "/auth", "/api/commande-site"];
+const PUBLIC_PATHS = ["/connexion", "/installation", "/kiosque", "/validation", "/suivi", "/newsletter", "/hors-ligne", "/sw-terrain.js", "/mot-de-passe-oublie", "/auth", "/api/commande-site"];
 const MOBILE_UA = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|webOS|BlackBerry/i;
 
 export async function middleware(request: NextRequest) {
@@ -56,6 +56,18 @@ export async function middleware(request: NextRequest) {
     url.pathname = "/connexion";
     url.search = pathname !== "/" ? `?suite=${encodeURIComponent(pathname)}` : "";
     return NextResponse.redirect(url);
+  }
+  // Double vérification : un compte qui l'a activée doit taper son code (application d'authentification)
+  // avant d'ouvrir quoi que ce soit, y compris les liens directs, PDF et exports.
+  if (user && !isPublic && user.factors?.some((f) => f.status === "verified")) {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal && aal.currentLevel !== "aal2") {
+      if (pathname.startsWith("/api/")) return new NextResponse("Code de vérification requis", { status: 401 });
+      const url = request.nextUrl.clone();
+      url.pathname = "/connexion/verification";
+      url.search = `?suite=${encodeURIComponent(pathname + request.nextUrl.search)}`;
+      return NextResponse.redirect(url);
+    }
   }
   return response;
 }

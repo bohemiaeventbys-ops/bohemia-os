@@ -54,6 +54,8 @@ export function buildNav(s: Session, lang: Lang = "fr") {
     main.push({ key: "calendrier", label: "Calendrier", href: "/calendrier", icon: "calendar", tone: "mist" });
     main.push(COMPTA);
     if (s.can("clients.manage") || s.can("events.manage") || fin || s.can("quotes.make")) main.push({ key: "clients", label: "Clients", href: "/clients", icon: "contact", tone: "rose" });
+    if (fin || s.can("newsletter.edit") || s.can("newsletter.approve")) main.push({ key: "newsletters", label: "Newsletters", href: "/newsletters", icon: "mail", tone: "plum" });
+    if (s.can("clients.manage") || s.can("events.manage") || fin || s.can("quotes.make")) main.push({ key: "appels", label: "Appels & rappels", href: "/appels", icon: "phone", tone: "teal" });
     main.push({ key: "stock", label: "Dépôt & Stock", href: "/stock", icon: "warehouse", tone: "ochre" });
     main.push({ key: "fichiers", label: "Fichiers", href: "/fichiers", icon: "folder", tone: "plum" });
     main.push({ key: "fournisseurs", label: "Fournisseurs", href: "/fournisseurs", icon: "store", tone: "plum" });

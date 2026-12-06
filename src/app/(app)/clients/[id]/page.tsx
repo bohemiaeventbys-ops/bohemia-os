@@ -87,9 +87,13 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <Card>
             <CardHeader title="Coordonnées" />
             <CardBody className="space-y-3 text-sm">
+              <div className="grid grid-cols-2 gap-2">
+                <Link href={`/appels/nouveau?client=${c.id}`} className="flex min-h-12 items-center justify-center rounded-xl bg-teal-600 font-bold text-white">📞 Noter un appel</Link>
+                <Link href={`/appels/nouveau?type=rappel&client=${c.id}`} className="flex min-h-12 items-center justify-center rounded-xl bg-plum-600 font-bold text-white">⏰ À rappeler</Link>
+              </div>
               {c.contact_name && <p className="flex gap-2"><User className="h-4 w-4 text-ink-300" />{c.contact_name}</p>}
               {c.phone && <p className="flex gap-2 tabular-nums"><Phone className="h-4 w-4 text-ink-300" />{c.phone}</p>}
-              {c.email && <p className="flex gap-2"><Mail className="h-4 w-4 text-ink-300" /><a className="link" href={`mailto:${c.email}`}>{c.email}</a></p>}
+              {c.email && <p className="flex gap-2"><Mail className="h-4 w-4 text-ink-300" /><span>{c.email}</span></p>}
               {(c.address || c.city) && <p className="flex gap-2"><MapPin className="h-4 w-4 text-ink-300" />{[c.address, c.city].filter(Boolean).join(", ")}</p>}
               {c.ice && <p><span className="text-ink-400">ICE :</span> {c.ice}</p>}
               {c.notes && <p className="whitespace-pre-line rounded-xl bg-sand-50 p-3 text-ink-600">{c.notes}</p>}

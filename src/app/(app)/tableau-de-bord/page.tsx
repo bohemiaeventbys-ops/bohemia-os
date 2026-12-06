@@ -10,6 +10,7 @@ import { Empty } from "@/components/ui/empty";
 import { ButtonLink } from "@/components/ui/button";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { requireSession, isManagerish } from "@/lib/auth";
+import { RemindersCard } from "@/components/reminders-card";
 import { createClient } from "@/lib/supabase/server";
 import { attendanceScope, loadEmployees, loadSchedules } from "@/lib/queries";
 import { liveStatus, scheduleFor } from "@/lib/attendance";
@@ -91,6 +92,7 @@ export default async function Dashboard() {
           {s.can("events.manage") && <ButtonLink href="/evenements/nouveau">Nouvel événement</ButtonLink>}
         </>} />
 
+      <div className="mb-6"><RemindersCard s={s} /></div>
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
         <Stat icon={<UserCheck className="h-5 w-5" />} label="Présents" value={`${present.length}/${live.filter((l) => l.st.key !== "off").length}`} href="/pointage" tone="sage" />
         <Stat icon={<Timer className="h-5 w-5" />} label="Retards" value={late.length} href="/pointage" tone={late.length ? "clay" : "neutral"} />

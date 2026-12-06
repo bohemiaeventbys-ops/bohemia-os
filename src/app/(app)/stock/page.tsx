@@ -55,6 +55,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       <PageHeader title="Dépôt & Stock" subtitle="Tout le matériel, son état, et ce qui part sur chaque événement."
         actions={<>
           {canMove && toMeasure > 0 && <ButtonLink href="/stock/mesures" size="lg" variant="warning"><Ruler className="h-5 w-5" /> Mesures à prendre ({toMeasure})</ButtonLink>}
+          {(canManage || canMove) && <ButtonLink href="/stock/etiquettes" size="lg" variant="secondary">🏷️ Étiquettes QR</ButtonLink>}
           {canManage && <ButtonLink href="/stock/nouveau" size="lg"><Plus className="h-5 w-5" /> Ajouter un article</ButtonLink>}
         </>} />
       <Tabs active={vue} items={tabs} />
