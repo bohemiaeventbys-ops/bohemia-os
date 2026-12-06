@@ -39,7 +39,7 @@ export interface AttendanceDay {
   manual_status: boolean; note: string | null;
 }
 export interface Punch {
-  id: string; employee_id: string; work_date: string; kind: PunchKind; punched_at: string; source: "kiosque" | "correction"; voided: boolean;
+  id: string; employee_id: string; work_date: string; kind: PunchKind; punched_at: string; source: "kiosque" | "correction" | "telephone"; voided: boolean;
 }
 export interface NotificationRow {
   id: string; kind: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string;
