@@ -19,6 +19,7 @@ import { formatDateTime, formatDayShort, todayISO, addDays } from "@/lib/dates";
 import { fullName } from "@/lib/format";
 import { LINE_STATUS, MOVE_KIND, STOCK_BUCKET, totalQty, type EventItem, type StockCategory, type StockItem, type StockMovement } from "@/lib/stock";
 import type { EventRow } from "@/lib/types";
+import { DeleteItemButton } from "./delete-item";
 import { adjustStock, archiveItem, setStockCount, discardItem, flagItem, repairedItem } from "../actions";
 import { LoansCard } from "./loans-card";
 import { isLow } from "@/lib/stock";
@@ -202,6 +203,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
               <SubmitButton variant="ghost" size="sm">{item.is_active ? "Retirer cet article de l'inventaire" : "Remettre dans l'inventaire"}</SubmitButton>
             </ActionForm>
           )}
+          {s.can("finance.view") && <DeleteItemButton id={id} name={item.name} />}
         </div>
       </div>
     </>
