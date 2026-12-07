@@ -30,16 +30,19 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
       <h1 className="text-3xl font-bold tracking-tight">Mon profil</h1>
       {sp.nouveau === "1" && <p className="rounded-2xl bg-teal-50 px-4 py-3 font-semibold text-teal-700 ring-1 ring-teal-200">Choisissez votre nouveau mot de passe ci-dessous.</p>}
 
-      <Card id="mot-de-passe">
-        <CardHeader icon={<KeyRound />} tone="plum" title="Mon mot de passe" subtitle="8 caractères minimum" />
+      {/* Le mot de passe ne se change que si on le demande : la case reste fermée (sauf lien « mot de passe oublié ») */}
+      <details id="mot-de-passe" open={sp.nouveau === "1"} className="card group">
+        <summary className="flex cursor-pointer list-none items-center gap-3 rounded-[0.95rem] px-5 py-4 text-[16px] font-bold">
+          <KeyRound className="h-5 w-5 text-plum-600" /> Changer mon mot de passe <span className="ms-auto text-sm font-semibold text-ink-400 group-open:hidden">Ouvrir</span>
+        </summary>
         <CardBody>
           <ActionForm action={changeMyPassword} className="space-y-4">
-            <Field label="Nouveau mot de passe"><Input name="password" type="password" autoComplete="new-password" required minLength={8} /></Field>
+            <Field label="Nouveau mot de passe (8 caractères minimum)"><Input name="password" type="password" autoComplete="new-password" required minLength={8} /></Field>
             <Field label="Encore une fois"><Input name="password2" type="password" autoComplete="new-password" required minLength={8} /></Field>
             <SubmitButton size="lg" className="w-full">Changer mon mot de passe</SubmitButton>
           </ActionForm>
         </CardBody>
-      </Card>
+      </details>
 
       <Card>
         <CardHeader icon={<UserRound />} tone="rose" title="Mes coordonnées" subtitle="Visibles par vous et la Direction seulement" />

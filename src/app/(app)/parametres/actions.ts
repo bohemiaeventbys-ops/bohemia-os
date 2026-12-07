@@ -145,7 +145,8 @@ export async function addOfficeWifi(_: ActionResult, _fd: FormData): Promise<Act
   const { error } = await supabase.from("company_settings").update({ office_ips: ips }).eq("id", data!.id);
   if (error) return fail(error);
   revalidatePath("/parametres/kiosques");
-  return { ok: "Wifi du bureau enregistré ✅" };
+  revalidatePath("/pointage");
+  return { ok: "Wifi du bureau enregistré ✅ Les employés peuvent pointer." };
 }
 
 export async function clearOfficeWifi(_: ActionResult, _fd: FormData): Promise<ActionResult> {
