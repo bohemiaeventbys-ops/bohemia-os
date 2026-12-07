@@ -130,7 +130,7 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
         <Link href={`/evenements/${e.id}#installation`} className="flex items-center gap-2 rounded-xl bg-sage-50 px-3 py-2 ring-1 ring-sage-200">
           {ph.slice(0, 3).map((p) => thumbUrls.get(p) ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={p} src={thumbUrls.get(p)} alt="" className="h-12 w-12 rounded-lg object-cover" />
+            <img loading="lazy" decoding="async" key={p} src={thumbUrls.get(p)} alt="" className="h-12 w-12 rounded-lg object-cover" />
           ) : null)}
           <span className="text-sm font-bold text-sage-800">📸 {ph.length ? `${ph.length} photo${ph.length > 1 ? "s" : ""}` : ar ? "زيد الصور" : "Ajouter les photos"}</span>
         </Link>

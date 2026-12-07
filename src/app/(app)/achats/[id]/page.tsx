@@ -141,7 +141,7 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
             <Card>
               <CardHeader title="Photo de réception" subtitle={formatDateTime(p.received_at)} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={urls.get(p.received_photo_path)!} alt="Réception" className="w-full rounded-b-2xl object-cover" />
+              <img loading="lazy" decoding="async" src={urls.get(p.received_photo_path)!} alt="Réception" className="w-full rounded-b-2xl object-cover" />
             </Card>
           )}
         </div>

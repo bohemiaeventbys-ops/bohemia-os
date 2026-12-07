@@ -177,7 +177,7 @@ export default async function EventMaterial({ params }: { params: Promise<{ id: 
                           <Link href={`/stock/${l.item_id}`} className="shrink-0">
                             {ph
                               // eslint-disable-next-line @next/next/no-img-element
-                              ? <img src={ph} alt="" className="h-16 w-16 rounded-xl object-cover" />
+                              ? <img loading="lazy" decoding="async" src={ph} alt="" className="h-16 w-16 rounded-xl object-cover" />
                               : <span className={cn("tile h-16 w-16", toneTile[c?.color ?? "neutral"])}><NavIcon name={c?.icon ?? "box"} className="h-7 w-7" /></span>}
                           </Link>
                           <div className="min-w-0 flex-1">
@@ -244,7 +244,7 @@ export default async function EventMaterial({ params }: { params: Promise<{ id: 
                           <>
                             <p className="flex items-center gap-2 text-xs text-ink-400">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              {loadPh && <a href={loadPh} target="_blank" rel="noreferrer"><img src={loadPh} alt="" className="h-10 w-10 rounded-lg object-cover" /></a>}
+                              {loadPh && <a href={loadPh} target="_blank" rel="noreferrer"><img loading="lazy" decoding="async" src={loadPh} alt="" className="h-10 w-10 rounded-lg object-cover" /></a>}
                               Chargé {formatDateTime(l.loaded_at)}{l.loaded_by ? ` par ${fullName(people.get(l.loaded_by))}` : ""}
                             </p>
                             {canMove && (
@@ -275,7 +275,7 @@ export default async function EventMaterial({ params }: { params: Promise<{ id: 
                             {!!l.qty_missing && <Badge tone="rose">{l.qty_missing} manquant(s)</Badge>}
                             {l.return_note && <span className="text-ink-500">« {l.return_note} »</span>}
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            {retPh && <a href={retPh} target="_blank" rel="noreferrer"><img src={retPh} alt="" className="h-10 w-10 rounded-lg object-cover" /></a>}
+                            {retPh && <a href={retPh} target="_blank" rel="noreferrer"><img loading="lazy" decoding="async" src={retPh} alt="" className="h-10 w-10 rounded-lg object-cover" /></a>}
                           </div>
                         )}
                       </li>

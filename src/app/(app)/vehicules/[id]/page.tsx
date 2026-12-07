@@ -76,7 +76,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                   {[...t.out_photos, ...t.in_photos].map((p) => tripFiles.get(p) ? (
                     <a key={p} href={tripFiles.get(p)} target="_blank" rel="noreferrer" className="shrink-0">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={tripFiles.get(p)} alt="" className={`h-20 w-20 rounded-lg object-cover ring-2 ${t.in_photos.includes(p) ? "ring-rose-300" : "ring-teal-300"}`} />
+                      <img loading="lazy" decoding="async" src={tripFiles.get(p)} alt="" className={`h-20 w-20 rounded-lg object-cover ring-2 ${t.in_photos.includes(p) ? "ring-rose-300" : "ring-teal-300"}`} />
                     </a>
                   ) : null)}
                 </div>

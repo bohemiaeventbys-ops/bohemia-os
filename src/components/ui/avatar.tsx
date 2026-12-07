@@ -17,7 +17,7 @@ export function Avatar({ person, url, size = 32, className }: { person: { first_
   const style = { width: size, height: size, fontSize: Math.max(10, size * 0.36) };
   if (url) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt="" style={style} className={cn("shrink-0 rounded-full object-cover ring-1 ring-line", className)} />;
+    return <img loading="lazy" decoding="async" src={url} alt="" style={style} className={cn("shrink-0 rounded-full object-cover ring-1 ring-line", className)} />;
   }
   return (
     <span style={style} className={cn("inline-flex shrink-0 items-center justify-center rounded-full font-semibold ring-1", colorFor(`${person.first_name} ${person.last_name ?? ""}`), className)}>

@@ -170,7 +170,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                   <div className="space-y-3 rounded-2xl bg-ochre-50 p-3 ring-1 ring-ochre-200">
                     <div className="flex items-center gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {pendingImg.img ? <img src={pendingImg.img} alt="" className="h-20 w-20 rounded-lg object-cover" /> : <span className="grid h-20 w-20 place-items-center rounded-lg bg-paper"><FileText className="h-6 w-6" /></span>}
+                      {pendingImg.img ? <img loading="lazy" decoding="async" src={pendingImg.img} alt="" className="h-20 w-20 rounded-lg object-cover" /> : <span className="grid h-20 w-20 place-items-center rounded-lg bg-paper"><FileText className="h-6 w-6" /></span>}
                       <p className="flex-1 text-sm"><b>Nouvelle version en attente</b> (v{pending.version}).<br />L&apos;installation garde le design approuvé ci-dessus tant que celle-ci n&apos;a pas ses deux validations.</p>
                     </div>
                     <DesignValidations eventId={id} proofId={pending.id} canEdit={canDesign} {...validations(pending)} />
@@ -244,7 +244,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                   return (
                     <li key={l.id} className="flex items-start gap-3 px-5 py-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {ph ? <img src={ph} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" /> : <span className="h-14 w-14 shrink-0 rounded-lg bg-sand-100" />}
+                      {ph ? <img loading="lazy" decoding="async" src={ph} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" /> : <span className="h-14 w-14 shrink-0 rounded-lg bg-sand-100" />}
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold leading-tight">{i?.name ?? "Article"}{i?.code && <span className="ms-2 font-mono text-xs font-bold text-ink-500">{i.code}</span>}</p>
                         {specs && <p className="text-xs text-ink-500">{specs}</p>}
@@ -253,7 +253,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                         {short && canMove && <Link href={`/evenements/${id}/materiel/choisir?cat=${i?.category_id ?? ""}`} className="ms-2 text-xs font-semibold text-clay-700 underline">Choisir un autre modèle</Link>}
                       </div>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {ref && <img src={ref} alt="Référence" className="h-14 w-14 shrink-0 rounded-lg object-cover ring-2 ring-ochre-300" />}
+                      {ref && <img loading="lazy" decoding="async" src={ref} alt="Référence" className="h-14 w-14 shrink-0 rounded-lg object-cover ring-2 ring-ochre-300" />}
                       <span className="w-12 shrink-0 text-end text-xl font-bold tabular-nums">×{l.qty}</span>
                     </li>
                   );

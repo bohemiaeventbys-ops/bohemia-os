@@ -262,7 +262,7 @@ async function Installation({ lang, events }: { lang: Lang; events: Ev[] }) {
                 return (
                   <a key={p.id} href={file} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-2xl ring-1 ring-line">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {u ? <img src={u} alt={p.title as string} className="w-full bg-sand-50 object-contain" /> : <span className="flex h-24 items-center justify-center gap-2 bg-sand-50 font-bold"><FileText className="h-6 w-6" /> PDF</span>}
+                    {u ? <img loading="lazy" decoding="async" src={u} alt={p.title as string} className="w-full bg-sand-50 object-contain" /> : <span className="flex h-24 items-center justify-center gap-2 bg-sand-50 font-bold"><FileText className="h-6 w-6" /> PDF</span>}
                     <span className="block bg-sage-100 px-3 py-2 text-sm font-bold text-sage-700" dir="auto">✓ {p.title as string}</span>
                   </a>
                 );
@@ -283,7 +283,7 @@ async function Installation({ lang, events }: { lang: Lang; events: Ev[] }) {
                 return (
                   <a key={p.id} href={u ?? undefined} target="_blank" rel="noreferrer" className={cn("relative block aspect-square overflow-hidden rounded-xl ring-1", p.kind === "probleme" ? "ring-2 ring-clay-500" : "ring-line")}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {u ? <img src={u} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center bg-clay-100 p-2 text-center text-xs font-semibold text-clay-700" dir="auto">{(p.note as string) ?? ""}</span>}
+                    {u ? <img loading="lazy" decoding="async" src={u} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center bg-clay-100 p-2 text-center text-xs font-semibold text-clay-700" dir="auto">{(p.note as string) ?? ""}</span>}
                     {p.kind === "probleme" && <span className="absolute inset-x-0 bottom-0 bg-clay-600 px-1 py-0.5 text-center text-[11px] font-bold text-white"><PackageX className="me-1 inline h-3 w-3" />{t(lang, "t.reportProblem")}</span>}
                   </a>
                 );

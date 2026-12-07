@@ -25,15 +25,17 @@ export const getSession = cache(async (): Promise<Session | null> => {
   const user = auth?.user;
   if (!user) return null;
 
-  const { data: employee } = await supabase.from("employees").select("*").eq("user_id", user.id).eq("status", "actif").maybeSingle<Employee>();
-  if (!employee) return null;
-
-  const [{ data: rolePerms }, { data: overrides }, { data: managed }, owners] = await Promise.all([
-    supabase.from("role_permissions").select("permission").eq("role", employee.role),
-    supabase.from("employee_permissions").select("permission, granted").eq("employee_id", employee.id),
-    supabase.from("department_managers").select("department_id").eq("employee_id", employee.id),
+  // Tout en un seul aller-retour vers la base (avant : 2 à la suite, à chaque page).
+  type Row = Employee & { employee_permissions: { permission: string; granted: boolean }[] | null; department_managers: { department_id: string }[] | null };
+  const [{ data: row }, { data: allRolePerms }, owners] = await Promise.all([
+    supabase.from("employees").select("*, employee_permissions(permission, granted), department_managers(department_id)")
+      .eq("user_id", user.id).eq("status", "actif").maybeSingle<Row>(),
+    supabase.from("role_permissions").select("role, permission"),
     supabase.from("finance_owner").select("employee_id"),
   ]);
+  if (!row) return null;
+  const { employee_permissions: overrides, department_managers: managed, ...employee } = row;
+  const rolePerms = (allRolePerms ?? []).filter((r) => r.role === employee.role);
 
   const perms = new Set<string>((rolePerms ?? []).map((r) => r.permission as string));
   for (const o of overrides ?? []) {
