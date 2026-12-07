@@ -95,7 +95,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
         </div>
       )}
 
-      <article className="card mx-auto max-w-4xl bg-white p-4 font-[Arial,sans-serif] text-[11px] leading-tight text-black sm:p-6 print:max-w-none print:border-0 print:p-0 print:shadow-none">
+      <article translate="no" dir="ltr" className="card mx-auto max-w-4xl bg-white p-4 font-[Arial,sans-serif] text-[11px] leading-tight text-black sm:p-6 print:max-w-none print:border-0 print:p-0 print:shadow-none">
         <table className="w-full border-collapse">
           <tbody>
             <tr>

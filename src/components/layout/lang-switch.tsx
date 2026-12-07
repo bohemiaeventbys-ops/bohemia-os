@@ -14,7 +14,8 @@ export function LangSwitch({ lang, compact }: { lang: Lang; compact?: boolean })
     if (l === lang || pending) return;
     document.documentElement.lang = l;
     document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
-    start(async () => { await setLang(l); router.refresh(); });
+    // Retour au français : on recharge la page pour retrouver tous les textes d'origine.
+    start(async () => { await setLang(l); if (l === "fr") window.location.reload(); else router.refresh(); });
   };
   const btn = (l: Lang, label: string) => (
     <button type="button" onClick={() => pick(l)} aria-pressed={lang === l} lang={l}

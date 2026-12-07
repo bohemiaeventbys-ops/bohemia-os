@@ -44,3 +44,7 @@
   .table-base tbody tr { @apply transition-colors hover:bg-rose-50; }
   .link { @apply font-semibold text-plum-700 underline-offset-4 hover:underline; }
 }
+
+/* Arabe : la page reste invisible le temps de traduire l'écran (2 s maximum), pour éviter de voir le français passer. */
+html[lang="ar"]:not([data-ar-ready]) body { opacity: 0; animation: ar-show 0s 2s forwards; }
+@keyframes ar-show { to { opacity: 1; } }

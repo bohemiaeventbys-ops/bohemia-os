@@ -52,7 +52,7 @@ export default async function AttestationPage({ params }: { params: Promise<{ id
       {r.status === "refusee" && <p className="mx-auto max-w-3xl rounded-2xl bg-clay-50 p-4 text-center font-semibold text-clay-700">Demande refusée. Parlez-en à la direction.</p>}
 
       {r.status === "prete" && (
-        <article className="card mx-auto max-w-3xl space-y-8 bg-white p-8 text-[14px] leading-relaxed sm:p-14 print:max-w-none print:border-0 print:p-0 print:shadow-none">
+        <article translate="no" dir="ltr" className="card mx-auto max-w-3xl space-y-8 bg-white p-8 text-[14px] leading-relaxed sm:p-14 print:max-w-none print:border-0 print:p-0 print:shadow-none">
           <header className="flex items-start justify-between gap-6 border-b-4 border-[#E5399B] pb-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-bohemia.png" alt="Bohemia Events" className="h-20 w-auto" />
