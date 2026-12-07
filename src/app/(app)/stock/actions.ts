@@ -285,3 +285,21 @@ export async function createCategory(_: ActionResult, fd: FormData): Promise<Act
   revalidatePath("/stock");
   return { ok: "Catégorie créée." };
 }
+
+/** Supprimer un article (propriétaire seule). S'il a déjà servi à un événement, il est retiré de l'inventaire (historique gardé). */
+export async function deleteItem(id: string): Promise<{ ok: true; archived: boolean } | { ok: false; error: string }> {
+  const s = await requireSession();
+  if (!s.can("finance.view")) return { ok: false, error: "Réservé à la Direction." };
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, error: "Article invalide." };
+  const supabase = await createClient();
+  const { data: gone, error } = await supabase.from("stock_items").delete().eq("id", id).select("id");
+  if (error || !gone?.length) {
+    // Déjà utilisé sur des fiches d'événements : on le retire seulement de l'inventaire
+    const { error: e2 } = await supabase.from("stock_items").update({ is_active: false }).eq("id", id);
+    if (e2) return { ok: false, error: e2.message };
+    refresh(id);
+    return { ok: true, archived: true };
+  }
+  refresh(id);
+  return { ok: true, archived: false };
+}
