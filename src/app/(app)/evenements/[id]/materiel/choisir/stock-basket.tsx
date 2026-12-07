@@ -97,8 +97,8 @@ export function StockBasket({ eventId, items, cats, initialCat, onBasket }: {
         {shown.map((i) => {
           const on = !!basket[i.id];
           return (
-            <button key={i.id} type="button" onClick={() => toggle(i)}
-              className={cn("relative overflow-hidden rounded-2xl bg-paper text-start ring-1 transition", i.avail === 0 && !on && "opacity-60", on ? "ring-4 ring-olive-600" : "ring-line hover:ring-ink-300")}>
+            <div key={i.id} className={cn("relative flex flex-col overflow-hidden rounded-2xl bg-paper ring-1 transition", i.avail === 0 && !on && "opacity-60", on ? "ring-4 ring-olive-600" : "ring-line hover:ring-ink-300")}>
+            <button type="button" onClick={() => toggle(i)} className="relative flex-1 text-start">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {i.photo ? <img src={i.photo} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" /> : <span className="flex aspect-[4/3] w-full items-center justify-center bg-sand-100 text-ink-300"><PackagePlus className="h-8 w-8" /></span>}
               <span className="block space-y-0.5 px-2.5 py-2">
@@ -114,6 +114,17 @@ export function StockBasket({ eventId, items, cats, initialCat, onBasket }: {
               </span>
               {on && <span className="absolute end-2 top-2 rounded-full bg-olive-600 p-1 text-white"><Check className="h-4 w-4" /></span>}
             </button>
+            {on && (
+              <span className="flex items-center justify-between gap-1 border-t border-line bg-olive-50 px-2 py-2">
+                <button type="button" aria-label="Moins" onClick={() => set(i.id, { qty: Math.max(1, basket[i.id].qty - 1) })} className="grid h-10 w-10 place-items-center rounded-xl bg-white ring-1 ring-line"><Minus className="h-4 w-4" /></button>
+                <input type="number" inputMode="numeric" min={1} aria-label="Quantité" value={basket[i.id].qty}
+                  onChange={(e) => set(i.id, { qty: Math.max(1, Number(e.target.value) || 1) })}
+                  className="field h-10 w-14 px-1 text-center text-lg font-bold" />
+                <button type="button" aria-label="Plus" onClick={() => set(i.id, { qty: basket[i.id].qty + 1 })} className="grid h-10 w-10 place-items-center rounded-xl bg-white ring-1 ring-line"><Plus className="h-4 w-4" /></button>
+              </span>
+            )}
+            {on && basket[i.id].qty > i.avail && <span className="bg-clay-100 px-2 py-1 text-center text-[11px] font-bold text-clay-700">Plus que le disponible ({i.avail})</span>}
+            </div>
           );
         })}
         {shown.length === 0 && <p className="col-span-full py-10 text-center text-ink-400">Rien trouvé.</p>}
