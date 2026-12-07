@@ -11,6 +11,9 @@ import { Select } from "@/components/ui/field";
 import { buttonClass } from "@/components/ui/button";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { requireSession } from "@/lib/auth";
+import { clientIp } from "@/lib/kiosk";
+import { ActionForm, SubmitButton } from "@/components/ui/action-form";
+import { addOfficeWifi } from "../parametres/actions";
 import { createClient } from "@/lib/supabase/server";
 import { attendanceScope, canFollowTeam, loadDepartments, loadEmployees, loadSchedules } from "@/lib/queries";
 import { liveStatus, scheduleFor, type LiveKey } from "@/lib/attendance";
@@ -43,8 +46,9 @@ export default async function PointagePage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader eyebrow="Présences" title={team ? "Pointage" : "Mon pointage"}
-        subtitle={`${team ? "Suivi des arrivées et départs, enregistrés uniquement depuis le kiosque." : "Vos arrivées, départs et heures travaillées."} Horaire pour tous : 9 h – 18 h, avec 1 h de pause à prendre entre 11 h et 15 h. Les sorties (achat, déplacement, visite client) se déclarent au kiosque.`}
+        subtitle={`${team ? "Arrivées et départs pointés sur l’ordinateur du bureau ou sur le téléphone (wifi du bureau seulement)." : "Vos arrivées, départs et heures travaillées."} Horaire pour tous : 9 h – 18 h, avec 1 h de pause à prendre entre 11 h et 15 h. Les sorties (achat, déplacement, visite client) se déclarent au kiosque.`}
         actions={session.can("settings.manage") ? <Link href="/parametres/kiosques" className={buttonClass("secondary", "sm")}>Postes de pointage</Link> : undefined} />
+      {session.can("settings.manage") && <OfficeWifiCheck />}
       {tabs.length > 0 && <Tabs items={tabs} active={vue} />}
       {vue === "direct" && <Live employees={scope} departments={departments} schedules={schedules} dept={sp.departement} />}
       {vue === "historique" && <History sp={sp} employees={scope} team={team} />}
@@ -259,5 +263,23 @@ async function Corrections({ employees }: { employees: Employee[] }) {
         </table>
       )}
     </Card>
+  );
+}
+
+/** Direction : le wifi du bureau est-il bien enregistré ? Sinon personne ne peut pointer : un bouton pour le réparer. */
+async function OfficeWifiCheck() {
+  const supabase = await createClient();
+  const { data } = await supabase.from("company_settings").select("office_ips").limit(1).maybeSingle();
+  const ips = (data?.office_ips ?? []) as string[];
+  const ip = await clientIp();
+  if (ip && ips.includes(ip)) return null;
+  return (
+    <div className="mb-4 rounded-2xl border-2 border-rose-300 bg-rose-50 p-4">
+      <p className="text-[16px] font-bold text-rose-700">
+        {ips.length ? "⚠️ Le wifi du bureau a changé : les employés ne peuvent pas pointer." : "⚠️ Le wifi du bureau n'est pas enregistré : les employés ne peuvent pas pointer."}
+      </p>
+      <p className="mt-1 text-sm text-ink-600">Si vous êtes au bureau, sur le wifi du bureau, touchez le bouton.</p>
+      <ActionForm action={addOfficeWifi} className="mt-3"><SubmitButton size="lg">📶 Je suis au bureau : enregistrer ce wifi</SubmitButton></ActionForm>
+    </div>
   );
 }
