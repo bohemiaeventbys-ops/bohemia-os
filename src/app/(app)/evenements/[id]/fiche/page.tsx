@@ -120,7 +120,7 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
       </div>
       <Link href={`/evenements/${id}/fiches`} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 py-3 text-lg font-bold text-white shadow-card print:hidden">🎂 Fiches prestataires · WhatsApp</Link>
 
-      <article dir={ar ? "rtl" : "ltr"} lang={ar ? "ar" : "fr"} className="fiche card space-y-7 bg-white p-5 sm:p-8 print:border-0 print:p-0 print:shadow-none">
+      <article translate={lg === "ar" ? undefined : "no"} dir={ar ? "rtl" : "ltr"} lang={ar ? "ar" : "fr"} className="fiche card space-y-7 bg-white p-5 sm:p-8 print:border-0 print:p-0 print:shadow-none">
         {/* En-tête */}
         <header className="flex items-start justify-between gap-4 border-b-4 border-olive-700 pb-4">
           <div className="min-w-0">

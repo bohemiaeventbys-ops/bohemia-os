@@ -173,7 +173,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       </Card>
 
       {/* ----- Le contrat, sur le modèle Bohemia ----- */}
-      <article className="card mx-auto max-w-4xl overflow-hidden bg-white text-[12px] leading-snug text-[#3a3337] print:max-w-none print:border-0 print:shadow-none">
+      <article translate="no" dir="ltr" className="card mx-auto max-w-4xl overflow-hidden bg-white text-[12px] leading-snug text-[#3a3337] print:max-w-none print:border-0 print:shadow-none">
         <header className="flex items-start justify-between gap-4 bg-[#F8F1F1] px-6 py-5 sm:px-10">
           <div>
             <p className="text-2xl font-bold tracking-wide">BOHEMIA EVENTS</p>

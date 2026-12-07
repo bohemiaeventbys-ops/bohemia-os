@@ -4,7 +4,7 @@ import { money2, type Client, type Company } from "@/lib/clients";
 
 /** Mise en page commune des documents clients (devis, facture, contrat, récap) : imprimable en A4. */
 export function DocShell({ children }: { children: ReactNode }) {
-  return <article className="card mx-auto max-w-4xl space-y-8 bg-white p-6 text-[13px] leading-relaxed sm:p-12 print:max-w-none print:border-0 print:p-0 print:shadow-none">{children}</article>;
+  return <article translate="no" dir="ltr" className="card mx-auto max-w-4xl space-y-8 bg-white p-6 text-[13px] leading-relaxed sm:p-12 print:max-w-none print:border-0 print:p-0 print:shadow-none">{children}</article>;
 }
 
 export function DocHeader({ company, kind, number, date, extra }: { company: Company | null; kind: string; number: string; date: string; extra?: ReactNode }) {
