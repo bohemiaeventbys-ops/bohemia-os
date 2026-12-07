@@ -58,7 +58,7 @@ export function DepotList({ lang, groups, canMove }: { lang: Lang; groups: Depot
                   <li key={l.id} className={cn("rounded-2xl p-3 ring-1", l.status === "charge" ? "bg-teal-50/50 ring-teal-200" : "bg-sand-50 ring-line")}>
                     <div className="flex gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {l.photo ? <img src={l.photo} alt="" className="h-20 w-20 shrink-0 rounded-xl object-cover ring-1 ring-line" />
+                      {l.photo ? <img loading="lazy" decoding="async" src={l.photo} alt="" className="h-20 w-20 shrink-0 rounded-xl object-cover ring-1 ring-line" />
                         : <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-paper text-ink-300 ring-1 ring-line"><PackageX className="h-8 w-8" /></span>}
                       <div className="min-w-0 flex-1">
                         <p className="text-[17px] font-bold leading-tight" dir="auto">{label}</p>

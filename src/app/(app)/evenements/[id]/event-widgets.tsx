@@ -86,7 +86,7 @@ export function Zoomable({ src, alt, href, className }: { src: string; alt: stri
     <>
       <button type="button" onClick={() => setFull(true)} className={cn("group relative block w-full", className)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={alt} className="max-h-[70vh] w-full bg-sand-50 object-contain" />
+        <img loading="lazy" decoding="async" src={src} alt={alt} className="max-h-[70vh] w-full bg-sand-50 object-contain" />
         <span className="absolute end-3 top-3 flex items-center gap-1 rounded-full bg-ink/70 px-3 py-1.5 text-xs font-semibold text-ivory"><Maximize2 className="h-3.5 w-3.5" /> Plein écran</span>
       </button>
       {full && (
@@ -96,7 +96,7 @@ export function Zoomable({ src, alt, href, className }: { src: string; alt: stri
             <button type="button" className="rounded-xl bg-paper/10 p-3" aria-label="Fermer"><X className="h-6 w-6" /></button>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt={alt} className="min-h-0 flex-1 object-contain" />
+          <img loading="lazy" decoding="async" src={src} alt={alt} className="min-h-0 flex-1 object-contain" />
         </div>
       )}
     </>
@@ -127,7 +127,7 @@ export function Inspirations({ eventId, list, canEdit }: { eventId: string; list
           <div key={p.id} className={cn("overflow-hidden rounded-xl bg-paper ring-1", p.is_cover ? "ring-4 ring-ochre-400" : "ring-line")}>
             <div className="relative">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {p.url && <img src={p.url} alt="" onClick={() => setZoom(p.url)} className="aspect-square w-full cursor-zoom-in object-cover" />}
+              {p.url && <img loading="lazy" decoding="async" src={p.url} alt="" onClick={() => setZoom(p.url)} className="aspect-square w-full cursor-zoom-in object-cover" />}
               {p.is_cover && <span className="absolute start-1 top-1 rounded-full bg-ochre-400 px-2 py-0.5 text-[10px] font-bold text-white">Couverture</span>}
             </div>
             {canEdit && (
@@ -152,7 +152,7 @@ export function Inspirations({ eventId, list, canEdit }: { eventId: string; list
       {zoom && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/95 p-3" onClick={() => setZoom(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={zoom} alt="" className="max-h-full max-w-full object-contain" />
+          <img loading="lazy" decoding="async" src={zoom} alt="" className="max-h-full max-w-full object-contain" />
         </div>
       )}
     </>

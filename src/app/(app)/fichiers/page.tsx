@@ -59,7 +59,7 @@ export default async function FilesPage({ searchParams }: { searchParams: Promis
                     <li key={f.id} className="flex items-center gap-3 px-4 py-3 odd:bg-ivory/40">
                       {img && url ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={url} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover ring-1 ring-line" />
+                        <img loading="lazy" decoding="async" src={url} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover ring-1 ring-line" />
                       ) : (
                         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-plum-50 text-plum-700">{img ? <ImageIcon className="h-6 w-6" /> : <FileText className="h-6 w-6" />}</span>
                       )}

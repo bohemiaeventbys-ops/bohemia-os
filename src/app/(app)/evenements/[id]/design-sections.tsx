@@ -84,7 +84,7 @@ export function DesignSections({ eventId, photos, canEdit }: { eventId: string; 
                 {list.map((p) => (
                   <div key={p.id} className="relative">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {p.url ? <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt={sec.label} className="aspect-square w-full rounded-xl bg-white object-cover" /></a> : <div className="aspect-square rounded-xl bg-white" />}
+                    {p.url ? <a href={p.url} target="_blank" rel="noreferrer"><img loading="lazy" decoding="async" src={p.url} alt={sec.label} className="aspect-square w-full rounded-xl bg-white object-cover" /></a> : <div className="aspect-square rounded-xl bg-white" />}
                     {canEdit && <RemovePhoto eventId={eventId} id={p.id} />}
                   </div>
                 ))}

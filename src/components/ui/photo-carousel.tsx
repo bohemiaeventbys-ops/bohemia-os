@@ -18,7 +18,7 @@ export function PhotoCarousel({ urls, alt }: { urls: string[]; alt: string }) {
         {urls.map((u, k) => (
           <a key={u} href={u} target="_blank" rel="noreferrer" className="h-full w-full shrink-0 snap-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={u} alt={`${alt} — photo ${k + 1}`} className="h-full w-full object-contain" />
+            <img loading="lazy" decoding="async" src={u} alt={`${alt} — photo ${k + 1}`} className="h-full w-full object-contain" />
           </a>
         ))}
       </div>

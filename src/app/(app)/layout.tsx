@@ -15,13 +15,16 @@ import { createClient } from "@/lib/supabase/server";
 import { signedUrls } from "@/lib/storage";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const session = await getSession();
-  if (!session) redirect("/connexion?erreur=compte");
+  // En parallèle (avant : la session, puis le reste) : un aller-retour de moins vers la base à chaque page.
   const supabase = await createClient();
-  const [{ count }, urls, lang, missingDocs] = await Promise.all([
+  const [session, { count }, lang] = await Promise.all([
+    getSession(),
     supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
-    signedUrls(supabase, "avatars", [session.employee.photo_path]),
     getLang(),
+  ]);
+  if (!session) redirect("/connexion?erreur=compte");
+  const [urls, missingDocs] = await Promise.all([
+    signedUrls(supabase, "avatars", [session.employee.photo_path]),
     session.can("finance.view") ? Promise.resolve([] as string[]) : missingEmployeeDocs(session.employee.id),
   ]);
   const nav = buildNav(session, lang);

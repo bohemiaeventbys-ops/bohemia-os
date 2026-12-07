@@ -37,9 +37,12 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  let user = null;
+  let user: unknown = null;
   try {
-    ({ data: { user } } = await supabase.auth.getUser());
+    // getClaims : vérifie la connexion sur place quand c'est possible (clés de signature Supabase),
+    // sinon demande à Supabase comme avant. Même sécurité, moins d'attente à chaque page.
+    const { data } = await supabase.auth.getClaims();
+    user = data?.claims?.sub ? data.claims : null;
   } catch {
     user = null; // Supabase injoignable : on traite comme « non connecté ».
   }

@@ -85,7 +85,7 @@ export default async function ConceptionPage({ params }: { params: Promise<{ id:
                   {p.file_path.endsWith(".pdf")
                     ? <span className="flex aspect-[4/3] items-center justify-center text-sm font-semibold text-ink-500">PDF · ouvrir</span>
                     // eslint-disable-next-line @next/next/no-img-element
-                    : <img src={url} alt={p.title} className="aspect-[4/3] w-full object-contain" />}
+                    : <img loading="lazy" decoding="async" src={url} alt={p.title} className="aspect-[4/3] w-full object-contain" />}
                 </a>
                 <CardBody className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
