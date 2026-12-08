@@ -36,19 +36,33 @@ export default async function VatPage({ searchParams }: { searchParams: Promise<
   const p = sp.periode && /^\d{4}(-\d{2}|-T[1-4])?$/.test(sp.periode) ? sp.periode : today.slice(0, 4);
   const { from, to, label } = range(p);
   const supabase = await createClient();
-  const [{ data: inv }, { data: exp }, { data: cl }, { data: su }] = await Promise.all([
+  const y = Number(p.slice(0, 4));
+  const [{ data: inv }, { data: exp }, { data: cl }, { data: su }, { data: yInv }, { data: yExp }] = await Promise.all([
     supabase.from("invoices").select("*").neq("status", "annulee").gte("issue_date", from).lte("issue_date", to).order("issue_date").order("number"),
     supabase.from("expenses").select("*").gte("invoice_date", from).lte("invoice_date", to).order("invoice_date"),
     supabase.from("clients").select("id, name"),
     supabase.from("suppliers").select("id, name"),
+    supabase.from("invoices").select("issue_date, vat_mad").neq("status", "annulee").gte("issue_date", `${y}-01-01`).lte("issue_date", `${y}-12-31`),
+    supabase.from("expenses").select("invoice_date, amount_mad, vat_rate").gte("invoice_date", `${y}-01-01`).lte("invoice_date", `${y}-12-31`),
   ]);
+  // Récap déclaration : 12 mois + 4 trimestres + année
+  const byMonth = Array.from({ length: 12 }, () => ({ paid: 0, got: 0 }));
+  for (const i of (yInv ?? []) as { issue_date: string; vat_mad: number }[]) byMonth[Number(i.issue_date.slice(5, 7)) - 1].got += Number(i.vat_mad);
+  for (const e of (yExp ?? []) as { invoice_date: string; amount_mad: number; vat_rate: number | null }[]) byMonth[Number(e.invoice_date.slice(5, 7)) - 1].paid += vatOf(Number(e.amount_mad), Number(e.vat_rate ?? 0));
+  const recapRow = (id: string, label: string, paid: number, got: number) => {
+    const d = got - paid;
+    return { id, cells: { periode: label, paid, got, result: d > 0 ? "À payer" : d < 0 ? "À récupérer (crédit)" : "—", amount: Math.abs(d) }, tones: { result: d > 0 ? "clay" : d < 0 ? "sage" : "neutral" } };
+  };
+  const sumOf = (a: number, b: number) => byMonth.slice(a, b).reduce((t, m) => ({ paid: t.paid + m.paid, got: t.got + m.got }), { paid: 0, got: 0 });
+  const recapMonths = byMonth.map((m, k) => recapRow(`m${k}`, `${MONTHS[k]} ${y}`, m.paid, m.got));
+  const recapQuarters = [0, 1, 2, 3].map((q) => { const t = sumOf(q * 3, q * 3 + 3); return recapRow(`q${q}`, `${q + 1}e trimestre ${y}`, t.paid, t.got); });
+  const yearT = sumOf(0, 12);
   const invoices = (inv ?? []) as Invoice[];
   const expenses = (exp ?? []) as Expense[];
   const clients = new Map(((cl ?? []) as Pick<Client, "id" | "name">[]).map((c) => [c.id, c.name]));
   const suppliers = new Map(((su ?? []) as Pick<Supplier, "id" | "name">[]).map((c) => [c.id, c.name]));
   const collected = invoices.reduce((a, i) => a + Number(i.vat_mad), 0);
   const deductible = expenses.reduce((a, e) => a + vatOf(Number(e.amount_mad), Number(e.vat_rate ?? 0)), 0);
-  const y = Number(p.slice(0, 4));
   const m = today.slice(0, 7);
   const periods = [
     ...Array.from({ length: 6 }, (_, k) => { const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 - k, 1)); const v = d.toISOString().slice(0, 7); return { v, l: `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` }; }),
@@ -65,7 +79,28 @@ export default async function VatPage({ searchParams }: { searchParams: Promise<
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <Stat label="TVA collectée (ventes)" value={formatMAD(collected)} tone="mist" />
         <Stat label="TVA payée (achats)" value={formatMAD(deductible)} tone="ochre" />
-        <Stat label={collected - deductible >= 0 ? "TVA à reverser (estimation)" : "Crédit de TVA (estimation)"} value={formatMAD(Math.abs(collected - deductible))} tone={collected - deductible > 0 ? "clay" : "sage"} />
+        <Stat label={collected - deductible >= 0 ? "TVA à reverser (estimation)" : "TVA à récupérer (crédit, estimation)"} value={formatMAD(Math.abs(collected - deductible))} tone={collected - deductible > 0 ? "clay" : "sage"} />
+      </div>
+      <h2 className="mb-1 font-display text-xl font-semibold">Pour la déclaration : mois par mois</h2>
+      <p className="mb-2 text-sm text-ink-500">TVA payée = sur vos factures d&apos;achat. TVA collectée = sur vos factures de vente. Si vous avez payé plus que collecté, vous récupérez la différence (crédit).</p>
+      <div className="mb-4">
+        <DataTable exportName={`tva-mois-${y}`}
+          columns={[
+            { key: "periode", label: "Mois" }, { key: "paid", label: "TVA payée (achats)", type: "money", sum: true },
+            { key: "got", label: "TVA collectée (ventes)", type: "money", sum: true },
+            { key: "result", label: "Résultat", type: "badge" }, { key: "amount", label: "Montant", type: "money" },
+          ]}
+          rows={recapMonths.map((r) => ({ ...r, href: `/tva?periode=${y}-${String(Number(r.id.slice(1)) + 1).padStart(2, "0")}` }))} />
+      </div>
+      <h2 className="mb-2 font-display text-xl font-semibold">Par trimestre</h2>
+      <div className="mb-8">
+        <DataTable exportName={`tva-trimestres-${y}`}
+          columns={[
+            { key: "periode", label: "Trimestre" }, { key: "paid", label: "TVA payée (achats)", type: "money" },
+            { key: "got", label: "TVA collectée (ventes)", type: "money" },
+            { key: "result", label: "Résultat", type: "badge" }, { key: "amount", label: "Montant", type: "money" },
+          ]}
+          rows={[...recapQuarters.map((r) => ({ ...r, href: `/tva?periode=${y}-T${Number(r.id.slice(1)) + 1}` })), recapRow("y", `Année ${y}`, yearT.paid, yearT.got)]} />
       </div>
       <h2 className="mb-2 font-display text-xl font-semibold">Factures de vente</h2>
       <div className="mb-8">
