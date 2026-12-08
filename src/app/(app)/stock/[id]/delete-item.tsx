@@ -32,3 +32,19 @@ export function DeleteItemButton({ id, name }: { id: string; name: string }) {
     </div>
   );
 }
+
+/** Petite poubelle rouge sur la carte d'un article (liste du stock). */
+export function DeleteItemIcon({ id, name }: { id: string; name: string }) {
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  return (
+    <button type="button" aria-label={`Supprimer ${name}`} disabled={pending}
+      onClick={() => {
+        if (!window.confirm(`Supprimer « ${name} » ?`)) return;
+        start(async () => { const r = await deleteItem(id); if (!r.ok) window.alert(r.error); router.refresh(); });
+      }}
+      className="absolute right-2 top-2 z-10 grid h-10 w-10 place-items-center rounded-full bg-clay-600 text-white shadow-card">
+      {pending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Trash2 className="h-5 w-5" />}
+    </button>
+  );
+}
