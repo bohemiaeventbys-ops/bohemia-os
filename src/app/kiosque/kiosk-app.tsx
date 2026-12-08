@@ -157,6 +157,9 @@ export function KioskApp({ initialEmployees }: { initialEmployees: KioskEmployee
                     </span>
                   )}
                 </div>
+                {(result.kind === "sortie" || result.kind === "retour") && typeof result.pause_left === "number" && (
+                  <p className="mt-6 text-sm font-semibold text-mist-700">Pause restante aujourd&apos;hui : {result.pause_left} min</p>
+                )}
                 {result.kind === "arrivee" && <p className="mt-8 text-sm text-ink-400">Bonne journée.</p>}
                 {result.kind === "depart" && <p className="mt-8 text-sm text-ink-400">Merci et bonne soirée.</p>}
               </>

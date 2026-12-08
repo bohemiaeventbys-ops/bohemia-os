@@ -14,6 +14,7 @@ export interface PunchResult {
   late_minutes?: number;
   worked_minutes?: number;
   overtime_minutes?: number;
+  pause_left?: number;
 }
 
 const KINDS: PunchKind[] = ["arrivee", "sortie", "retour", "depart"];
