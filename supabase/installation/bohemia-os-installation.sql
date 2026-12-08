@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (81 fichiers).
+-- Généré à partir de supabase/migrations/ (82 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -7280,3 +7280,18 @@ begin
 end $$;
 revoke execute on function public.stock_set_etat(uuid, text, boolean, boolean) from public, anon;
 grant execute on function public.stock_set_etat(uuid, text, boolean, boolean) to authenticated;
+
+-- ==================== 20261208000080_cout_activites.sql ====================
+-- BOHEMIA OS : ce qu'on paie au prestataire pour chaque stand / gonflable / animation (8 déc)
+-- Prix d'achat (pas le prix client) : stand = prix jusqu'à 20 pers. + par personne en plus ; sinon prix fixe.
+-- Visible et modifiable par la propriétaire seulement (finance.view).
+create table if not exists public.activity_costs (
+  code text primary key references public.activity_catalog (code) on delete cascade,
+  cost numeric(12, 2),
+  cost_per_person numeric(12, 2) not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table public.activity_costs enable row level security;
+drop policy if exists activity_costs_all on public.activity_costs;
+create policy activity_costs_all on public.activity_costs for all to authenticated
+  using ((select public.has_perm('finance.view'))) with check ((select public.has_perm('finance.view')));
