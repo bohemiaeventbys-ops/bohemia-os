@@ -23,6 +23,7 @@ import { RemoveLineButton } from "../remove-line";
 import { decideSheetChange, requestSheetChange, setLoadingDone } from "./actions";
 
 type Req = { id: string; item_id: string | null; label: string | null; qty: number; note: string | null; status: "en_attente" | "acceptee" | "refusee"; requested_by: string | null; created_at: string; decided_by: string | null; decided_at: string | null };
+type EtatCols = { etat?: "bon" | "mauvais" | "inexistant" | "indispo" | null; a_reparer?: boolean; a_peindre?: boolean };
 type Late = { late_kind?: "apres_verrou" | "apres_chargement" | null; late_at?: string | null; late_by?: string | null; created_by?: string | null; created_at?: string };
 
 export const metadata = { title: "Matériel de l'événement" };
@@ -77,6 +78,8 @@ export default async function EventMaterial({ params }: { params: Promise<{ id: 
     <>
       <PageHeader eyebrow={<Link href={`/evenements/${id}`} className="hover:underline">{e.name}</Link>} title="Matériel"
         subtitle={<span>{formatDayLong(e.event_date)}{days >= 0 ? ` · ${days === 0 ? "aujourd'hui" : `J-${days}`}` : ""}{e.address ? ` · ${e.address}` : ""}</span>} />
+
+      {lines.length > 0 && <Link href={`/evenements/${id}/magasin`} className="mb-4 flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-teal-600 px-4 text-[16px] font-bold text-white shadow-card">📦 Fiche magasinier (grandes photos, état, charger / décharger)</Link>}
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         {groups.map((g) => (
@@ -185,6 +188,7 @@ export default async function EventMaterial({ params }: { params: Promise<{ id: 
                             <p className="text-[15px] font-semibold leading-snug">{i?.name ?? "Article"}</p>
                             <p className="text-xs text-ink-400">{i?.location ? `Rangé : ${i.location}` : c?.name}</p>
                             {(l.qty_short ?? 0) > 0 && <p className="mt-0.5 inline-block rounded-lg bg-clay-100 px-2 py-0.5 text-xs font-bold text-clay-700">Manquant : {l.qty_short}</p>}
+                            <EtatBadges l={l as EventItem & EtatCols} />
                             {l.color && <p className="text-xs text-ink-600">Couleur : {l.color}</p>}
                             {l.finish && <p className="mt-0.5 inline-block rounded-lg bg-plum-100 px-2 py-0.5 text-xs font-semibold text-plum-700">Finition : {l.finish}</p>}
                             {l.vinyl && <p className="text-xs text-ink-600">Vinyle : {l.vinyl}</p>}
@@ -320,5 +324,17 @@ function LineAuthor({ l, name }: { l: EventItem & Late; name: (id: string) => st
         </p>
       )}
     </>
+  );
+}
+
+function EtatBadges({ l }: { l: EventItem & EtatCols }) {
+  const label = { bon: "✅ Bon état", mauvais: "⚠️ Mauvais état", inexistant: "❌ N'existe pas", indispo: "🚫 Pas disponible" } as const;
+  if (!l.etat && !l.a_reparer && !l.a_peindre) return null;
+  return (
+    <p className="mt-0.5 flex flex-wrap gap-1 text-xs font-bold">
+      {l.etat && <span className={cn("rounded-lg px-2 py-0.5", l.etat === "bon" ? "bg-sage-100 text-sage-700" : "bg-clay-100 text-clay-700")}>{label[l.etat]}</span>}
+      {l.a_reparer && <span className="rounded-lg bg-mist-100 px-2 py-0.5 text-mist-700">🔧 À réparer</span>}
+      {l.a_peindre && <span className="rounded-lg bg-ochre-100 px-2 py-0.5 text-ochre-700">🎨 À peindre</span>}
+    </p>
   );
 }

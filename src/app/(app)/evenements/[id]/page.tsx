@@ -266,7 +266,12 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                 })}
               </ul>
             )}
-            {canMove && lines.length > 0 && <div className="border-t border-line px-5 py-3"><Link href={`/evenements/${id}/materiel`} className="link text-sm font-semibold">Consignes et suivi au dépôt →</Link></div>}
+            {lines.length > 0 && (
+              <div className="space-y-2 border-t border-line px-5 py-3">
+                <Link href={`/evenements/${id}/magasin`} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-teal-600 px-4 text-[16px] font-bold text-white shadow-card">📦 Fiche magasinier (grandes photos)</Link>
+                {canMove && <Link href={`/evenements/${id}/materiel`} className="link text-sm font-semibold">Consignes et suivi au dépôt →</Link>}
+              </div>
+            )}
           </Card>
 
           <div id="equipe" className="scroll-mt-24"><TeamCard eventId={id} eventDate={e.event_date} canEdit={canEdit} people={people} /></div>
