@@ -30,7 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ]);
   const nav = buildNav(session, lang);
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-clip">
       <Sidebar {...nav} unread={count ?? 0} />
       <TapProgress />
       <PasteImage />
