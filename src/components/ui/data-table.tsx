@@ -118,7 +118,45 @@ export function DataTable({ columns, rows, empty = "Aucune ligne.", exportName }
           {active > 0 && <button type="button" onClick={() => setFilters({})} className="flex items-center gap-1 self-end text-sm font-semibold text-clay-700"><X className="h-4 w-4" /> Effacer les filtres</button>}
         </div>
       )}
-      <div className="overflow-x-auto">
+      {/* Téléphone : une carte par ligne, lisible sans zoomer */}
+      <div className="divide-y divide-line sm:hidden">
+        {shown.length === 0 && <p className="px-3 py-10 text-center text-ink-400">{empty}</p>}
+        {shown.map((r) => {
+          const [first, ...rest] = columns;
+          const title = fmt(first, r.cells[first.key]);
+          return (
+            <div key={r.id} className="p-3">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                {r.href ? <Link href={r.href} className="font-semibold text-ink hover:underline">{title}</Link> : <span className="font-semibold">{title}</span>}
+                {r.view && (r.viewExternal
+                  ? <a href={r.view} target="_blank" rel="noreferrer" className="inline-flex rounded-lg p-2 text-ink-400" aria-label="Voir le document"><Eye className="h-5 w-5" /></a>
+                  : <Link href={r.view} className="inline-flex rounded-lg p-2 text-ink-400" aria-label="Voir"><Eye className="h-5 w-5" /></Link>)}
+              </div>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                {rest.filter((c) => r.cells[c.key] != null && r.cells[c.key] !== "").map((c) => (
+                  <div key={c.key} className="contents">
+                    <dt className="text-xs uppercase tracking-wide text-ink-400 pt-0.5">{c.label}</dt>
+                    <dd className={`min-w-0 break-words ${c.type === "money" ? "font-semibold tabular-nums" : ""}`}>
+                      {c.type === "badge"
+                        ? <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${TONES[r.tones?.[c.key] ?? "neutral"] ?? TONES.neutral}`}>{String(r.cells[c.key])}</span>
+                        : fmt(c, r.cells[c.key])}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          );
+        })}
+        {columns.some((c) => c.sum) && shown.length > 0 && (
+          <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t-2 border-ink bg-sand-50 p-3 text-sm font-semibold">
+            <div className="col-span-2">Total ({shown.length})</div>
+            {columns.filter((c) => c.sum).map((c) => (
+              <div key={c.key} className="contents"><span className="text-xs uppercase text-ink-500 pt-0.5">{c.label}</span><span className="tabular-nums">{money(shown.reduce((a, r) => a + Number(r.cells[c.key] ?? 0), 0))}</span></div>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="hidden overflow-x-auto sm:block">
         <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-sand-50 text-left text-[11px] uppercase tracking-wider text-ink-500">
             <tr>
@@ -142,7 +180,7 @@ export function DataTable({ columns, rows, empty = "Aucune ligne.", exportName }
                     ? <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${TONES[r.tones?.[c.key] ?? "neutral"] ?? TONES.neutral}`}>{String(v)}</span>
                     : fmt(c, v);
                   return (
-                    <td key={c.key} className={`px-3 py-2.5 align-middle ${c.type === "money" ? "whitespace-nowrap text-right tabular-nums" : ""} ${i === 0 ? "font-semibold" : ""} ${c.className ?? ""}`}>
+                    <td key={c.key} className={`px-3 py-2.5 align-middle ${c.type === "money" ? "whitespace-nowrap text-right tabular-nums" : c.type === "date" || i === 0 ? "whitespace-nowrap" : ""} ${i === 0 ? "font-semibold" : ""} ${c.className ?? ""}`}>
                       {r.href && i === 0 ? <Link href={r.href} className="hover:underline">{content}</Link> : content}
                     </td>
                   );
