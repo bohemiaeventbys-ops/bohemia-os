@@ -59,6 +59,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
         subtitle={<span className="flex flex-wrap items-center gap-2"><Badge tone={SUPPLIER_KIND[x.kind].tone}>{SUPPLIER_KIND[x.kind].label}</Badge>{!x.is_active && <Badge>Archivé</Badge>}{x.categories.join(" · ")}</span>}
         actions={<>
           <ContactButtons s={x} size="lg" />
+          {fin && <a href={`/fournisseurs/${id}/excel`} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-sage-600 px-4 font-bold text-white shadow-card">📥 Excel des prestations</a>}
           {s.can("suppliers.manage") && <ButtonLink href={`/fournisseurs/${id}/modifier`} variant="secondary" size="lg"><Pencil className="h-4 w-4" /> Modifier</ButtonLink>}
         </>} />
 
