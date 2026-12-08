@@ -20,6 +20,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { signedUrls } from "@/lib/storage";
 import { todayISO } from "@/lib/dates";
 import { ProductsCard } from "./products-card";
+import { PayableCard } from "./payable-card";
 
 export const metadata = { title: "Fournisseur" };
 
@@ -62,6 +63,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
           {s.can("suppliers.manage") && <ButtonLink href={`/fournisseurs/${id}/modifier`} variant="secondary" size="lg"><Pencil className="h-4 w-4" /> Modifier</ButtonLink>}
         </>} />
 
+      {fin && <PayableCard x={x} paid={expenses.reduce((a, e) => a + Number(e.paid_mad), 0)} />}
       <ProductsCard x={x} s={s} />
 
       {fin && (
