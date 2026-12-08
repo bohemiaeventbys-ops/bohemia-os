@@ -48,6 +48,7 @@ export function DepotList({ lang, groups, canMove }: { lang: Lang; groups: Depot
                 </p>}
               </div>
             </div>
+            <Link href={`/evenements/${g.id}/magasin`} className="mb-2 flex min-h-14 items-center justify-center rounded-2xl bg-teal-600 px-3 text-[16px] font-bold text-white shadow-card">📦 {lang === "ar" ? "ورقة المخزني" : "Fiche magasinier"}</Link>
             <Link href={`/evenements/${g.id}/fiche`} className="mb-3 flex min-h-11 items-center justify-center rounded-xl bg-sand-50 px-3 text-sm font-bold ring-1 ring-line">{t(lang, "t.sheet")}</Link>
             {g.lines.length === 0 && <p className="py-4 text-center text-ink-400">{t(lang, "t.noItems")}</p>}
             <ul className="space-y-3">
