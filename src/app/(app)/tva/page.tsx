@@ -33,7 +33,7 @@ export default async function VatPage({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   await requirePerm("finance.view");
   const today = todayISO();
-  const p = sp.periode && /^\d{4}(-\d{2}|-T[1-4])?$/.test(sp.periode) ? sp.periode : today.slice(0, 7);
+  const p = sp.periode && /^\d{4}(-\d{2}|-T[1-4])?$/.test(sp.periode) ? sp.periode : today.slice(0, 4);
   const { from, to, label } = range(p);
   const supabase = await createClient();
   const [{ data: inv }, { data: exp }, { data: cl }, { data: su }] = await Promise.all([

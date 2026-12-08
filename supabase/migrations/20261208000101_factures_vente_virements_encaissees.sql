@@ -7,7 +7,15 @@ declare
   v_lines numeric;
   n_paid int := 0;
   n_linked int := 0;
+  n_dup int := 0;
 begin
+  -- Doublons : FV-2026-001 et FV-2026-001-G (même client, même montant) -> on garde la « -G », l'autre est annulée (réversible)
+  update public.invoices a set status = 'annulee', notes = trim(coalesce(a.notes, '') || ' Doublon de ' || g.number || ' (annulée le 8 déc).')
+  from public.invoices g
+  where g.number = a.number || '-G' and a.status <> 'annulee' and g.status <> 'annulee'
+    and g.client_id is not distinct from a.client_id and g.total_mad = a.total_mad;
+  get diagnostics n_dup = row_count;
+  raise notice 'doublons annules : %', n_dup;
   for i in
     select * from public.invoices
     where number like 'FV-%' and status in ('emise', 'partielle') and total_mad > 0
