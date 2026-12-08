@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertCircle, AlertTriangle, Camera, CheckCircle2, PackageCheck, CalendarClock, Calculator, FileText, Hammer, Lock, PackagePlus, Pencil, Plus, Sparkles, Warehouse } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { FoldCard } from "@/components/ui/fold-card";
 import { Badge } from "@/components/ui/badge";
 import { Empty } from "@/components/ui/empty";
 import { buttonClass } from "@/components/ui/button";
@@ -146,6 +147,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
       <div className="grid gap-5 xl:grid-cols-3">
         <div className="space-y-5 xl:col-span-2">
+          <FoldCard>
           <Card>
             <div id="installation" className="scroll-mt-24" />
             <CardHeader icon={<Camera />} tone="teal" title="🚦 Étape et photos" subtitle={(instDocs ?? []).length ? `${(instDocs ?? []).length} photo(s)` : "Marquez « installé » et ajoutez les photos"} />
@@ -154,7 +156,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               canAct={!!canField} canManage={canEdit}
               photos={(instDocs ?? []).map((d) => ({ id: d.id as string, url: d.file_path ? instUrls.get(d.file_path as string) ?? null : null, by: firstName(d.created_by as string | null), mine: d.created_by === s.employee.id }))} />
           </Card>
+          </FoldCard>
           {/* Design de l'événement */}
+          <FoldCard>
           <Card>
             <div id="design" className="scroll-mt-24" />
             <CardHeader icon={<Sparkles />} tone="rose" title="Design de l'événement"
@@ -226,8 +230,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               </details>
             )}
           </Card>
+          </FoldCard>
 
           {/* Mobilier et matériel à prendre */}
+          <FoldCard>
           <Card>
             <div id="materiel" className="scroll-mt-24" />
             <CardHeader icon={<Warehouse />} tone="ochre" title="Mobilier et matériel à prendre"
@@ -267,21 +273,22 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               </ul>
             )}
             {lines.length > 0 && (
-              <div className="space-y-2 border-t border-line px-5 py-3">
+              <div data-keep className="space-y-2 border-t border-line px-5 py-3">
                 <Link href={`/evenements/${id}/magasin`} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-teal-600 px-4 text-[16px] font-bold text-white shadow-card">📦 Fiche magasinier (grandes photos)</Link>
                 {canMove && <Link href={`/evenements/${id}/materiel`} className="link text-sm font-semibold">Consignes et suivi au dépôt →</Link>}
               </div>
             )}
           </Card>
+          </FoldCard>
 
-          <div id="equipe" className="scroll-mt-24"><TeamCard eventId={id} eventDate={e.event_date} canEdit={canEdit} people={people} /></div>
+          <FoldCard id="equipe"><TeamCard eventId={id} eventDate={e.event_date} canEdit={canEdit} people={people} /></FoldCard>
 
-          <div id="activites" className="scroll-mt-24"><ActivitiesCard eventId={id} s={s} /></div>
-          <div id="extras" className="scroll-mt-24"><ExtrasCard eventId={id} notes={e.extras_notes ?? null} s={s} /></div>
-          <div id="prestataires" className="scroll-mt-24"><ServicesCard eventId={id} eventDate={e.event_date} s={s} event={e} /></div>
-          <div id="impression" className="scroll-mt-24"><PrintCard event={e} s={s} /></div>
+          <FoldCard id="activites"><ActivitiesCard eventId={id} s={s} /></FoldCard>
+          <FoldCard id="extras"><ExtrasCard eventId={id} notes={e.extras_notes ?? null} s={s} /></FoldCard>
+          <FoldCard id="prestataires"><ServicesCard eventId={id} eventDate={e.event_date} s={s} event={e} /></FoldCard>
+          <FoldCard id="impression"><PrintCard event={e} s={s} /></FoldCard>
 
-          <MaterialsCard eventId={id} canEdit={canMove} />
+          <FoldCard><MaterialsCard eventId={id} canEdit={canMove} /></FoldCard>
 
           {/* Moins utilisé : replié */}
           <Fold icon={<CalendarClock className="h-5 w-5" />} title="Horaires, accès et notes">
@@ -312,6 +319,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
         <div className="space-y-5">
           {calc && (
+            <FoldCard>
             <Card className="scroll-mt-24 border-ochre-200" id="calcul">
               <CardHeader icon={<Calculator />} tone="ochre" title={<span className="flex items-center gap-2">Calcul <Lock className="h-4 w-4 text-ochre-700" /></span>}
                 subtitle={`Automatique · ${calc.showTTC ? "client professionnel : vue TTC" : "client particulier : vue HT"}`} />
@@ -338,8 +346,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                 {s.isAdmin && <Link href={`/evenements/${id}/fiche?version=direction`} className={buttonClass("secondary", "md", "w-full justify-center")}><FileText className="h-4 w-4" /> Fiche technique Direction (chiffrée)</Link>}
               </CardBody>
             </Card>
+            </FoldCard>
           )}
-          <ClientDocsCard eventId={id} clientId={e.client_id ?? null} s={s} />
+          <FoldCard><ClientDocsCard eventId={id} clientId={e.client_id ?? null} s={s} /></FoldCard>
           <p className="px-1 text-xs text-ink-400">Créé le {formatDate(e.created_at)}</p>
         </div>
       </div>
