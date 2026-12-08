@@ -44,3 +44,8 @@
   .table-base tbody tr { @apply transition-colors hover:bg-rose-50; }
   .link { @apply font-semibold text-plum-700 underline-offset-4 hover:underline; }
 }
+
+/* Cartes repliées (FoldCard) : seul le titre reste visible */
+.fold-wrap:not(:has(.card)) { display: none; }
+.fold-closed .card > :not([data-card-head]):not([data-keep]):not(:empty) { display: none; }
+.fold-closed .card > [data-card-head] { border-bottom-width: 0; border-radius: 0.95rem; }

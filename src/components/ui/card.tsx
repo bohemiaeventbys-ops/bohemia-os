@@ -14,7 +14,7 @@ const HEAD: Record<Tone, string> = {
 };
 export function CardHeader({ title, subtitle, action, icon, tone }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; icon?: ReactNode; tone?: Tone }) {
   return (
-    <div className={cn("flex flex-wrap items-center justify-between gap-3 rounded-t-[0.95rem] border-b-2 px-5 py-4", HEAD[tone ?? "neutral"])}>
+    <div data-card-head className={cn("flex flex-wrap items-center justify-between gap-3 rounded-t-[0.95rem] border-b-2 px-5 py-4", HEAD[tone ?? "neutral"])}>
       <div className="flex min-w-[min(100%,14rem)] flex-1 items-center gap-3">
         {icon && <span className={cn("tile h-9 w-9 [&_svg]:h-[18px] [&_svg]:w-[18px]", toneTile[tone ?? "neutral"])}>{icon}</span>}
         <div className="min-w-0">
