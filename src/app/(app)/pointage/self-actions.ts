@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { clientIp } from "@/lib/kiosk";
+import { clientIp, networkKey } from "@/lib/kiosk";
 import type { PunchKind } from "@/lib/types";
 
 const KINDS: PunchKind[] = ["arrivee", "sortie", "retour", "depart"];
@@ -21,4 +21,33 @@ export async function selfPunch(kind: PunchKind, motif?: string): Promise<{ ok: 
   revalidatePath("/semaine");
   revalidatePath("/pointage");
   return data as { ok: boolean; error?: string; at?: string };
+}
+
+/** Au bureau mais wifi pas reconnu : demande d'ajout de ce wifi, envoyée à la propriétaire pour accord. */
+export async function requestOfficeWifi(): Promise<{ ok: boolean; error?: string; already?: boolean }> {
+  const s = await requireSession();
+  const { data, error } = await createAdminClient().rpc("wifi_request", { p_employee: s.employee.id, p_network: await clientIp() });
+  if (error) return { ok: false, error: "Erreur d'envoi. Réessayez." };
+  return data as { ok: boolean; error?: string; already?: boolean };
+}
+
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+const IPV6 = /^[0-9a-f:]+$/i;
+
+/** Le même wifi a deux adresses (IPv4 et IPv6) : un ordinateur passe par l'une, un autre par l'autre.
+ *  Quand un appareil DÉJÀ reconnu au bureau ouvre l'appli, on ajoute toute seule l'autre adresse de ce wifi :
+ *  ainsi tous les ordinateurs du même wifi peuvent pointer. Rien n'est ajouté depuis un réseau inconnu. */
+export async function learnOfficeNetworks(v4: string | null, v6: string | null): Promise<{ added: number }> {
+  await requireSession();
+  const here = await clientIp();
+  if (!here) return { added: 0 };
+  const admin = createAdminClient();
+  const { data } = await admin.from("company_settings").select("id, office_ips").limit(1).maybeSingle();
+  const ips = (data?.office_ips ?? []) as string[];
+  if (!data || !ips.includes(here)) return { added: 0 };
+  const extra = [v4 && IPV4.test(v4) ? networkKey(v4) : null, v6 && IPV6.test(v6) && v6.includes(":") ? networkKey(v6) : null]
+    .filter((k): k is string => !!k && !ips.includes(k));
+  if (!extra.length) return { added: 0 };
+  await admin.from("company_settings").update({ office_ips: [...ips, ...extra] }).eq("id", data.id);
+  return { added: extra.length };
 }

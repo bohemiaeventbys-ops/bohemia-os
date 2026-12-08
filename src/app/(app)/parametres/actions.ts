@@ -169,3 +169,17 @@ export async function setKioskEmployee(_: ActionResult, fd: FormData): Promise<A
   revalidatePath("/parametres/kiosques");
   return { ok: "Poste mis à jour." };
 }
+
+/** Demande d'ajout du wifi par un employé : accepter (le réseau est ajouté) ou refuser */
+export async function decideWifiRequest(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!s.can("settings.manage")) return { error: "Permission refusée." };
+  const id = str(fd, "id");
+  if (!id) return { error: "Demande introuvable." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("wifi_decide", { p_id: id, p_ok: str(fd, "ok") === "1" });
+  if (error) return fail(error);
+  revalidatePath("/parametres/kiosques");
+  revalidatePath("/pointage");
+  return { ok: str(fd, "ok") === "1" ? "Wifi ajouté ✅ La personne peut pointer." : "Demande refusée." };
+}

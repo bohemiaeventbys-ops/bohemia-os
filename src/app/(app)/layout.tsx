@@ -5,6 +5,7 @@ import { BackNav } from "@/components/layout/back-nav";
 import { TapProgress } from "@/components/layout/tap-progress";
 import { PasteImage } from "@/components/ui/paste-image";
 import { DocsReminder } from "@/components/layout/docs-reminder";
+import { OfficeNetLearner } from "@/components/layout/office-net-learner";
 import { missingEmployeeDocs } from "@/lib/employee-docs";
 import { Suspense } from "react";
 import { getSession } from "@/lib/auth";
@@ -34,6 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <TapProgress />
       <PasteImage />
       <DocsReminder missing={missingDocs} />
+      <OfficeNetLearner />
       <MobileNav main={nav.main} bottom={nav.bottom} unread={count ?? 0} moreLabel={t(lang, "nav.plus")} keepOrder={session.simple} />
       <div className="lg:ps-64 print:ps-0">
         <Topbar lang={lang} employee={session.employee} unread={count ?? 0} photoUrl={session.employee.photo_path ? urls.get(session.employee.photo_path) ?? null : null} />
