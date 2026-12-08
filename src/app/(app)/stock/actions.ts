@@ -303,3 +303,19 @@ export async function deleteItem(id: string): Promise<{ ok: true; archived: bool
   refresh(id);
   return { ok: true, archived: false };
 }
+
+/** Retirer un article de la liste « Mobilier et matériel à prendre » d'un événement (seulement s'il est encore « Réservé »). */
+export async function removeEventLine(eventId: string, itemId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const s = await requireSession();
+  if (!(s.can("stock.manage") || s.can("stock.move") || s.can("events.manage"))) return { ok: false, error: "Vous n'avez pas le droit de modifier le matériel." };
+  const uuid = /^[0-9a-f-]{36}$/i;
+  if (!uuid.test(eventId) || !uuid.test(itemId)) return { ok: false, error: "Article introuvable." };
+  const supabase = await createClient();
+  const { data: line } = await supabase.from("event_items").select("status").eq("event_id", eventId).eq("item_id", itemId).maybeSingle();
+  if (!line) { refresh(itemId, eventId); return { ok: true }; }
+  if (line.status !== "reserve") return { ok: false, error: "Déjà préparé ou chargé : faites-le revenir au dépôt d'abord." };
+  const { error } = await supabase.rpc("stock_reserve", { p_event: eventId, p_item: itemId, p_qty: 0, p_note: null });
+  if (error) return { ok: false, error: error.message };
+  refresh(itemId, eventId);
+  return { ok: true };
+}

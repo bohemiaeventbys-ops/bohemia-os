@@ -19,6 +19,7 @@ import { LINE_STATUS, STOCK_BUCKET, type EventItem, type StockCategory, type Sto
 import type { EventRow } from "@/lib/types";
 import { reserveItem, returnLine, saveLineDetails, setLineStep } from "../../../stock/actions";
 import { loadSheetLock } from "@/lib/sheet-lock";
+import { RemoveLineButton } from "../remove-line";
 import { decideSheetChange, requestSheetChange, setLoadingDone } from "./actions";
 
 type Req = { id: string; item_id: string | null; label: string | null; qty: number; note: string | null; status: "en_attente" | "acceptee" | "refusee"; requested_by: string | null; created_at: string; decided_by: string | null; decided_at: string | null };
@@ -208,10 +209,7 @@ export default async function EventMaterial({ params }: { params: Promise<{ id: 
                                 <SubmitButton variant="secondary">Changer</SubmitButton>
                               </div>
                             </ActionForm>}
-                            {editable && <ActionForm action={reserveItem}>
-                              <input type="hidden" name="event_id" value={id} /><input type="hidden" name="item_id" value={l.item_id} /><input type="hidden" name="qty" value="0" />
-                              <SubmitButton variant="danger">🗑 Supprimer</SubmitButton>
-                            </ActionForm>}
+                            {editable && <RemoveLineButton eventId={id} itemId={l.item_id} name={i?.name ?? "cet article"} />}
                           </div>
                         )}
 
