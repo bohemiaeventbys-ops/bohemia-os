@@ -9,7 +9,7 @@ import { requirePerm } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { clientIp, getKioskToken } from "@/lib/kiosk";
 import { formatDateTime } from "@/lib/dates";
-import { addOfficeWifi, clearOfficeWifi, registerKiosk, setKioskEmployee, toggleKiosk } from "../actions";
+import { addOfficeWifi, clearOfficeWifi, decideWifiRequest, registerKiosk, setKioskEmployee, toggleKiosk } from "../actions";
 
 export default async function KiosksSettings() {
   await requirePerm("settings.manage");
@@ -20,6 +20,9 @@ export default async function KiosksSettings() {
   const { data: emps } = await supabase.from("employees").select("id, first_name, last_name").eq("status", "actif").order("first_name");
   const hasCookie = !!(await getKioskToken());
   const ip = await clientIp();
+  const { data: reqData } = await supabase.from("wifi_requests").select("id, employee_id, network, created_at").eq("status", "en_attente").order("created_at", { ascending: false });
+  const reqs = (reqData ?? []) as { id: string; employee_id: string; network: string; created_at: string }[];
+  const empName = new Map((emps ?? []).map((e) => [e.id as string, `${e.first_name} ${e.last_name ?? ""}`.trim()]));
   return (
     <div className="grid gap-6 xl:grid-cols-3">
       <Card className="xl:col-span-3 border-2 border-teal-300">
@@ -32,6 +35,16 @@ export default async function KiosksSettings() {
             <ActionForm action={addOfficeWifi}><SubmitButton>📶 Je suis au bureau : enregistrer ce wifi</SubmitButton></ActionForm>
             {officeIps.length > 0 && <ActionForm action={clearOfficeWifi}><SubmitButton variant="danger">Effacer</SubmitButton></ActionForm>}
           </div>
+          {reqs.map((r) => (
+            <div key={r.id} className="space-y-2 rounded-2xl bg-mist-50 p-4 ring-2 ring-mist-200">
+              <p className="font-bold">📶 {empName.get(r.employee_id) ?? "Un employé"} demande d&apos;ajouter ce wifi ({formatDateTime(r.created_at)})</p>
+              <p className="text-sm text-ink-600">Acceptez seulement si la personne est bien au bureau.</p>
+              <div className="flex flex-wrap gap-2">
+                <ActionForm action={decideWifiRequest}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="ok" value="1" /><SubmitButton size="lg" variant="success">✅ Accepter</SubmitButton></ActionForm>
+                <ActionForm action={decideWifiRequest}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="ok" value="0" /><SubmitButton size="lg" variant="secondary">Refuser</SubmitButton></ActionForm>
+              </div>
+            </div>
+          ))}
           <p className="text-xs text-ink-400">Votre adresse actuelle : {ip ?? "?"}. Si le pointage refuse un jour au bureau, touchez de nouveau le bouton.</p>
         </CardBody>
       </Card>
