@@ -38,7 +38,7 @@ for pack in "${packs[@]}"; do
     json=$(sed "s/'/''/g" "$work/x/achats.json")
     cat > "$work/a.sql" <<SQL
 do \$\$
-declare r jsonb; sid uuid; nm text; w text; n int; ok int := 0; skip int := 0;
+declare r jsonb; sid uuid; eid uuid; nm text; w text; n int; ok int := 0; skip int := 0;
 begin
   for r in select * from jsonb_array_elements('$json'::jsonb) loop
     sid := null; nm := r->>'supplier';
@@ -57,10 +57,18 @@ begin
       end if;
     end if;
     -- déjà dans l'appli (saisie à la main ou reprise de l'ancien outil) : on ne recrée pas
-    if not exists (select 1 from public.expenses where legacy_id = r->>'legacy_id') and sid is not null and exists (
-      select 1 from public.expenses e where e.supplier_id = sid and (
+    eid := null;
+    if not exists (select 1 from public.expenses where legacy_id = r->>'legacy_id') and sid is not null then
+      select e.id into eid from public.expenses e where e.supplier_id = sid and (
         (r->>'number' is not null and e.invoice_number = r->>'number')
-        or (e.amount_mad = (r->>'ttc')::numeric and e.invoice_date = (r->>'date')::date))) then
+        or (e.amount_mad = (r->>'ttc')::numeric and e.invoice_date = (r->>'date')::date)) limit 1;
+    end if;
+    if eid is not null then
+      -- déjà dans l'appli : on complète seulement (paiement trouvé sur le relevé, photo, remarque)
+      update public.expenses set reconcile = r->>'reconcile', bank_date = (r->>'bank_date')::date, bank_label = r->>'bank_label',
+        invoice_path = coalesce(invoice_path, case when r->>'photo' is not null then 'expenses/rappro/' || (r->>'legacy_id') || '.jpg' end),
+        notes = coalesce(notes, r->>'notes'), vat_rate = case when coalesce(vat_rate, 0) = 0 then (r->>'vat')::numeric else vat_rate end
+      where id = eid;
       skip := skip + 1; continue;
     end if;
     insert into public.expenses (legacy_id, supplier_id, label, invoice_number, invoice_date, vat_rate, amount_mad, paid_mad, paid_at,
@@ -78,7 +86,7 @@ begin
   end loop;
   raise notice 'factures % / deja presentes %', ok, skip;
 end \$\$;
-select count(*) as factures_rappro from public.expenses where legacy_id like 'rappro-%';
+select count(*) filter (where legacy_id like 'rappro-%') as nouvelles, count(*) filter (where reconcile is not null) as rapprochees, count(*) filter (where invoice_path like 'expenses/rappro/%') as avec_photo from public.expenses;
 SQL
     q < "$work/a.sql" | jq -c '.' || { echo "::error::Import des factures échoué"; exit 1; }
     echo "Photos envoyées : $photos"
@@ -101,7 +109,7 @@ begin
     select id into lid from public.bank_lines where account = 'banque' and op_date = (r->>'date')::date and credit = (r->>'amount')::numeric
       and (legacy_id is null or legacy_id <> r->>'legacy_id') limit 1;
     if lid is not null then
-      update public.bank_lines set category = 'vente', client_id = coalesce(client_id, cid) where id = lid and coalesce(category, '') in ('', 'vente');
+      update public.bank_lines set category = 'vente', client_id = coalesce(client_id, cid) where id = lid;
     else
       insert into public.bank_lines (legacy_id, account, op_date, label, credit, category, note, client_id)
       values (r->>'legacy_id', 'banque', (r->>'date')::date, r->>'label', (r->>'amount')::numeric, 'vente', 'Virement reçu : facture de vente à faire', cid)
