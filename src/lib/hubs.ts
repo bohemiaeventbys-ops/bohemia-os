@@ -15,6 +15,8 @@ export const COMPTA_TILES: HubTile[] = [
   { key: "caisse", label: "Caisse", hint: "Espèces et bons", href: "/caisse", emoji: "💵", tone: "teal", show: fin },
   { key: "banque", label: "Banque", hint: "Relevés et rapprochement", href: "/banque", emoji: "🏦", tone: "mist", show: fin },
   { key: "achats", label: "Dépenses et justificatifs", hint: "Demandes d'achat, tickets, factures", href: "/achats", emoji: "🧾", tone: "teal", show: () => true },
+  { key: "virements-recus", label: "Virements reçus à facturer", hint: "Préparer les factures de vente, TVA", href: "/virements-recus", emoji: "📥", tone: "sage", show: fin },
+  { key: "factures-achat", label: "Factures d'achat", hint: "Tableau, filtres, total par fournisseur", href: "/factures-achat", emoji: "📒", tone: "plum", show: fin },
   { key: "tva", label: "TVA", hint: "Collectée et payée", href: "/tva", emoji: "📊", tone: "ochre", show: fin },
 ];
 
@@ -30,5 +32,5 @@ export const TEAM_TILES: HubTile[] = [
 ];
 
 /** Pages rangées dans chaque rubrique (pour allumer la bonne entrée du menu). */
-export const COMPTA_PATHS = ["/comptabilite", "/devis", "/factures", "/ventes-anniversaires", "/caisse", "/banque", "/achats", "/tva", "/formules", "/contrats"];
+export const COMPTA_PATHS = ["/comptabilite", "/devis", "/factures", "/ventes-anniversaires", "/caisse", "/banque", "/achats", "/factures-achat", "/virements-recus", "/tva", "/formules", "/contrats"];
 export const TEAM_PATHS = ["/equipe-pointage", "/equipe", "/pointage", "/paie"];

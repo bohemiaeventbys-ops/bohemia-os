@@ -1,0 +1,1 @@
+Envois chiffrés des factures d'achat et virements reçus (voir .github/workflows/achats-import.yml). Retirés automatiquement après import.
