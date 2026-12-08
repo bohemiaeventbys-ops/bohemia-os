@@ -18,6 +18,7 @@ import { STOCK_BUCKET, isLow, needsMeasures, type EventItem, type StockCategory,
 import type { EventRow } from "@/lib/types";
 import { discardItem, repairedItem } from "./actions";
 import { CompactStock } from "./compact";
+import { DeleteItemIcon } from "./[id]/delete-item";
 
 export const metadata = { title: "Dépôt & Stock" };
 
@@ -58,7 +59,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           {canManage && <ButtonLink href="/stock/nouveau" size="lg"><Plus className="h-5 w-5" /> Ajouter un article</ButtonLink>}
         </>} />
       <Tabs active={vue} items={tabs} />
-      {vue === "inventaire" && <Inventory sp={sp} all={all} cats={cats} catMap={catMap} />}
+      {vue === "inventaire" && <Inventory sp={sp} all={all} cats={cats} catMap={catMap} canDelete={s.can("finance.view")} />}
       {vue === "compact" && <CompactStock sp={sp} all={all} cats={cats} canManage={canManage} />}
       {vue === "sorties" && <Outgoing canMove={canMove} />}
       {vue === "racheter" && <LowList items={low} catMap={catMap} />}
@@ -67,7 +68,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   );
 }
 
-async function Inventory({ sp, all, cats, catMap }: { sp: SP; all: StockItem[]; cats: StockCategory[]; catMap: Map<string, StockCategory> }) {
+async function Inventory({ sp, all, cats, catMap, canDelete }: { sp: SP; all: StockItem[]; cats: StockCategory[]; catMap: Map<string, StockCategory>; canDelete: boolean }) {
   const supabase = await createClient();
   const q = (sp.q ?? "").trim().toLowerCase();
   // Une catégorie à la fois : sans choix, on ouvre la première (Panneaux). Une recherche cherche partout.
@@ -125,7 +126,9 @@ async function Inventory({ sp, all, cats, catMap }: { sp: SP; all: StockItem[]; 
             const c = i.category_id ? catMap.get(i.category_id) : undefined;
             const url = i.photo_path ? urls.get(i.photo_path) : undefined;
             return (
-              <Link key={i.id} href={`/stock/${i.id}`} className="card group overflow-hidden transition hover:-translate-y-0.5 hover:shadow-pop">
+              <div key={i.id} className="relative">
+              {canDelete && <DeleteItemIcon id={i.id} name={i.name} />}
+              <Link href={`/stock/${i.id}`} className="card group block h-full overflow-hidden transition hover:-translate-y-0.5 hover:shadow-pop">
                 <div className={cn("relative aspect-[4/3] w-full", !url && toneTile[c?.color ?? "neutral"])}>
                   {url
                     // eslint-disable-next-line @next/next/no-img-element
@@ -145,6 +148,7 @@ async function Inventory({ sp, all, cats, catMap }: { sp: SP; all: StockItem[]; 
                   )}
                 </div>
               </Link>
+              </div>
             );
           })}
         </div>
