@@ -83,14 +83,19 @@ export default async function VatPage({ searchParams }: { searchParams: Promise<
       </div>
       <h2 className="mb-1 font-display text-xl font-semibold">Pour la déclaration : mois par mois</h2>
       <p className="mb-2 text-sm text-ink-500">TVA payée = sur vos factures d&apos;achat. TVA collectée = sur vos factures de vente. Si vous avez payé plus que collecté, vous récupérez la différence (crédit).</p>
+      <div className="mb-3 grid gap-3 sm:grid-cols-3">
+        <Stat label={`TVA payée depuis le 1er janvier ${y}`} value={formatMAD(yearT.paid)} tone="ochre" />
+        <Stat label={`TVA collectée depuis le 1er janvier ${y}`} value={formatMAD(yearT.got)} tone="mist" />
+        <Stat label={yearT.got - yearT.paid > 0 ? "Total à payer (année)" : "Total à récupérer (année)"} value={formatMAD(Math.abs(yearT.got - yearT.paid))} tone={yearT.got - yearT.paid > 0 ? "clay" : "sage"} />
+      </div>
       <div className="mb-4">
         <DataTable exportName={`tva-mois-${y}`}
           columns={[
-            { key: "periode", label: "Mois" }, { key: "paid", label: "TVA payée (achats)", type: "money", sum: true },
-            { key: "got", label: "TVA collectée (ventes)", type: "money", sum: true },
+            { key: "periode", label: "Mois" }, { key: "paid", label: "TVA payée (achats)", type: "money" },
+            { key: "got", label: "TVA collectée (ventes)", type: "money" },
             { key: "result", label: "Résultat", type: "badge" }, { key: "amount", label: "Montant", type: "money" },
           ]}
-          rows={recapMonths.map((r) => ({ ...r, href: `/tva?periode=${y}-${String(Number(r.id.slice(1)) + 1).padStart(2, "0")}` }))} />
+          rows={[...recapMonths.map((r) => ({ ...r, href: `/tva?periode=${y}-${String(Number(r.id.slice(1)) + 1).padStart(2, "0")}` })), { ...recapRow("total", `TOTAL depuis le 1er janvier ${y}`, 0, 0), cells: { ...recapRow("total", "", yearT.paid, yearT.got).cells, periode: `TOTAL depuis le 1er janvier ${y}` }, tones: recapRow("total", "", yearT.paid, yearT.got).tones }]} />
       </div>
       <h2 className="mb-2 font-display text-xl font-semibold">Par trimestre</h2>
       <div className="mb-8">
