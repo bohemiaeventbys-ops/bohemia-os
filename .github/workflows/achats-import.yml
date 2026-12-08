@@ -1,0 +1,37 @@
+name: Factures d'achat (import)
+# Importe les factures d'achat (avec photo) et les virements reçus, envoyés CHIFFRÉS dans import-achats/.
+# Même clé que l'import des figurines (cache privé du dépôt). Le journal n'affiche que des nombres.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["import-achats/**"]
+concurrency: { group: achats-import, cancel-in-progress: false }
+permissions:
+  contents: write
+jobs:
+  importer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clé de déchiffrement (cache privé du dépôt)
+        uses: actions/cache@v4
+        with:
+          path: .fig-key
+          key: figurines-import-rsa-v1
+      - name: Créer la clé si besoin et afficher la clé PUBLIQUE
+        run: |
+          if [ ! -f .fig-key/private.pem ]; then
+            mkdir -p .fig-key && openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out .fig-key/private.pem 2>/dev/null
+          fi
+          echo "----- clé publique -----"; openssl pkey -in .fig-key/private.pem -pubout
+      - name: Importer les envois
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: bash scripts/import-achats.sh
+      - name: Retirer les envois traités du dépôt
+        run: |
+          if ls import-achats/*.enc >/dev/null 2>&1; then
+            git config user.name "bohemia-bot"; git config user.email "bot@users.noreply.github.com"
+            git rm -q import-achats/*.enc && git commit -qm "Factures d'achat : envoi importé (fichiers chiffrés retirés)" && git pull -q --rebase && git push -q
+          fi

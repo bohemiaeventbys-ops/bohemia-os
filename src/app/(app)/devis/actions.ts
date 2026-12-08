@@ -357,6 +357,8 @@ export async function createInvoice(_: ActionResult, fd: FormData): Promise<Acti
     invoice_id: data.id, label: str(fd, "label") ?? "Décoration événement", qty: 1, unit_price: Math.round(Number(ht) * 100) / 100, sort_order: 0,
   });
   if (e2) return fail(e2);
+  const bankLine = str(fd, "bank_line_id");
+  if (bankLine) await supabase.from("bank_lines").update({ invoice_id: data.id, client_id: clientId }).eq("id", bankLine);
   refresh(eventId ? `/evenements/${eventId}` : null);
   return { redirect: `/factures/${data.id}` };
 }
