@@ -30,6 +30,8 @@ import { ClientDocsCard } from "./client-docs-card";
 import { MaterialsCard } from "./materials-card";
 import { TeamCard } from "./team-card";
 import { InstallCard } from "./install-card";
+import { RemoveLineButton } from "./remove-line";
+import { loadSheetLock } from "@/lib/sheet-lock";
 import { eventStage } from "@/lib/event-stage";
 import { DesignUpload } from "./design-upload";
 import { DesignSections } from "./design-sections";
@@ -70,6 +72,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const tasks = sortTasks((taskData ?? []) as Task[]);
   const done = tasks.filter((t) => DONE_STATUSES.includes(t.status)).length;
   const lines = (lineData ?? []) as EventItem[];
+  // Supprimer une ligne : seulement si la fiche est ouverte (ou si on peut valider les changements tardifs)
+  const sheet = canMove && lines.length ? await loadSheetLock(supabase, id) : null;
+  const canRemove = !!sheet && (sheet.state === "ouverte" || sheet.canApprove);
   const proofs = (proofData ?? []) as Proof[];
   const groups = designGroups(proofs);
   const { reference, pending, main, fullyApproved } = groups[0] ?? designState([]);
@@ -255,6 +260,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {ref && <img loading="lazy" decoding="async" src={ref} alt="Référence" className="h-14 w-14 shrink-0 rounded-lg object-cover ring-2 ring-ochre-300" />}
                       <span className="w-12 shrink-0 text-end text-xl font-bold tabular-nums">×{l.qty}</span>
+                      {canRemove && l.status === "reserve" && <RemoveLineButton eventId={id} itemId={l.item_id} name={i?.name ?? "cet article"} />}
                     </li>
                   );
                 })}
