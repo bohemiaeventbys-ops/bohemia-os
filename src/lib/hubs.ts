@@ -16,8 +16,8 @@ export const COMPTA_TILES: HubTile[] = [
   { key: "banque", label: "Banque", hint: "Relevés et rapprochement", href: "/banque", emoji: "🏦", tone: "mist", show: fin },
   { key: "achats", label: "Dépenses et justificatifs", hint: "Demandes d'achat, tickets, factures", href: "/achats", emoji: "🧾", tone: "teal", show: () => true },
   { key: "virements-recus", label: "Virements reçus à facturer", hint: "Préparer les factures de vente, TVA", href: "/virements-recus", emoji: "📥", tone: "sage", show: fin },
-  { key: "factures-manquantes", label: "Factures manquantes", hint: "Achats et ventes sans facture (Ayman y a accès)", href: "/factures-manquantes", emoji: "🧾", tone: "clay", show: fin },
-  { key: "factures-achat", label: "Factures d'achat", hint: "Tableau, filtres, total par fournisseur", href: "/factures-achat", emoji: "📒", tone: "plum", show: fin },
+  { key: "factures-achat", label: "Factures d'achat", hint: "Tableau, filtres, total par fournisseur", href: "/factures-achat", emoji: "📒", tone: "plum", show: (s) => fin(s) || s.can("invoices.missing") },
+  { key: "factures-vente", label: "Factures de vente", hint: "Factures clients", href: "/devis?vue=factures", emoji: "🧾", tone: "plum", show: (s) => !fin(s) && s.can("invoices.missing") },
   { key: "tva", label: "TVA", hint: "Collectée et payée", href: "/tva", emoji: "📊", tone: "ochre", show: fin },
 ];
 

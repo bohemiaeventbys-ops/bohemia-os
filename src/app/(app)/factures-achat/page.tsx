@@ -29,7 +29,7 @@ type Row = {
 /** Toutes les factures d'achat, comme un tableau Excel : filtres, totaux HT / TVA / TTC, total de l'année par fournisseur. */
 export default async function PurchaseInvoicesPage({ searchParams }: { searchParams: Promise<{ annee?: string }> }) {
   const sp = await searchParams;
-  await requirePerm("finance.view");
+  await requirePerm(["finance.view", "invoices.missing"]);
   const thisYear = todayISO().slice(0, 4);
   const year = sp.annee === "tout" ? "tout" : sp.annee && /^\d{4}$/.test(sp.annee) ? sp.annee : thisYear;
   const supabase = await createClient();

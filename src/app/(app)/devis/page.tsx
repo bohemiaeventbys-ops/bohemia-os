@@ -15,10 +15,11 @@ export const metadata = { title: "Devis & factures" };
 
 export default async function DocsPage({ searchParams }: { searchParams: Promise<{ vue?: string }> }) {
   const sp = await searchParams;
-  const s = await requirePerm(["finance.view", "quotes.make"]);
+  const s = await requirePerm(["finance.view", "quotes.make", "invoices.missing"]);
   const owner = s.can("finance.view");
   const supabase = await createClient();
-  const vue = owner && (sp.vue === "factures" || sp.vue === "encaisser") ? sp.vue : "devis";
+  const seeInvoices = owner || s.can("invoices.missing");
+  const vue = (owner && sp.vue === "encaisser") ? "encaisser" : (seeInvoices && sp.vue === "factures") ? "factures" : "devis";
   const [{ data: qu }, { data: inv }, { data: cl }, { data: ev }] = await Promise.all([
     supabase.from("quotes").select("*").order("created_at", { ascending: false }).limit(500),
     supabase.from("invoices").select("*").order("created_at", { ascending: false }).limit(500),
@@ -45,10 +46,10 @@ export default async function DocsPage({ searchParams }: { searchParams: Promise
         <Stat label="Signé ce mois-ci" value={formatMAD(signed)} tone="sage" />
         <Stat label="Reste à encaisser" value={formatMAD(toCollect)} tone={toCollect > 0 ? "clay" : "sage"} />
       </div>}
-      {owner && <Tabs active={vue} items={[
+      {seeInvoices && <Tabs active={vue} items={[
         { key: "devis", label: "Devis", href: "/devis", count: quotes.length },
         { key: "factures", label: "Factures", href: "/devis?vue=factures", count: invoices.length },
-        { key: "encaisser", label: "À encaisser", href: "/devis?vue=encaisser", count: open.length },
+        ...(owner ? [{ key: "encaisser", label: "À encaisser", href: "/devis?vue=encaisser", count: open.length }] : []),
       ]} />}
       {vue === "devis" && (
         <DataTable exportName="devis" empty="Aucun devis. Créez-le depuis un événement ou avec « Nouveau devis »."
