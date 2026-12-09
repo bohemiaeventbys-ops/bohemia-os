@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (83 fichiers).
+-- Généré à partir de supabase/migrations/ (90 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -7654,3 +7654,146 @@ begin
 end $$;
 revoke execute on function public.wifi_decide(uuid, boolean) from public, anon;
 grant execute on function public.wifi_decide(uuid, boolean) to authenticated;
+
+-- ==================== 20261208000090_factures_achat_rapprochement.sql ====================
+-- =====================================================================
+-- Factures d'achat : rapprochement bancaire (8 déc)
+-- - reconcile : banque | cash | a_completer (payé, facture à recevoir) | releve_attente | a_verifier
+-- - bank_date / bank_label : le mouvement du relevé qui correspond
+-- =====================================================================
+alter table public.expenses add column if not exists reconcile text
+  check (reconcile is null or reconcile in ('banque', 'cash', 'a_completer', 'releve_attente', 'a_verifier'));
+alter table public.expenses add column if not exists bank_date date;
+alter table public.expenses add column if not exists bank_label text;
+create index if not exists expenses_reconcile_idx on public.expenses (reconcile);
+
+-- ==================== 20261208000100_achats_reste_tva_cash.sql ====================
+-- Awane 0002 et Magy Print F-2026-0386 : HT viré, reste (TVA) payé en cash (confirmé le 8 déc).
+update public.expenses
+set reconcile = 'banque',
+    notes = 'HT viré par banque + TVA payée en CASH (confirmé 8 déc).'
+where legacy_id in ('rappro-03592594d6398376', 'rappro-dca1deebd5cf3780');
+
+-- ==================== 20261208000101_factures_vente_virements_encaissees.sql ====================
+-- Factures de vente FV-… déjà payées par virement (confirmé par la propriétaire le 8 déc) :
+-- on les marque encaissées et on les relie au virement reçu du relevé quand on le trouve.
+do $$
+declare
+  i record;
+  b record;
+  v_lines numeric;
+  n_paid int := 0;
+  n_linked int := 0;
+  n_dup int := 0;
+begin
+  -- Doublons : FV-2026-001 et FV-2026-001-G (même client, même montant) -> on garde la « -G », l'autre est annulée (réversible)
+  update public.invoices a set status = 'annulee', notes = trim(coalesce(a.notes, '') || ' Doublon de ' || g.number || ' (annulée le 8 déc).')
+  from public.invoices g
+  where g.number = a.number || '-G' and a.status <> 'annulee' and g.status <> 'annulee'
+    and g.client_id is not distinct from a.client_id and g.total_mad = a.total_mad;
+  get diagnostics n_dup = row_count;
+  raise notice 'doublons annules : %', n_dup;
+  for i in
+    select * from public.invoices
+    where number like 'FV-%' and status in ('emise', 'partielle') and total_mad > 0
+    order by issue_date, number
+  loop
+    -- virement reçu correspondant : même montant, pas encore relié, client identique de préférence, date la plus proche
+    select bl.* into b from public.bank_lines bl
+    where bl.credit = i.total_mad and bl.invoice_id is null and bl.credit > 0
+    order by (bl.client_id is not distinct from i.client_id) desc, (bl.category = 'vente') desc, abs(bl.op_date - i.issue_date)
+    limit 1;
+
+    select coalesce(sum(round(qty * unit_price, 2)), 0) into v_lines from public.invoice_lines where invoice_id = i.id;
+
+    if v_lines > 0 and abs(v_lines + round(v_lines * i.vat_rate / 100, 2) - i.total_mad) < 0.05 then
+      -- facture avec lignes : un vrai paiement (le total se recalcule à l'identique)
+      insert into public.payments (invoice_id, event_id, amount_mad, paid_on, method, reference, note)
+      values (i.id, i.event_id, i.total_mad - i.paid_mad, coalesce(b.op_date, i.issue_date), 'Virement',
+              case when b.id is not null then 'Relevé bancaire' end, 'Payée par virement (rapprochement 8 déc)');
+    else
+      -- facture sans lignes : on marque payée sans toucher au total
+      update public.invoices set paid_mad = total_mad, status = 'payee' where id = i.id;
+    end if;
+    n_paid := n_paid + 1;
+
+    if b.id is not null then
+      update public.bank_lines set invoice_id = i.id, client_id = coalesce(client_id, i.client_id), category = coalesce(category, 'vente') where id = b.id;
+      n_linked := n_linked + 1;
+    end if;
+  end loop;
+  raise notice 'factures FV marquees payees : %, reliees a un virement : %', n_paid, n_linked;
+end $$;
+
+-- ==================== 20261209000083_magasiniers_acces.sql ====================
+-- Magasiniers : accès à la page « Magasin » (événements + matériel en grand, Valider le chargement, Installé).
+-- 1) Profil de Mohamed Serbati (magasinier) s'il n'existe pas encore (reprend la PR 22).
+insert into public.employees (first_name, last_name, job_title, department_id, role, schedule_id, status)
+select 'Mohamed', 'Serbati', 'Magasinier',
+  (select id from public.departments where code = 'DEP' limit 1), 'employee',
+  (select schedule_id from public.employees where first_name ilike 'ayman%' and schedule_id is not null limit 1), 'actif'
+where not exists (select 1 from public.employees where last_name ilike 'serbati%' or first_name ilike '%serbati%');
+
+-- 2) Les deux Mohamed (et tout magasinier) : accès dépôt (stock.move) = voir les événements avec leur matériel,
+--    valider le chargement, marquer « Installé ». Aucun montant n'est affiché sur ces pages.
+insert into public.employee_permissions (employee_id, permission, granted)
+select e.id, 'stock.move', true
+from public.employees e
+where e.status = 'actif'
+  and (e.first_name ilike 'moham%' or e.job_title ilike '%magasin%')
+  and exists (select 1 from public.permissions where key = 'stock.move')
+on conflict (employee_id, permission) do update set granted = true;
+
+-- 3) Pour la propriétaire : qui a reçu l'accès, et s'il a déjà un compte de connexion.
+insert into public.notifications (recipient_id, kind, title, body, link, dedupe_key)
+select o.employee_id, 'info', '📦 Accès Magasin donné',
+  (select string_agg(e.first_name || coalesce(' ' || e.last_name, '') || ' ('
+     || case when e.user_id is null then 'pas encore de compte : Équipe → sa fiche → Créer l''accès' else 'compte OK' end || ')', ' ; ')
+   from public.employees e where e.status = 'actif' and (e.first_name ilike 'moham%' or e.job_title ilike '%magasin%')),
+  '/equipe', 'acces-magasin-9dec'
+from public.finance_owner o
+on conflict do nothing;
+
+-- ==================== 20261209000110_factures_manquantes.sql ====================
+-- Factures manquantes : Ayman peut voir les paiements sans facture (achat) et les virements reçus
+-- sans facture (vente), joindre la facture et corriger le nom. Rien d'autre de la compta.
+insert into public.permissions (key, label, module, sort_order)
+values ('invoices.missing', 'Factures manquantes : voir et joindre', 'finance', 95)
+on conflict (key) do update set label = excluded.label;
+
+insert into public.employee_permissions (employee_id, permission, granted)
+select e.id, 'invoices.missing', true from public.employees e
+where e.status = 'actif' and e.first_name ilike 'ayman%'
+on conflict (employee_id, permission) do update set granted = true;
+
+alter table public.bank_lines add column if not exists invoice_file text;
+
+-- ==================== 20261209000111_factures_manquantes_ayman.sql ====================
+-- Factures manquantes : accès donné à Ayman (prénom écrit Ayman, Aymane, Aymen, Aiman…) + notification à la propriétaire.
+insert into public.employee_permissions (employee_id, permission, granted)
+select e.id, 'invoices.missing', true from public.employees e
+where e.status = 'actif' and (e.first_name ilike 'aym%' or e.first_name ilike 'aim%' or e.first_name ilike 'eym%' or e.last_name ilike 'aym%')
+on conflict (employee_id, permission) do update set granted = true;
+
+insert into public.notifications (recipient_id, kind, title, body, link, dedupe_key)
+select o.employee_id, 'info', 'Factures manquantes : accès',
+  coalesce((select 'Accès donné à : ' || string_agg(e.first_name || coalesce(' ' || e.last_name, ''), ', ')
+    from public.employees e join public.employee_permissions ep on ep.employee_id = e.id
+    where ep.permission = 'invoices.missing' and ep.granted and e.status = 'actif'),
+    'Personne trouvé : dans Équipe, ouvrez la fiche d''Ayman et cochez « Factures manquantes ».'),
+  '/equipe', 'acces-factures-manquantes-9dec'
+from public.finance_owner o
+on conflict do nothing;
+
+-- ==================== 20261209000112_ayman_factures_lecture.sql ====================
+-- Ayman (permission « invoices.missing ») voit, en lecture, les mêmes factures d'achat et de vente que la propriétaire.
+-- Écriture inchangée (propriétaire seule) ; le reste de la compta reste fermé.
+drop policy if exists exp_read_invoices on public.expenses;
+create policy exp_read_invoices on public.expenses for select to authenticated using (public.has_perm('invoices.missing'));
+drop policy if exists invoices_read_missing on public.invoices;
+create policy invoices_read_missing on public.invoices for select to authenticated using (public.has_perm('invoices.missing'));
+drop policy if exists ilines_read_missing on public.invoice_lines;
+create policy ilines_read_missing on public.invoice_lines for select to authenticated using (public.has_perm('invoices.missing'));
+drop policy if exists payments_read_missing on public.payments;
+create policy payments_read_missing on public.payments for select to authenticated using (public.has_perm('invoices.missing'));
+update public.permissions set label = 'Factures d''achat et de vente (lecture, + factures manquantes)' where key = 'invoices.missing';
