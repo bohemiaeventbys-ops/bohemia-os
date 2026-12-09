@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { Menu } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { NavItem } from "@/lib/navigation";
 import { toneTile } from "@/components/ui/badge";
@@ -55,9 +55,24 @@ export function Sidebar({ main, upcoming, bottom, unread }: { main: NavItem[]; u
 }
 
 /** Sur téléphone et tablette : grosse barre d'onglets en bas (4 raccourcis + « Plus »). */
-export function MobileNav({ main, bottom, unread, moreLabel = "Plus", keepOrder = false }: { main: NavItem[]; bottom: NavItem[]; unread: number; moreLabel?: string; keepOrder?: boolean }) {
+export function MobileNav({ main, bottom, unread, moreLabel = "Plus", closeLabel = "Fermer", keepOrder = false }: { main: NavItem[]; bottom: NavItem[]; unread: number; moreLabel?: string; closeLabel?: string; keepOrder?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  // Glisser vers le bas pour fermer (poignée ou en-tête), sans gêner le défilement de la liste.
+  const [drag, setDrag] = useState(0);
+  const startY = useRef<number | null>(null);
+  const onStart = (e: React.TouchEvent) => { startY.current = e.touches[0].clientY; };
+  const onMove = (e: React.TouchEvent) => { if (startY.current !== null) setDrag(Math.max(0, e.touches[0].clientY - startY.current)); };
+  const onEnd = () => { if (drag > 80) setOpen(false); setDrag(0); startY.current = null; };
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+  }, [open]);
+  useEffect(() => { setOpen(false); }, [pathname]);
   const SHORT: Record<string, string> = { dashboard: "Accueil", "ma-journee": "Ma journée", calendrier: "Agenda", evenements: "Événements", taches: "Tâches", equipe: "Équipe", pointage: "Pointage", stock: "Stock", conges: "Congés", achats: "Achats", fournisseurs: "Fournisseurs", clients: "Clients", devis: "Devis", tva: "TVA" };
   const PRIORITY = ["semaine", "evenements", "comptabilite", "equipe-pointage", "devis", "stock", "calendrier", "taches", "ma-journee", "terrain", "dashboard", "conges", "pointage", "equipe"];
   const rank = (k: string) => (PRIORITY.includes(k) ? PRIORITY.indexOf(k) : 99);
@@ -74,10 +89,18 @@ export function MobileNav({ main, bottom, unread, moreLabel = "Plus", keepOrder 
   return (
     <>
       {open && (
-        <div className="fixed inset-0 z-40 bg-ink/30 lg:hidden" onClick={() => setOpen(false)}>
-          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-ivory p-4 pb-[max(env(safe-area-inset-bottom),16px)] shadow-pop" onClick={(e) => e.stopPropagation()}>
-            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line-strong" />
-            <div className="grid grid-cols-3 gap-2">
+        <div className="fixed inset-0 z-40 bg-ink/40 lg:hidden" onClick={() => setOpen(false)}>
+          <div className="absolute inset-x-0 bottom-0 flex max-h-[80dvh] flex-col rounded-t-3xl bg-ivory shadow-pop"
+            style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? "none" : "transform .2s" }}
+            onClick={(e) => e.stopPropagation()}>
+            <div className="shrink-0 touch-none px-4 pb-2 pt-2" onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd}>
+              <div className="mx-auto mb-2 h-1.5 w-12 rounded-full bg-line-strong" />
+              <button type="button" onClick={() => setOpen(false)}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-clay-500 text-base font-bold text-white shadow-card active:scale-[.98]">
+                <X className="h-5 w-5" strokeWidth={2.5} /> {closeLabel}
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2 overflow-y-auto overscroll-contain px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-1">
               {rest.map((i) => (
                 <Link key={i.key} href={i.href} onClick={() => setOpen(false)} className="relative flex flex-col items-center gap-1.5 rounded-2xl bg-paper px-2 py-3 text-xs font-semibold text-ink-600 ring-1 ring-line">
                   <span className={cn("tile h-11 w-11", toneTile[i.tone ?? "neutral"])}><NavIcon name={i.icon} className="h-6 w-6" /></span>
