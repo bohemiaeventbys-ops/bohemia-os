@@ -39,6 +39,7 @@ function simpleNav(s: Session): NavItem[] {
   main.push({ key: "demandes", label: "Mes demandes", href: "/demandes", icon: "file", tone: "rose" });
   // Les figurines sont dans le stock (catégorie « Figurines polypro ») : tout le monde doit pouvoir les voir.
   if (!main.some((m) => m.key === "stock")) main.push({ key: "stock", label: "Dépôt & Stock", href: "/stock", icon: "warehouse", tone: "ochre" });
+  if (s.can("invoices.missing")) main.push({ key: "factures-manquantes", label: "Factures manquantes", href: "/factures-manquantes", icon: "file", tone: "clay" });
   if (s.can("design.manage")) main.push({ key: "evenements", label: "Événements", href: "/evenements", icon: "sparkles", tone: "rose" });
   return main;
 }
@@ -57,6 +58,7 @@ export function buildNav(s: Session, lang: Lang = "fr") {
     main.push({ key: "stock", label: "Dépôt & Stock", href: "/stock", icon: "warehouse", tone: "ochre" });
     main.push({ key: "fichiers", label: "Fichiers", href: "/fichiers", icon: "folder", tone: "plum" });
     main.push({ key: "fournisseurs", label: "Fournisseurs", href: "/fournisseurs", icon: "store", tone: "plum" });
+    if (!fin && s.can("invoices.missing")) main.push({ key: "factures-manquantes", label: "Factures manquantes", href: "/factures-manquantes", icon: "file", tone: "clay" });
     if (s.can("vehicles.manage") || s.can("finance.view")) main.push({ key: "vehicules", label: "Véhicules", href: "/vehicules", icon: "truck", tone: "teal" });
     main.push({ key: "taches", label: managerish ? "Tâches" : "Mes tâches", href: "/taches", icon: "check", tone: "sage" });
     main.push(TEAM);
