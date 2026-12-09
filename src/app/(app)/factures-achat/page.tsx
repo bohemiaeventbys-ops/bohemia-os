@@ -67,13 +67,6 @@ export default async function PurchaseInvoicesPage({ searchParams }: { searchPar
   const sum = (k: "ht" | "tva" | "ttc") => rows.reduce((a, r) => a + Number(r.cells[k]), 0);
   const toComplete = rows.filter((r) => r.cells.statut === STATUS.a_completer.label).length;
 
-  const bySupplier = new Map<string, { n: number; ht: number; tva: number; ttc: number }>();
-  for (const r of rows) {
-    const k = String(r.cells.fournisseur);
-    const v = bySupplier.get(k) ?? { n: 0, ht: 0, tva: 0, ttc: 0 };
-    v.n++; v.ht += Number(r.cells.ht); v.tva += Number(r.cells.tva); v.ttc += Number(r.cells.ttc);
-    bySupplier.set(k, v);
-  }
   const years = Array.from({ length: Math.max(1, Number(thisYear) - 2024) }, (_, i) => String(Number(thisYear) - i));
 
   return (
@@ -106,20 +99,8 @@ export default async function PurchaseInvoicesPage({ searchParams }: { searchPar
             { key: "ttc", label: "TTC", type: "money", sum: true },
             { key: "remarque", label: "Remarque", filter: "text" },
           ]}
-          rows={rows} />
+          rows={rows} groupBy={{ key: "fournisseur", title: `Total par fournisseur${year === "tout" ? "" : ` : ${year}`}` }} />
       </div>
-      <h2 className="mb-2 font-display text-xl font-semibold">Total par fournisseur{year === "tout" ? "" : ` : ${year}`}</h2>
-      <DataTable exportName={`fournisseurs-${year}`} empty="Rien pour cette période."
-        columns={[
-          { key: "fournisseur", label: "Fournisseur", filter: "text" },
-          { key: "n", label: "Factures" },
-          { key: "ht", label: "HT", type: "money", sum: true },
-          { key: "tva", label: "TVA", type: "money", sum: true },
-          { key: "ttc", label: "TTC", type: "money", sum: true },
-        ]}
-        rows={Array.from(bySupplier.entries()).sort((a, b) => b[1].ttc - a[1].ttc).map(([k, v]) => ({
-          id: k, cells: { fournisseur: k, n: v.n, ht: Math.round(v.ht * 100) / 100, tva: Math.round(v.tva * 100) / 100, ttc: Math.round(v.ttc * 100) / 100 },
-        }))} />
     </>
   );
 }
