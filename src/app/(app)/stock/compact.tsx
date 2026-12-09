@@ -23,7 +23,7 @@ export async function CompactStock({ sp, all, cats, canManage }: { sp: SP; all: 
   const page = Math.max(1, Number(sp.page) || 1);
   const supabase = await createClient();
 
-  const { data: evs } = await supabase.from("events").select("id, name, event_date, load_at, delivery_at, teardown_at").neq("status", "annule")
+  const { data: evs } = await supabase.from("events").select("id, name, event_date, load_at, delivery_at, teardown_at, retour_meme_soir").neq("status", "annule")
     .gte("event_date", addDays(du, -20)).lte("event_date", addDays(au, 20));
   const inPeriod = ((evs ?? []) as EventRow[]).filter((e) => { const x = eventSlot(e); return x.from <= au && x.to >= du; });
   const { data: lines } = inPeriod.length

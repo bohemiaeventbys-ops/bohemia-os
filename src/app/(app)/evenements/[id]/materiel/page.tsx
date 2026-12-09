@@ -21,6 +21,7 @@ import { reserveItem, returnLine, saveLineDetails, setLineStep } from "../../../
 import { loadSheetLock } from "@/lib/sheet-lock";
 import { RemoveLineButton } from "../remove-line";
 import { decideSheetChange, requestSheetChange, setLoadingDone } from "./actions";
+import { SameNightToggle } from "./same-night";
 
 type Req = { id: string; item_id: string | null; label: string | null; qty: number; note: string | null; status: "en_attente" | "acceptee" | "refusee"; requested_by: string | null; created_at: string; decided_by: string | null; decided_at: string | null };
 type EtatCols = { etat?: "bon" | "mauvais" | "inexistant" | "indispo" | null; a_reparer?: boolean; a_peindre?: boolean };
@@ -78,6 +79,7 @@ export default async function EventMaterial({ params }: { params: Promise<{ id: 
     <>
       <PageHeader eyebrow={<Link href={`/evenements/${id}`} className="hover:underline">{e.name}</Link>} title="Matériel"
         subtitle={<span>{formatDayLong(e.event_date)}{days >= 0 ? ` · ${days === 0 ? "aujourd'hui" : `J-${days}`}` : ""}{e.address ? ` · ${e.address}` : ""}</span>} />
+      {canMove && <SameNightToggle eventId={id} value={!!e.retour_meme_soir} />}
 
       {lines.length > 0 && <Link href={`/evenements/${id}/magasin`} className="mb-4 flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-teal-600 px-4 text-[16px] font-bold text-white shadow-card">📦 Fiche magasinier (grandes photos, état, charger / décharger)</Link>}
 

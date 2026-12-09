@@ -67,6 +67,10 @@ export default async function MagasinSheet({ params }: { params: Promise<{ id: s
       <PageHeader eyebrow={<Link href={`/evenements/${id}`} className="hover:underline">{e.name}</Link>} title={`📦 ${t("title")}`}
         subtitle={<span>{formatDayLong(e.event_date)}{days >= 0 ? ` · ${days === 0 ? "aujourd'hui" : `J-${days}`}` : ""}{e.address ? ` · ${e.address}` : ""}</span>}
         actions={<PrintButton label={t("print")} />} />
+      <Link href={`/evenements/${id}/fiche${lang === "ar" ? "?langue=ar" : ""}`}
+        className="mb-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-plum-600 px-4 text-lg font-bold text-white shadow-card print:hidden">
+        📄 {t("fichePdf")}
+      </Link>
       <p className="mb-4 rounded-2xl bg-mist-50 px-4 py-3 text-base font-semibold text-mist-700 print:hidden">{t("hint")}</p>
       {rows.length === 0
         ? <p className="card px-5 py-10 text-center text-lg font-semibold text-ink-500">{t("none")}</p>
