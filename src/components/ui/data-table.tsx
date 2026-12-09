@@ -160,6 +160,7 @@ export function DataTable({ columns, rows, empty = "Aucune ligne.", exportName }
         <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-sand-50 text-left text-[11px] uppercase tracking-wider text-ink-500">
             <tr>
+              <th className="w-12 px-2 py-2.5"><span className="sr-only">Voir</span></th>
               {columns.map((c) => (
                 <th key={c.key} className={`whitespace-nowrap px-3 py-2.5 ${c.type === "money" ? "text-right" : ""} ${c.className ?? ""}`}>
                   <button type="button" className="inline-flex items-center gap-1 uppercase" onClick={() => setSort((s) => (s?.key === c.key ? (s.dir === 1 ? { key: c.key, dir: -1 } : null) : { key: c.key, dir: 1 }))}>
@@ -167,13 +168,17 @@ export function DataTable({ columns, rows, empty = "Aucune ligne.", exportName }
                   </button>
                 </th>
               ))}
-              <th className="w-12 px-3 py-2.5"><span className="sr-only">Voir</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
             {shown.length === 0 && <tr><td colSpan={columns.length + 1} className="px-3 py-10 text-center text-ink-400">{empty}</td></tr>}
             {shown.map((r) => (
               <tr key={r.id} className="hover:bg-sand-50">
+                <td className="px-2 py-1.5">
+                  {r.view && (r.viewExternal
+                    ? <a href={r.view} target="_blank" rel="noreferrer" className="inline-flex rounded-lg p-2 text-ink-400 hover:bg-paper hover:text-rose-700" aria-label="Voir le document"><Eye className="h-5 w-5" /></a>
+                    : <Link href={r.view} className="inline-flex rounded-lg p-2 text-ink-400 hover:bg-paper hover:text-rose-700" aria-label="Voir"><Eye className="h-5 w-5" /></Link>)}
+                </td>
                 {columns.map((c, i) => {
                   const v = r.cells[c.key];
                   const content = c.type === "badge" && v
@@ -185,23 +190,18 @@ export function DataTable({ columns, rows, empty = "Aucune ligne.", exportName }
                     </td>
                   );
                 })}
-                <td className="px-3 py-1.5 text-right">
-                  {r.view && (r.viewExternal
-                    ? <a href={r.view} target="_blank" rel="noreferrer" className="inline-flex rounded-lg p-2 text-ink-400 hover:bg-paper hover:text-rose-700" aria-label="Voir le document"><Eye className="h-5 w-5" /></a>
-                    : <Link href={r.view} className="inline-flex rounded-lg p-2 text-ink-400 hover:bg-paper hover:text-rose-700" aria-label="Voir"><Eye className="h-5 w-5" /></Link>)}
-                </td>
               </tr>
             ))}
           </tbody>
           {columns.some((c) => c.sum) && shown.length > 0 && (
             <tfoot className="border-t-2 border-ink bg-sand-50 font-semibold">
               <tr>
+                <td />
                 {columns.map((c, i) => (
                   <td key={c.key} className={`px-3 py-2.5 ${c.type === "money" ? "whitespace-nowrap text-right tabular-nums" : ""}`}>
                     {i === 0 ? `Total (${shown.length})` : c.sum ? money(shown.reduce((a, r) => a + Number(r.cells[c.key] ?? 0), 0)) : ""}
                   </td>
                 ))}
-                <td />
               </tr>
             </tfoot>
           )}
