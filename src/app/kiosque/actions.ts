@@ -43,3 +43,13 @@ export async function kioskRefresh() {
   if (error) return null;
   return data as { id: string; last_kind: PunchKind | null }[];
 }
+
+/** Erreur de bouton au kiosque : annule le dernier pointage (5 min max), avec le code PIN. */
+export async function kioskUndo(employeeId: string, pin: string): Promise<{ ok: boolean; error?: string; last_kind?: PunchKind | null }> {
+  const token = await getKioskToken();
+  if (!token) return { ok: false, error: "Ce poste n'est pas enregistré comme kiosque." };
+  if (!/^[0-9]{4,6}$/.test(pin)) return { ok: false, error: "Tapez votre code PIN." };
+  const { data, error } = await createAdminClient().rpc("kiosk_undo", { p_token: token, p_employee: employeeId, p_pin: pin });
+  if (error) return { ok: false, error: "Erreur. Réessayez." };
+  return data as { ok: boolean; error?: string; last_kind?: PunchKind | null };
+}

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { PunchKind } from "@/lib/types";
-import { requestOfficeWifi, selfPunch } from "../pointage/self-actions";
+import { requestOfficeWifi, selfPunch, selfUndo } from "../pointage/self-actions";
 
 const MOTIFS: [string, string][] = [["pause", "Pause"], ["achat", "Achat"], ["deplacement", "Déplacement"], ["visite_client", "Visite client"], ["autre", "Autre"]];
 
@@ -48,6 +48,34 @@ export function PunchButtons({ state }: { state: "avant" | "present" | "sorti" }
         </button>
       )}
       {wifiMsg && <p className="rounded-xl bg-white px-3 py-2 text-center text-sm font-bold text-sage-700" role="status">{wifiMsg}</p>}
+    </div>
+  );
+}
+
+/** Petit bouton « Annuler » visible 5 minutes après un pointage (erreur de bouton). */
+export function UndoPunch({ until }: { until: number }) {
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
+  const router = useRouter();
+  useEffect(() => {
+    const t = setTimeout(() => setGone(true), Math.max(0, until - Date.now()));
+    return () => clearTimeout(t);
+  }, [until]);
+  if (gone) return null;
+  const go = () => start(async () => {
+    setErr(null);
+    const r = await selfUndo();
+    if (!r.ok) { setErr(r.error ?? "Erreur"); return; }
+    router.refresh();
+  });
+  return (
+    <div className="mt-2 space-y-1">
+      <button type="button" disabled={pending} onClick={go}
+        className="flex min-h-12 w-full items-center justify-center rounded-xl bg-white/25 px-3 text-base font-bold disabled:opacity-60">
+        {pending ? "Annulation…" : "↩️ Je me suis trompé : annuler"}
+      </button>
+      {err && <p className="rounded-xl bg-white px-3 py-2 text-center text-sm font-bold text-clay-700" role="alert">{err}</p>}
     </div>
   );
 }
