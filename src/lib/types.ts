@@ -28,7 +28,7 @@ export interface Task {
 export interface EventRow {
   id: string; name: string; event_type: EventType; status: EventStatus; client_name: string | null; client_phone: string | null; client_id?: string | null;
   event_date: string; address: string | null; delivery_at: string | null; setup_at: string | null; start_at: string | null;
-  end_at: string | null; teardown_at: string | null; manager_id: string | null; notes: string | null;
+  end_at: string | null; teardown_at: string | null; retour_meme_soir?: boolean | null; manager_id: string | null; notes: string | null;
   created_by: string | null; created_at: string;
   load_at?: string | null; extras_notes?: string | null; access_notes?: string | null; site_contact_name?: string | null; site_contact_phone?: string | null;
   delivered_at?: string | null; invoice_handed_at?: string | null; guests?: number | null; formula_id?: string | null; kids?: number | null; child_name?: string | null; child_age?: string | null; theme?: string | null;

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { fail, str, type ActionResult } from "@/lib/action";
 
 function done(eventId: string) {
@@ -48,4 +49,16 @@ export async function setLoadingDone(_: ActionResult, fd: FormData): Promise<Act
   if (error) return fail(error);
   done(eventId);
   return { ok: str(fd, "done") !== "non" ? "Chargement validé." : "Chargement rouvert." };
+}
+
+/** « Le matériel revient le soir même » : libère le matériel pour un événement du lendemain. */
+export async function setSameNight(eventId: string, value: boolean): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!(s.can("events.manage") || s.can("stock.manage") || s.can("stock.move"))) return { error: "Permission refusée" };
+  if (!/^[0-9a-f-]{36}$/i.test(eventId)) return { error: "invalid" };
+  const { error } = await createAdminClient().from("events").update({ retour_meme_soir: value }).eq("id", eventId);
+  if (error) return fail(error);
+  done(eventId);
+  revalidatePath(`/evenements/${eventId}/materiel/choisir`);
+  return { ok: "ok" };
 }
