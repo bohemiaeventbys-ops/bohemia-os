@@ -46,7 +46,7 @@ export function BackNav({ label, home = "/", homeLabel = "Accueil", restartLabel
   if (atHome) return null;
   const btn = "inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-paper px-4 text-[15px] font-bold text-ink ring-1 ring-line-strong hover:bg-sand-100";
   return (
-    <div className="mb-4 flex flex-wrap gap-2 print:hidden">
+    <div className="sticky top-16 z-10 -mx-4 mb-4 flex flex-wrap gap-2 bg-ivory/90 px-4 py-2 backdrop-blur sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none print:hidden">
       {<button type="button" onClick={back} className={btn}><ArrowLeft className="h-5 w-5 rtl:rotate-180" /> {label}</button>}
       {<Link href={home} className={btn} aria-label={homeLabel}><House className="h-5 w-5" /> <span className="max-sm:sr-only">{homeLabel}</span></Link>}
       <button type="button" onClick={() => window.location.reload()} className={btn} aria-label={restartLabel}><RotateCw className="h-5 w-5" /> <span className="max-sm:sr-only">{restartLabel}</span></button>

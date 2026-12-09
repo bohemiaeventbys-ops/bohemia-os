@@ -36,7 +36,7 @@ export default async function VitessePage() {
     <div className="mx-auto max-w-xl space-y-4">
       <h1 className="text-2xl font-bold">Vitesse</h1>
       <p className="text-ink-500">Faites une capture de cet écran et envoyez-la.</p>
-      <table className="w-full overflow-hidden rounded-2xl border border-line bg-paper text-sm">
+      <table className="block w-full overflow-x-auto rounded-2xl lg:table border border-line bg-paper text-sm">
         <tbody>
           {rows.map(([k, v]) => (
             <tr key={k} className="border-b border-line last:border-0"><td className="p-3 font-medium">{k}</td><td className="p-3 font-mono">{v}</td></tr>
