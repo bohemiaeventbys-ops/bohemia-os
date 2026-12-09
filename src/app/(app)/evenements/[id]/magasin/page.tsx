@@ -12,6 +12,8 @@ import { MagasinBoard, type MagLine } from "./board";
 import { MAG } from "./texts";
 import type { Etat } from "./actions";
 import { PrintButton } from "./print-button";
+import { InstallCard } from "../install-card";
+import { eventStage } from "@/lib/event-stage";
 
 export const metadata = { title: "Fiche magasinier" };
 
@@ -53,16 +55,28 @@ export default async function MagasinSheet({ params }: { params: Promise<{ id: s
     };
   });
 
+  const [{ data: canField }, { data: instDocs }] = await Promise.all([
+    supabase.rpc("can_field", { p_event: id }),
+    supabase.from("field_docs").select("id, file_path, created_by").eq("event_id", id).eq("kind", "photo_installation").order("created_at"),
+  ]);
+  const instUrls = await signedUrls(supabase, "field-docs", (instDocs ?? []).map((d) => d.file_path as string | null));
+
   const days = diffDays(e.event_date, todayISO());
   return (
     <>
       <PageHeader eyebrow={<Link href={`/evenements/${id}`} className="hover:underline">{e.name}</Link>} title={`📦 ${t("title")}`}
         subtitle={<span>{formatDayLong(e.event_date)}{days >= 0 ? ` · ${days === 0 ? "aujourd'hui" : `J-${days}`}` : ""}{e.address ? ` · ${e.address}` : ""}</span>}
         actions={<PrintButton label={t("print")} />} />
-      <p className="mb-4 text-sm text-ink-600 print:hidden">{t("hint")}</p>
+      <p className="mb-4 rounded-2xl bg-mist-50 px-4 py-3 text-base font-semibold text-mist-700 print:hidden">{t("hint")}</p>
       {rows.length === 0
         ? <p className="card px-5 py-10 text-center text-lg font-semibold text-ink-500">{t("none")}</p>
         : <MagasinBoard eventId={id} lines={rows} lang={lang} canAct={canAct} />}
+      <div className="mt-6 overflow-hidden rounded-3xl bg-white shadow-card ring-2 ring-sage-200 print:hidden">
+        <p className="px-5 pt-4 text-lg font-bold">📸 {t("installTitle")}</p>
+        <InstallCard eventId={id} stage={eventStage(e as never)} installedAt={(e as { installed_at?: string | null }).installed_at ?? null}
+          installedBy={null} canAct={!!canField} canManage={s.can("events.manage")}
+          photos={(instDocs ?? []).map((d) => ({ id: d.id as string, url: d.file_path ? instUrls.get(d.file_path as string) ?? null : null, by: null, mine: d.created_by === s.employee.id }))} />
+      </div>
       {canAct && rows.length > 0 && (
         <p className="mt-6 text-center print:hidden"><Link href={`/evenements/${id}/materiel`} className="link text-sm font-semibold">{t("detail")} →</Link></p>
       )}

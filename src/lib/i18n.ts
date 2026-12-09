@@ -15,6 +15,7 @@ const FR = {
   "nav.achats": "Achats", "nav.fichiers": "Fichiers", "nav.fournisseurs": "Fournisseurs", "nav.conges": "Congés & absences", "nav.mes-conges": "Mes congés",
   "nav.notifications": "Notifications", "nav.profil": "Mon profil", "nav.commandes-site": "Commandes du site", "nav.figurines": "Figurines", "nav.parametres": "Paramètres", "nav.plus": "Plus",
   "short.dashboard": "Accueil", "short.ma-journee": "Ma journée", "short.calendrier": "Agenda", "short.evenements": "Événements", "short.taches": "Tâches",
+  "nav.magasin": "Magasin", "short.magasin": "Magasin",
   "short.stock": "Stock", "short.terrain": "Terrain", "short.conges": "Congés", "short.pointage": "Pointage", "short.equipe": "Équipe",
   "top.search": "Rechercher…", "top.logout": "Sortir", "lang.label": "Langue",
 
@@ -59,6 +60,7 @@ const AR: Record<Key, string> = {
   "nav.achats": "المشتريات", "nav.fichiers": "الملفات", "nav.fournisseurs": "المزودون", "nav.conges": "العطل والغياب", "nav.mes-conges": "عطلي",
   "nav.notifications": "التنبيهات", "nav.profil": "البروفايل ديالي", "nav.commandes-site": "طلبات الموقع", "nav.figurines": "الفيڭورينات", "nav.parametres": "الإعدادات", "nav.plus": "المزيد",
   "short.dashboard": "الرئيسية", "short.ma-journee": "يومي", "short.calendrier": "المواعيد", "short.evenements": "الحفلات", "short.taches": "المهام",
+  "nav.magasin": "السلعة ديال الحفلات", "short.magasin": "السلعة",
   "short.stock": "المخزن", "short.terrain": "الميدان", "short.conges": "العطل", "short.pointage": "الحضور", "short.equipe": "الفريق",
   "top.search": "بحث…", "top.logout": "خروج", "lang.label": "اللغة",
 

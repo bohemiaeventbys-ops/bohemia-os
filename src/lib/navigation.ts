@@ -4,6 +4,7 @@ import { hasKey, t, type Lang } from "./i18n";
 import { COMPTA_PATHS, TEAM_PATHS } from "./hubs";
 
 const COMPTA: NavItem = { key: "comptabilite", label: "Comptabilité", href: "/comptabilite", icon: "receipt", tone: "ink", short: "Compta", match: COMPTA_PATHS };
+const MAGASIN: NavItem = { key: "magasin", label: "Magasin", href: "/magasin", icon: "warehouse", tone: "ochre", short: "Magasin" };
 const TEAM: NavItem = { key: "equipe-pointage", label: "Équipe et pointage", href: "/equipe-pointage", icon: "clock", tone: "teal", short: "Équipe", match: TEAM_PATHS };
 
 export interface NavItem {
@@ -25,6 +26,7 @@ export const UPCOMING: Record<string, { label: string; phase: number; icon: stri
 /** Employé de base : 5 entrées, dans l'ordre du téléphone. Le reste dans « Plus ». */
 function simpleNav(s: Session): NavItem[] {
   const main: NavItem[] = [
+    ...(s.can("stock.move") || s.can("stock.manage") ? [MAGASIN] : []),
     { key: "semaine", label: "Cette semaine", href: "/semaine", icon: "calendar", tone: "rose" },
     { key: "ma-journee", label: "Ma journée", href: "/ma-journee", icon: "sun", tone: "ochre" },
     { key: "taches", label: "Mes tâches", href: "/taches", icon: "check", tone: "sage" },
@@ -55,6 +57,7 @@ export function buildNav(s: Session, lang: Lang = "fr") {
     main.push(COMPTA);
     if (s.can("clients.manage") || s.can("events.manage") || fin || s.can("quotes.make")) main.push({ key: "clients", label: "Clients", href: "/clients", icon: "contact", tone: "rose" });
     main.push({ key: "stock", label: "Dépôt & Stock", href: "/stock", icon: "warehouse", tone: "ochre" });
+    main.push(MAGASIN);
     main.push({ key: "fichiers", label: "Fichiers", href: "/fichiers", icon: "folder", tone: "plum" });
     main.push({ key: "fournisseurs", label: "Fournisseurs", href: "/fournisseurs", icon: "store", tone: "plum" });
     if (s.can("vehicles.manage") || s.can("finance.view")) main.push({ key: "vehicules", label: "Véhicules", href: "/vehicules", icon: "truck", tone: "teal" });
