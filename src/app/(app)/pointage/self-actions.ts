@@ -51,3 +51,13 @@ export async function learnOfficeNetworks(v4: string | null, v6: string | null):
   await admin.from("company_settings").update({ office_ips: [...ips, ...extra] }).eq("id", data.id);
   return { added: extra.length };
 }
+
+/** Erreur de bouton : annule MON dernier pointage du jour, seulement dans les 5 minutes (tracé). */
+export async function selfUndo(): Promise<{ ok: boolean; error?: string }> {
+  const s = await requireSession();
+  const { data, error } = await createAdminClient().rpc("punch_undo", { p_employee: s.employee.id });
+  if (error) return { ok: false, error: "Erreur. Réessayez." };
+  revalidatePath("/semaine");
+  revalidatePath("/pointage");
+  return data as { ok: boolean; error?: string };
+}

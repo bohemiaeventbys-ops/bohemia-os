@@ -5,7 +5,7 @@ import { ArrowLeft, Delete, LogIn, LogOut, PauseCircle, PlayCircle, Search } fro
 import { cn } from "@/lib/cn";
 import { formatMinutes, TZ } from "@/lib/dates";
 import type { PunchKind } from "@/lib/types";
-import { kioskPunch, kioskRefresh, type PunchResult } from "./actions";
+import { kioskPunch, kioskRefresh, kioskUndo, type PunchResult } from "./actions";
 
 export interface KioskEmployee {
   id: string;
@@ -58,8 +58,10 @@ export function KioskApp({ initialEmployees }: { initialEmployees: KioskEmployee
   const [pending, startTransition] = useTransition();
 
   const [askMotif, setAskMotif] = useState(false);
+  const [undoMsg, setUndoMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const reset = useCallback(() => {
     setAskMotif(false);
+    setUndoMsg(null);
     setSelected(null);
     setPin("");
     setResult(null);
@@ -69,7 +71,7 @@ export function KioskApp({ initialEmployees }: { initialEmployees: KioskEmployee
   // retour automatique à l'accueil (inactivité / après pointage)
   useEffect(() => {
     if (!selected && !result) return;
-    const delay = result?.ok ? 6000 : 30000;
+    const delay = result?.ok ? 12000 : 30000;
     const t = setTimeout(reset, delay);
     return () => clearTimeout(t);
   }, [selected, result, pin, reset]);
@@ -100,8 +102,23 @@ export function KioskApp({ initialEmployees }: { initialEmployees: KioskEmployee
     return q ? employees.filter((e) => `${e.first_name} ${e.last_name}`.toLowerCase().includes(q)) : employees;
   }, [employees, query]);
 
+  // Erreur de bouton : annule le dernier pointage (5 min max), puis on rechoisit le bon bouton.
+  function undo() {
+    if (!selected) return;
+    startTransition(async () => {
+      const r = await kioskUndo(selected.id, pin);
+      if (!r.ok) { setResult(null); setUndoMsg({ ok: false, text: r.error ?? "Erreur" }); return; }
+      const last = r.last_kind ?? null;
+      setEmployees((prev) => prev.map((e) => (e.id === selected.id ? { ...e, last_kind: last } : e)));
+      setSelected({ ...selected, last_kind: last });
+      setResult(null);
+      setUndoMsg({ ok: true, text: "Pointage annulé. Choisissez le bon bouton." });
+    });
+  }
+
   function punch(kind: PunchKind, motif?: string) {
     if (!selected) return;
+    setUndoMsg(null);
     if (kind === "sortie" && !motif) { setAskMotif(true); return; }
     setAskMotif(false);
     startTransition(async () => {
@@ -172,6 +189,11 @@ export function KioskApp({ initialEmployees }: { initialEmployees: KioskEmployee
             <button onClick={result.ok ? reset : () => setResult(null)} className="mt-10 rounded-xl bg-ink px-8 py-4 text-ivory">
               {result.ok ? "Terminer" : "Réessayer"}
             </button>
+            {result.ok && (
+              <button onClick={undo} disabled={pending} className="mt-4 block w-full rounded-xl bg-clay-100 px-6 py-4 text-lg font-semibold text-clay-700 disabled:opacity-50">
+                ↩️ Je me suis trompé : annuler
+              </button>
+            )}
           </div>
         </div>
       ) : selected ? (
@@ -231,6 +253,13 @@ export function KioskApp({ initialEmployees }: { initialEmployees: KioskEmployee
                 </div>
               )}
               {selected.last_kind === "depart" && <p className="rounded-2xl bg-sand-100 px-6 py-5 text-ink-500">Journée déjà terminée.</p>}
+              {undoMsg && <p className={cn("rounded-2xl px-6 py-4 font-semibold", undoMsg.ok ? "bg-sage-100 text-sage-700" : "bg-clay-100 text-clay-700")}>{undoMsg.text}</p>}
+              {selected.last_kind !== null && (
+                <button onClick={undo} disabled={pin.length < 4 || pending}
+                  className="w-full rounded-2xl bg-clay-100 px-6 py-4 text-left text-base font-semibold text-clay-700 disabled:opacity-40">
+                  ↩️ Erreur ? Annuler mon dernier pointage (moins de 5 min)
+                </button>
+              )}
             </div>
             <p className="mt-6 text-xs text-ink-300">L&apos;heure enregistrée est celle du serveur, pas celle de cet ordinateur.</p>
           </div>
