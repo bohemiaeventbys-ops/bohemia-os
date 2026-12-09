@@ -38,6 +38,7 @@ export const MAG = {
   allGood: ["Tout le reste en bon état", "كلشي الباقي حالة مزيانة"],
   chargeAll: ["Tout charger", "شحن كلشي"],
   print: ["Imprimer", "طباعة"],
+  fichePdf: ["Fiche de l'événement (PDF)", "ورقة الحفلة (PDF)"],
   confirmUnload: ["Décharger : tout est revenu au dépôt ?", "تفريغ: كلشي رجع للمخزن؟"],
   saving: ["Enregistrement…", "كيتسجل…"],
   close: ["Fermer", "سد"],
