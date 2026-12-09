@@ -42,6 +42,14 @@
   .table-base tbody tr:nth-child(even) { @apply bg-sand-50; }
   .table-base tbody tr:last-child td { @apply border-b-0; }
   .table-base tbody tr { @apply transition-colors hover:bg-rose-50; }
+  /* Téléphone / tablette : un tableau trop large défile au doigt vers la droite (la page, elle, ne bouge pas). */
+  @media (max-width: 1023px) {
+    .table-base { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+    .table-base thead th { white-space: nowrap; }
+    .table-base tbody td { min-width: 7rem; }
+    .card:has(> .table-base)::before, div:has(> .table-base):not(.card)::before { content: "👉 Glissez le tableau vers la gauche pour voir la suite"; display: block; padding: .5rem 1rem; font-size: .8rem; font-weight: 700; color: #3F459C; }
+    [dir="rtl"] .card:has(> .table-base)::before, [dir="rtl"] div:has(> .table-base):not(.card)::before { content: "👈 جر الجدول باش تشوف الباقي"; }
+  }
   .link { @apply font-semibold text-plum-700 underline-offset-4 hover:underline; }
 }
 
