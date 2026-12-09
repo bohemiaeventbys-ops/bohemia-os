@@ -35,32 +35,37 @@ const dateFr = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? `${v.slice(8, 10)}
 const norm = (v: Cell) => (v == null ? "" : String(v)).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Tableau façon Excel : recherche, filtre par colonne, tri, totaux, export CSV, icône œil. */
-export function DataTable({ columns, rows, empty = "Aucune ligne.", exportName }: { columns: Column[]; rows: Row[]; empty?: string; exportName?: string }) {
+export function DataTable({ columns, rows, empty = "Aucune ligne.", exportName, groupBy }: { columns: Column[]; rows: Row[]; empty?: string; exportName?: string; /** tableau des totaux par valeur d'une colonne, qui suit les filtres */ groupBy?: { key: string; title: string } }) {
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const [showFilters, setShowFilters] = useState(false);
 
+  // Filtres liés : chaque liste ne propose que les valeurs encore présentes avec les AUTRES filtres
+  const matches = (r: Row, skip?: string) => {
+    const nq = norm(q);
+    if (nq && !columns.some((c) => norm(r.cells[c.key]).includes(nq))) return false;
+    for (const [k, v] of Object.entries(filters)) {
+      if (!v || k === skip) continue;
+      const col = columns.find((c) => c.key === k);
+      const cell = String(r.cells[k] ?? "");
+      if (col?.filter === "select" ? !cell.split(" · ").includes(v) : !norm(cell).includes(norm(v))) return false;
+    }
+    return true;
+  };
   const options = useMemo(() => {
     const o: Record<string, string[]> = {};
     for (const c of columns) if (c.filter === "select") {
-      o[c.key] = Array.from(new Set(rows.flatMap((r) => String(r.cells[c.key] ?? "").split(" · ")).filter(Boolean))).sort((a, b) => a.localeCompare(b, "fr"));
+      const vals = new Set(rows.filter((r) => matches(r, c.key)).flatMap((r) => String(r.cells[c.key] ?? "").split(" · ")).filter(Boolean));
+      if (filters[c.key]) vals.add(filters[c.key]);
+      o[c.key] = Array.from(vals).sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
     }
     return o;
-  }, [columns, rows]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [columns, rows, q, filters]);
 
   const shown = useMemo(() => {
-    const nq = norm(q);
-    let out = rows.filter((r) => {
-      if (nq && !columns.some((c) => norm(r.cells[c.key]).includes(nq))) return false;
-      for (const [k, v] of Object.entries(filters)) {
-        if (!v) continue;
-        const col = columns.find((c) => c.key === k);
-        const cell = String(r.cells[k] ?? "");
-        if (col?.filter === "select" ? !cell.split(" · ").includes(v) : !norm(cell).includes(norm(v))) return false;
-      }
-      return true;
-    });
+    let out = rows.filter((r) => matches(r));
     if (sort) {
       const col = columns.find((c) => c.key === sort.key);
       out = [...out].sort((a, b) => {
@@ -90,7 +95,23 @@ export function DataTable({ columns, rows, empty = "Aucune ligne.", exportName }
     URL.revokeObjectURL(a.href);
   }
 
+  const groupRows = groupBy ? (() => {
+    const m = new Map<string, { n: number; sums: Record<string, number> }>();
+    for (const r of shown) {
+      const k = String(r.cells[groupBy.key] ?? "—");
+      const g = m.get(k) ?? { n: 0, sums: {} };
+      g.n++;
+      for (const c of columns) if (c.sum) g.sums[c.key] = (g.sums[c.key] ?? 0) + Number(r.cells[c.key] ?? 0);
+      m.set(k, g);
+    }
+    const last = columns.filter((c) => c.sum).at(-1)?.key;
+    return Array.from(m.entries()).sort((a, b) => (last ? (b[1].sums[last] ?? 0) - (a[1].sums[last] ?? 0) : 0)).map(([k, g]) => ({
+      id: k, cells: { [groupBy.key]: k, n: g.n, ...Object.fromEntries(Object.entries(g.sums).map(([c, v]) => [c, Math.round(v * 100) / 100])) },
+    }));
+  })() : null;
+
   return (
+    <>
     <div className="card overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
         <div className="relative min-w-0 flex-1">
@@ -208,5 +229,14 @@ export function DataTable({ columns, rows, empty = "Aucune ligne.", exportName }
         </table>
       </div>
     </div>
+    {groupBy && groupRows && (
+      <div className="mt-8">
+        <h2 className="mb-2 font-display text-xl font-semibold">{groupBy.title}{active > 0 || q ? " (selon vos filtres)" : ""}</h2>
+        <DataTable exportName={exportName ? `${exportName}-totaux` : undefined} empty="Rien avec ces filtres."
+          columns={[{ ...(columns.find((c) => c.key === groupBy.key) ?? { key: groupBy.key, label: groupBy.key }), filter: "text" }, { key: "n", label: "Factures" }, ...columns.filter((c) => c.sum).map((c) => ({ ...c, filter: false as const }))]}
+          rows={groupRows} />
+      </div>
+    )}
+    </>
   );
 }
