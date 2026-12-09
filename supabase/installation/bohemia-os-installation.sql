@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (90 fichiers).
+-- Généré à partir de supabase/migrations/ (91 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -7753,6 +7753,15 @@ select o.employee_id, 'info', '📦 Accès Magasin donné',
   '/equipe', 'acces-magasin-9dec'
 from public.finance_owner o
 on conflict do nothing;
+
+-- ==================== 20261209000084_table_en_s.sql ====================
+-- Table en S blanche : 4 demi-tables, 2 demi-tables = 1 table en S → 2 tables (catégorie Tables & mobilier).
+insert into public.stock_items (code, name, category_id, color, material, qty_good, unit, photo_path, photo_paths, notes)
+select 'TAB-33', 'Table en S blanche (2 demi-tables)',
+  (select id from public.stock_categories where name = 'Tables & mobilier' limit 1),
+  'Blanc', 'Bois laqué', 2, 'table', '/catalogue/materiel/tab-33-1.jpg', '{/catalogue/materiel/tab-33-2.jpg}',
+  '4 demi-tables en tout : 2 demi-tables forment 1 table en S.'
+where not exists (select 1 from public.stock_items where upper(code) = 'TAB-33');
 
 -- ==================== 20261209000110_factures_manquantes.sql ====================
 -- Factures manquantes : Ayman peut voir les paiements sans facture (achat) et les virements reçus
