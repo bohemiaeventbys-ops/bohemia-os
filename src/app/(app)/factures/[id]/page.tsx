@@ -19,7 +19,8 @@ export const metadata = { title: "Facture" };
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requirePerm("finance.view");
+  const s = await requirePerm(["finance.view", "invoices.missing"]);
+  const owner = s.can("finance.view");
   const supabase = await createClient();
   const { data: i } = await supabase.from("invoices").select("*").eq("id", id).maybeSingle<Invoice>();
   if (!i) notFound();
@@ -56,12 +57,12 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                   <span className="flex-1">{formatDate(p.paid_on)} · {p.method}{p.reference ? ` · ${p.reference}` : ""}</span>
                   {p.proof_path && proofs.get(p.proof_path) && <a href={proofs.get(p.proof_path)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs font-semibold text-sage-700 underline"><Paperclip className="h-3.5 w-3.5" /> Justificatif</a>}
                   <b className="tabular-nums">{money2(p.amount_mad)}</b>
-                  <ActionForm action={deletePayment}><input type="hidden" name="id" value={p.id} /><button className="rounded p-1 text-ink-300 hover:text-clay-700" aria-label="Supprimer"><Trash2 className="h-4 w-4" /></button></ActionForm>
+                  {owner && <ActionForm action={deletePayment}><input type="hidden" name="id" value={p.id} /><button className="rounded p-1 text-ink-300 hover:text-clay-700" aria-label="Supprimer"><Trash2 className="h-4 w-4" /></button></ActionForm>}
                 </li>
               ))}
             </ul>
           )}
-          {rest > 0 && (
+          {owner && rest > 0 && (
             <CardBody className="border-t border-line">
               <ActionForm action={addPayment} resetOnSuccess className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_1.3fr_auto] lg:items-end">
                 <input type="hidden" name="invoice_id" value={i.id} />
@@ -93,7 +94,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         <DocFooter company={company} signature />
       </DocShell>
 
-      {i.status !== "annulee" && Number(i.paid_mad) === 0 && (
+      {owner && i.status !== "annulee" && Number(i.paid_mad) === 0 && (
         <div className="mx-auto max-w-4xl print:hidden">
           <ActionForm action={cancelInvoice}><input type="hidden" name="id" value={i.id} /><SubmitButton variant="ghost" size="sm">Annuler cette facture</SubmitButton></ActionForm>
         </div>
