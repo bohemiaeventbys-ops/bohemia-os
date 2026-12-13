@@ -90,11 +90,15 @@ export function Totals({ rows }: { rows: [string, number, boolean?][] }) {
   );
 }
 
-export function DocFooter({ company, signature = false }: { company: Company | null; signature?: boolean }) {
+export function DocFooter({ company, signature = false, stampUrl }: { company: Company | null; signature?: boolean; stampUrl?: string | null }) {
   return (
     <footer className="space-y-6">
-      {signature && company?.signatory && (
-        <p className="ml-auto w-full max-w-xs bg-sand-50 py-1 text-center text-xs text-ink-600">Signature {company.signatory}</p>
+      {signature && (company?.signatory || stampUrl) && (
+        <div className="ml-auto w-full max-w-xs break-inside-avoid text-center">
+          <p className="bg-sand-50 py-1 text-xs text-ink-600">Cachet et signature{company?.signatory ? ` · ${company.signatory}` : ""}</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {stampUrl ? <img src={stampUrl} alt="Cachet et signature" className="mx-auto mt-2 max-h-40 w-auto object-contain" /> : <div className="h-24" />}
+        </div>
       )}
       <div className="grid gap-4 border-t border-ink pt-3 text-[11px] text-ink-500 sm:grid-cols-3 print:grid-cols-3">
         <div>

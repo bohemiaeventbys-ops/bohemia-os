@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (99 fichiers).
+-- Généré à partir de supabase/migrations/ (100 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -8080,3 +8080,12 @@ create policy ilines_read_missing on public.invoice_lines for select to authenti
 drop policy if exists payments_read_missing on public.payments;
 create policy payments_read_missing on public.payments for select to authenticated using (public.has_perm('invoices.missing'));
 update public.permissions set label = 'Factures d''achat et de vente (lecture, + factures manquantes)' where key = 'invoices.missing';
+
+-- ==================== 20261213000093_facture_cachet_reglement.sql ====================
+-- 13 déc : cachet + signature de la société (image envoyée par la propriétaire dans Paramètres), imprimé sur les factures ;
+-- mode de règlement de la facture (Virement, Chèque, Espèces, Carte).
+alter table public.company_settings add column if not exists stamp_path text;
+alter table public.invoices add column if not exists payment_method text;
+-- Stockage privé (aucune règle d'accès : seul le serveur lit et écrit, puis donne un lien signé).
+insert into storage.buckets (id, name, public, file_size_limit) values ('company-assets', 'company-assets', false, 5242880)
+on conflict (id) do nothing;

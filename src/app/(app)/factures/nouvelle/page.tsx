@@ -9,10 +9,11 @@ import { addDays, formatDate, todayISO } from "@/lib/dates";
 import type { Company } from "@/lib/clients";
 import type { EventRow } from "@/lib/types";
 import { createInvoice } from "../../devis/actions";
+import { PAY_METHODS } from "@/lib/clients";
 
 export const metadata = { title: "Nouvelle facture" };
 
-export default async function NewInvoice({ searchParams }: { searchParams: Promise<{ evenement?: string; client?: string; ht?: string; date?: string; objet?: string; note?: string; virement?: string }> }) {
+export default async function NewInvoice({ searchParams }: { searchParams: Promise<{ evenement?: string; client?: string; ht?: string; date?: string; objet?: string; note?: string; virement?: string; reglement?: string }> }) {
   const sp = await searchParams;
   await requirePerm("finance.view");
   const supabase = await createClient();
@@ -46,6 +47,9 @@ export default async function NewInvoice({ searchParams }: { searchParams: Promi
             </label>
             <Field label="Date"><Input type="date" name="issue_date" defaultValue={sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : todayISO()} /></Field>
           </div>
+          <Field label="Mode de règlement">
+            <Select name="payment_method" defaultValue={sp.reglement && PAY_METHODS.includes(sp.reglement) ? sp.reglement : "Virement"}>{PAY_METHODS.map((m) => <option key={m}>{m}</option>)}</Select>
+          </Field>
           <Field label="Note (facultatif)"><Textarea name="notes" rows={2} defaultValue={sp.note ?? ""} /></Field>
           <SubmitButton size="lg">Créer la facture</SubmitButton>
         </ActionForm>

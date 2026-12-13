@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/auth";
 import { fail, str, type ActionResult } from "@/lib/action";
 import { addDays, formatDateTime, todayISO } from "@/lib/dates";
-import { CLIENT_DOCS_BUCKET, money2, type Company, type Quote } from "@/lib/clients";
+import { CLIENT_DOCS_BUCKET, money2, PAY_METHODS, type Company, type Quote } from "@/lib/clients";
 import type { EventRow } from "@/lib/types";
 import { FORMULA_CATEGORIES, formulaLine, type Formula } from "@/lib/formulas";
 
@@ -351,6 +351,7 @@ export async function createInvoice(_: ActionResult, fd: FormData): Promise<Acti
     kind: "totale", event_id: eventId, client_id: clientId,
     vat_rate: vat,
     issue_date: str(fd, "issue_date") ?? todayISO(), notes: str(fd, "notes"),
+    payment_method: PAY_METHODS.includes(str(fd, "payment_method") ?? "") ? str(fd, "payment_method") : null,
   }).select("id").single();
   if (error) return fail(error);
   const { error: e2 } = await supabase.from("invoice_lines").insert({

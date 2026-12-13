@@ -183,3 +183,28 @@ export async function decideWifiRequest(_: ActionResult, fd: FormData): Promise<
   revalidatePath("/pointage");
   return { ok: str(fd, "ok") === "1" ? "Wifi ajouté ✅ La personne peut pointer." : "Demande refusée." };
 }
+
+/** Cachet + signature de la société (photo envoyée par la propriétaire), imprimé sur les factures. */
+export async function saveStamp(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!s.can("settings.manage") || !s.can("finance.view")) return { error: "Permission refusée." };
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const admin = createAdminClient();
+  if (fd.get("remove") === "1") {
+    const { error } = await admin.from("company_settings").update({ stamp_path: null }).eq("id", true);
+    if (error) return fail(error);
+    revalidatePath("/parametres");
+    return { ok: "Cachet retiré." };
+  }
+  const file = fd.get("stamp");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choisissez la photo du cachet signé." };
+  if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) return { error: "Le cachet doit être une photo (5 Mo max)." };
+  const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  const path = `cachet/${Date.now()}.${ext}`;
+  const { error: e1 } = await admin.storage.from("company-assets").upload(path, file, { contentType: file.type });
+  if (e1) return { error: "Envoi impossible, réessayez." };
+  const { error } = await admin.from("company_settings").update({ stamp_path: path }).eq("id", true);
+  if (error) return fail(error);
+  revalidatePath("/parametres");
+  return { ok: "Cachet enregistré : il apparaît sur les factures." };
+}

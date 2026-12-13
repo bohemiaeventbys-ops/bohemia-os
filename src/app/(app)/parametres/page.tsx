@@ -4,15 +4,31 @@ import { Field, Input, Textarea } from "@/components/ui/field";
 import { requirePerm } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { Company } from "@/lib/clients";
-import { saveCompany } from "./actions";
+import { saveCompany, saveStamp } from "./actions";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { signedUrls } from "@/lib/storage";
 
 export default async function CompanySettings() {
   await requirePerm("settings.manage");
   const supabase = await createClient();
   const { data } = await supabase.from("company_settings").select("*").single();
   const c = data as (Company & { timezone: string; currency: string; overdue_notify_management: boolean }) | null;
+  const stampUrl = c?.stamp_path ? (await signedUrls(createAdminClient(), "company-assets", [c.stamp_path])).get(c.stamp_path) ?? null : null;
   return (
-    <ActionForm action={saveCompany} className="max-w-3xl space-y-6">
+    <div className="max-w-3xl space-y-6">
+    <Card className="border-rose-200">
+      <CardHeader title="🖋️ Cachet et signature" subtitle="Prenez en photo votre cachet signé (sur papier blanc). Il s'imprime en bas de chaque facture." />
+      <CardBody className="space-y-4">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {stampUrl && <img src={stampUrl} alt="Cachet actuel" className="max-h-40 w-auto rounded-lg border border-line bg-white p-2" />}
+        <ActionForm action={saveStamp} className="flex flex-wrap items-end gap-3">
+          <Field label={stampUrl ? "Remplacer par une nouvelle photo" : "Photo du cachet signé"}><Input type="file" name="stamp" accept="image/*" required /></Field>
+          <SubmitButton size="lg">Enregistrer le cachet</SubmitButton>
+        </ActionForm>
+        {stampUrl && <ActionForm action={saveStamp}><input type="hidden" name="remove" value="1" /><SubmitButton variant="ghost" size="sm">Retirer le cachet</SubmitButton></ActionForm>}
+      </CardBody>
+    </Card>
+    <ActionForm action={saveCompany} className="space-y-6">
       <Card>
         <CardHeader title="Entreprise" subtitle="Fuseau horaire Africa/Casablanca et devise MAD (DH) appliqués à toute la plateforme." />
         <CardBody className="space-y-4">
@@ -57,5 +73,6 @@ export default async function CompanySettings() {
       </Card>
       <SubmitButton size="lg">Enregistrer</SubmitButton>
     </ActionForm>
+    </div>
   );
 }
