@@ -9,6 +9,8 @@ import { PrintButton } from "@/components/print-button";
 import { requirePerm } from "@/lib/auth";
 import { signedUrls } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { montantEnLettres } from "@/lib/montant-lettres";
 import { formatDate, todayISO } from "@/lib/dates";
 import { CLIENT_DOCS_BUCKET, INVOICE_KIND, INVOICE_STATUS, PAY_METHODS, money2, type Client, type Company, type Invoice, type InvoiceLine, type Payment, type Quote } from "@/lib/clients";
 import type { EventRow } from "@/lib/types";
@@ -35,6 +37,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const lines = (ln ?? []) as InvoiceLine[];
   const payments = (pay ?? []) as Payment[];
   const proofs = await signedUrls(supabase, CLIENT_DOCS_BUCKET, payments.map((p) => p.proof_path));
+  const stampUrl = company?.stamp_path ? (await signedUrls(createAdminClient(), "company-assets", [company.stamp_path])).get(company.stamp_path) ?? null : null;
+  const method = i.payment_method ?? null;
   const rest = Math.max(Number(i.total_mad) - Number(i.paid_mad), 0);
 
   return (
@@ -80,7 +84,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
 
       <DocShell>
         <DocHeader company={company} kind={INVOICE_KIND[i.kind]} number={i.number} date={i.issue_date}
-          extra={<>{quote && <p className="text-xs text-ink-400">Selon devis {quote.number}</p>}{i.due_date && <p className="text-xs text-ink-400">À régler avant le {formatDate(i.due_date)}</p>}</>} />
+          extra={<>{method && <p className="text-sm font-semibold text-ink-600">Mode de règlement : {method}</p>}{quote && <p className="text-xs text-ink-400">Selon devis {quote.number}</p>}{i.due_date && <p className="text-xs text-ink-400">À régler avant le {formatDate(i.due_date)}</p>}</>} />
         {i.status === "annulee" && <p className="rounded-lg bg-clay-50 p-3 text-center font-bold uppercase tracking-widest text-clay-700">Facture annulée</p>}
         <ClientBlock client={client} event={event} />
         <LinesTable lines={lines} />
@@ -90,8 +94,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             : [["Total", Number(i.total_mad), true]] as [string, number, boolean?][]),
           ...(Number(i.paid_mad) > 0 ? [["Déjà réglé", Number(i.paid_mad)], ["Reste à payer", rest, true]] as [string, number, boolean?][] : []),
         ]} />
-        {company?.rib && <p className="text-ink-600">Règlement par virement : {company.bank_name ? `${company.bank_name}, ` : ""}RIB {company.rib}</p>}
-        <DocFooter company={company} signature />
+        <p className="text-ink-600">Arrêtée la présente facture à la somme de : <b className="text-ink">{montantEnLettres(Number(i.total_mad))}</b>{Number(i.vat_rate) > 0 ? " TTC" : ""}.</p>
+        {company?.rib && (!method || method === "Virement") && <p className="text-ink-600">Règlement par virement : {company.bank_name ? `${company.bank_name}, ` : ""}RIB {company.rib}</p>}
+        <DocFooter company={company} signature stampUrl={stampUrl} />
       </DocShell>
 
       {owner && i.status !== "annulee" && Number(i.paid_mad) === 0 && (
