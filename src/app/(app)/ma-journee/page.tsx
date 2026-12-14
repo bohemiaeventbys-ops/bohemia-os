@@ -9,7 +9,7 @@ import { Empty } from "@/components/ui/empty";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { loadSchedules } from "@/lib/queries";
+import { loadOverrides, loadSchedules } from "@/lib/queries";
 import { scheduleFor } from "@/lib/attendance";
 import { signedUrls } from "@/lib/storage";
 import { addDays, formatDate, formatDayLong, formatDayShort, formatMinutes, hhmm, relativeTime, todayISO, toLocalTime } from "@/lib/dates";
@@ -32,12 +32,13 @@ export default async function MaJournee({ searchParams }: { searchParams: Promis
   const collabIds = (collabRows ?? []).map((c) => c.task_id);
   const orFilter = collabIds.length ? `assignee_id.eq.${me.id},id.in.(${collabIds.join(",")})` : `assignee_id.eq.${me.id}`;
 
-  const [{ data: taskData }, { data: day }, schedules, { data: teamRows }, { data: notifs }] = await Promise.all([
+  const [{ data: taskData }, { data: day }, schedules, { data: teamRows }, { data: notifs }, overrides] = await Promise.all([
     supabase.from("tasks").select("*").or(orFilter).not("status", "in", "(valide,termine)").limit(300),
     supabase.from("attendance_days").select("*").eq("employee_id", me.id).eq("work_date", today).maybeSingle<AttendanceDay>(),
     loadSchedules(supabase),
     supabase.from("event_team").select("event_id").eq("employee_id", me.id),
     supabase.from("notifications").select("*").is("read_at", null).order("created_at", { ascending: false }).limit(6),
+    loadOverrides(supabase, today),
   ]);
   const tasks = (taskData ?? []) as Task[];
   const evIds = Array.from(new Set([...(teamRows ?? []).map((r) => r.event_id as string), ...tasks.map((t) => t.event_id).filter((x): x is string => !!x)]));
@@ -56,7 +57,7 @@ export default async function MaJournee({ searchParams }: { searchParams: Promis
   const urgent = sortTasks(tasks.filter((t) => !isOverdue(t) && (t.priority === "urgente" || t.priority === "haute") && !todayTasks.includes(t)));
   const upcoming = sortTasks(tasks.filter((t) => !isOverdue(t) && !todayTasks.includes(t) && !urgent.includes(t) && ((t.planned_date ?? t.due_date ?? "") > today) && ((t.planned_date ?? t.due_date ?? "") <= in7)));
   const waiting = tasks.filter((t) => t.status === "a_verifier");
-  const sched = scheduleFor(me, schedules, today);
+  const sched = scheduleFor(me, schedules, today, overrides);
 
   const tiles = (
       <div className={cn(s.simple ? "mt-8" : "mb-8", "grid grid-cols-2 gap-3 md:grid-cols-4")}>

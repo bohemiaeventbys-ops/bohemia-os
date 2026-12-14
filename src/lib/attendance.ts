@@ -1,4 +1,4 @@
-import type { AttendanceDay, Employee, WorkSchedule } from "./types";
+import type { AttendanceDay, Employee, ScheduleOverride, WorkSchedule } from "./types";
 import { isoWeekday, nowLocalMinutes, timeToMinutes } from "./dates";
 import type { Tone } from "./labels";
 import { DAY_STATUS } from "./labels";
@@ -17,8 +17,11 @@ export const LIVE: Record<LiveKey, { label: string; tone: Tone }> = {
   off: { label: "Repos", tone: "sand" },
 };
 
-export function scheduleFor(e: Pick<Employee, "schedule_id">, schedules: WorkSchedule[], dateISO: string) {
+export function scheduleFor(e: Pick<Employee, "id" | "schedule_id">, schedules: WorkSchedule[], dateISO: string, overrides: ScheduleOverride[] = []) {
   const s = schedules.find((x) => x.id === e.schedule_id) ?? schedules.find((x) => x.is_default);
+  // jour spécial : celui de la personne d'abord, sinon celui de tout le monde ; sans heures = repos
+  const o = overrides.find((x) => x.work_date === dateISO && x.employee_id === e.id) ?? overrides.find((x) => x.work_date === dateISO && !x.employee_id);
+  if (o) return o.start_t && o.end_t ? { start: o.start_t.slice(0, 5), end: o.end_t.slice(0, 5), grace: s?.grace_minutes ?? 10, name: o.reason || "Jour spécial" } : null;
   if (!s) return null;
   const d = s.days?.[String(isoWeekday(dateISO))];
   if (!d?.start) return null;

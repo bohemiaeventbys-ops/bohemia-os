@@ -208,3 +208,45 @@ export async function saveStamp(_: ActionResult, fd: FormData): Promise<ActionRe
   revalidatePath("/parametres");
   return { ok: "Cachet enregistré : il apparaît sur les factures." };
 }
+
+/** Jours spéciaux du pointage : un horaire (ou un jour de repos) pour une date, pour tous ou pour une personne. */
+async function recomputeDate(date: string) {
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const admin = createAdminClient();
+  const { data } = await admin.from("attendance_days").select("employee_id").eq("work_date", date);
+  for (const d of data ?? []) await admin.rpc("recompute_attendance_day", { p_employee: d.employee_id, p_date: date });
+}
+
+export async function saveOverride(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!s.can("settings.manage")) return { error: "Permission refusée." };
+  const date = str(fd, "work_date");
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Choisissez la date." };
+  const employee = str(fd, "employee_id");
+  const off = fd.get("repos") === "on";
+  const start = off ? null : str(fd, "start_t");
+  const end = off ? null : str(fd, "end_t");
+  if (!off && (!start || !end || end <= start)) return { error: "Indiquez l'heure de début et de fin (ou cochez « Repos »)." };
+  const supabase = await createClient();
+  let del = supabase.from("schedule_overrides").delete().eq("work_date", date);
+  del = employee ? del.eq("employee_id", employee) : del.is("employee_id", null);
+  await del;
+  const { error } = await supabase.from("schedule_overrides").insert({ work_date: date, employee_id: employee, start_t: start, end_t: end, reason: str(fd, "reason") ?? "" });
+  if (error) return fail(error);
+  await recomputeDate(date);
+  revalidatePath("/parametres/horaires");
+  return { ok: "Jour spécial enregistré." };
+}
+
+export async function deleteOverride(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!s.can("settings.manage")) return { error: "Permission refusée." };
+  const id = str(fd, "id");
+  if (!id) return { error: "Introuvable." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("schedule_overrides").delete().eq("id", id).select("work_date").maybeSingle<{ work_date: string }>();
+  if (error) return fail(error);
+  if (data) await recomputeDate(data.work_date);
+  revalidatePath("/parametres/horaires");
+  return { ok: "Jour spécial retiré." };
+}

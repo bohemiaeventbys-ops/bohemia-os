@@ -9,7 +9,7 @@ import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Field, Input, Select } from "@/components/ui/field";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { loadSchedules } from "@/lib/queries";
+import { loadOverrides, loadSchedules } from "@/lib/queries";
 import { scheduleFor } from "@/lib/attendance";
 import { addDays, formatDateTime, formatDayLong, formatMinutes, isValidISODate, todayISO, toLocalTime } from "@/lib/dates";
 import { fullName } from "@/lib/format";
@@ -26,17 +26,18 @@ export default async function EmployeeAttendance({ params, searchParams }: { par
   const { data: emp } = await supabase.from("employees").select("*").eq("id", employeeId).maybeSingle<Employee>();
   if (!emp) notFound();
 
-  const [{ data: punches }, { data: day }, { data: corrections }, schedules, { data: staff }] = await Promise.all([
+  const [{ data: punches }, { data: day }, { data: corrections }, schedules, { data: staff }, overrides] = await Promise.all([
     supabase.from("time_punches").select("*").eq("employee_id", employeeId).eq("work_date", date).order("punched_at"),
     supabase.from("attendance_days").select("*").eq("employee_id", employeeId).eq("work_date", date).maybeSingle<AttendanceDay>(),
     supabase.from("attendance_corrections").select("*").eq("employee_id", employeeId).eq("work_date", date).order("corrected_at", { ascending: false }),
     loadSchedules(supabase),
     supabase.from("employees").select("id, first_name, last_name"),
+    loadOverrides(supabase, date),
   ]);
   const visible = (punches ?? []) as Punch[];
   if (employeeId !== session.employee.id && !day && visible.length === 0 && !session.can("attendance.view_all") && !session.managedDepartmentIds.length) notFound();
   const canCorrect = session.can("attendance.correct") && (employeeId !== session.employee.id || session.isAdmin);
-  const sched = scheduleFor(emp, schedules, date);
+  const sched = scheduleFor(emp, schedules, date, overrides);
   const names = new Map((staff ?? []).map((s) => [s.id, fullName(s)]));
   const active = visible.filter((p) => !p.voided);
 
