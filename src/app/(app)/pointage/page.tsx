@@ -15,7 +15,7 @@ import { clientIp } from "@/lib/kiosk";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { addOfficeWifi } from "../parametres/actions";
 import { createClient } from "@/lib/supabase/server";
-import { attendanceScope, canFollowTeam, loadDepartments, loadEmployees, loadSchedules } from "@/lib/queries";
+import { attendanceScope, canFollowTeam, loadDepartments, loadEmployees, loadOverrides, loadSchedules } from "@/lib/queries";
 import { liveStatus, scheduleFor, type LiveKey } from "@/lib/attendance";
 import { addDays, addMonths, endOfMonth, formatDate, formatDayLong, formatDayShort, formatDateTime, formatMinutes, formatMonth, hhmm, isValidISODate, startOfMonth, startOfWeek, todayISO, toLocalTime } from "@/lib/dates";
 import { fullName } from "@/lib/format";
@@ -61,14 +61,15 @@ async function Live({ employees, departments, schedules, dept }: { employees: Em
   const supabase = await createClient();
   const today = todayISO();
   const list = dept ? employees.filter((e) => e.department_id === dept) : employees;
-  const [{ data: days }, { data: leaves }] = await Promise.all([
+  const [{ data: days }, { data: leaves }, overrides] = await Promise.all([
     supabase.from("attendance_days").select("*").eq("work_date", today),
     supabase.from("leave_requests").select("*").eq("status", "validee").lte("start_date", today).gte("end_date", today),
+    loadOverrides(supabase, today),
   ]);
   const dayMap = new Map((days as AttendanceDay[] ?? []).map((d) => [d.employee_id, d]));
   const leaveMap = new Map((leaves as LeaveRequest[] ?? []).map((l) => [l.employee_id, LEAVE_TYPE[l.leave_type] ?? "Congé"]));
   const rows = list.map((e) => {
-    const sched = scheduleFor(e, schedules, today);
+    const sched = scheduleFor(e, schedules, today, overrides);
     return { e, sched, day: dayMap.get(e.id), live: liveStatus(dayMap.get(e.id), leaveMap.get(e.id) ?? null, sched) };
   });
   const count = (keys: LiveKey[]) => rows.filter((r) => keys.includes(r.live.key)).length;

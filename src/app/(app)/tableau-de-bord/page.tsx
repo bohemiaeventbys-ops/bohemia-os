@@ -11,7 +11,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { requireSession, isManagerish } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { attendanceScope, loadEmployees, loadSchedules } from "@/lib/queries";
+import { attendanceScope, loadEmployees, loadOverrides, loadSchedules } from "@/lib/queries";
 import { liveStatus, scheduleFor } from "@/lib/attendance";
 import { addDays, diffDays, formatDate, formatDayLong, formatDayShort, hhmm, isoWeekday, startOfWeek, todayISO, toLocalTime } from "@/lib/dates";
 import { fullName } from "@/lib/format";
@@ -32,8 +32,8 @@ export default async function Dashboard() {
   const friday = isoWeekday(today) <= 5 ? addDays(today, 5 - isoWeekday(today)) : addDays(startOfWeek(today), 4);
   const sunday = addDays(friday, 2);
 
-  const [employees, schedules, { data: days }, { data: leaves }, { data: taskData }, { data: evData }] = await Promise.all([
-    loadEmployees(supabase), loadSchedules(supabase),
+  const [employees, schedules, overrides, { data: days }, { data: leaves }, { data: taskData }, { data: evData }] = await Promise.all([
+    loadEmployees(supabase), loadSchedules(supabase), loadOverrides(supabase, today),
     supabase.from("attendance_days").select("*").eq("work_date", today),
     supabase.from("leave_requests").select("*").eq("status", "validee").lte("start_date", today).gte("end_date", today),
     supabase.from("tasks").select("*").not("status", "in", `(${DONE_STATUSES.join(",")})`).limit(1000),
@@ -45,7 +45,7 @@ export default async function Dashboard() {
   const people = new Map(employees.map((e) => [e.id, e]));
   const dayMap = new Map(((days ?? []) as AttendanceDay[]).map((d) => [d.employee_id, d]));
   const leaveMap = new Map(((leaves ?? []) as LeaveRequest[]).map((l) => [l.employee_id, LEAVE_TYPE[l.leave_type]]));
-  const live = scope.map((e) => ({ e, st: liveStatus(dayMap.get(e.id), leaveMap.get(e.id) ?? null, scheduleFor(e, schedules, today)), day: dayMap.get(e.id) }));
+  const live = scope.map((e) => ({ e, st: liveStatus(dayMap.get(e.id), leaveMap.get(e.id) ?? null, scheduleFor(e, schedules, today, overrides)), day: dayMap.get(e.id) }));
   const present = live.filter((l) => ["present", "late", "out"].includes(l.st.key));
   const late = live.filter((l) => ["late", "missing"].includes(l.st.key));
   const absent = live.filter((l) => l.st.key === "absent");

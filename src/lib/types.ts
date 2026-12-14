@@ -15,6 +15,7 @@ export interface Employee {
   job_title: string | null; department_id: string | null; role: AppRole; status: "actif" | "inactif" | "suspendu";
   hire_date: string | null; schedule_id: string | null; photo_path: string | null; notes: string | null; created_at: string; lang?: "fr" | "ar";
 }
+export interface ScheduleOverride { id: string; work_date: string; employee_id: string | null; start_t: string | null; end_t: string | null; reason: string }
 export interface WorkSchedule {
   id: string; name: string; days: Record<string, { start: string; end: string }>; grace_minutes: number; is_default: boolean;
 }

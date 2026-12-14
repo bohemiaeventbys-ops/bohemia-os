@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Session } from "./auth";
-import type { Department, Employee, WorkSchedule } from "./types";
+import type { Department, Employee, WorkSchedule, ScheduleOverride } from "./types";
 
 export async function loadDepartments(supabase: SupabaseClient) {
   const { data } = await supabase.from("departments").select("*").order("sort_order").order("name");
@@ -13,6 +13,12 @@ export async function loadEmployees(supabase: SupabaseClient, opts: { activeOnly
   const { data } = await q;
   return (data ?? []) as Employee[];
 }
+/** Jours spéciaux (horaire d'un jour précis) pour une date */
+export async function loadOverrides(supabase: SupabaseClient, dateISO: string) {
+  const { data } = await supabase.from("schedule_overrides").select("*").eq("work_date", dateISO);
+  return (data ?? []) as ScheduleOverride[];
+}
+
 export async function loadSchedules(supabase: SupabaseClient) {
   const { data } = await supabase.from("work_schedules").select("*").order("name");
   return (data ?? []) as WorkSchedule[];
