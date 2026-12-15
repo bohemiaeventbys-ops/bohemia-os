@@ -15,7 +15,7 @@ export function HubPage({ title, subtitle, tiles, s }: { title: string; subtitle
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {visible.map((t) => (
-          <Link key={t.key} href={t.href} className="flex min-h-32 flex-col gap-3 rounded-2xl bg-paper p-4 shadow-card ring-1 ring-line transition hover:ring-2 hover:ring-rose-300">
+          <Link key={t.key} href={t.href} className="flex min-h-32 flex-col gap-3 rounded-2xl bg-paper p-4 shadow-card ring-1 ring-line transition hover:ring-2 hover:ring-brass">
             <span className={cn("tile h-12 w-12 text-2xl", toneTile[t.tone])}>{t.emoji}</span>
             <span><b className="block text-[17px] leading-tight">{t.label}</b><span className="text-sm text-ink-500">{t.hint}</span></span>
           </Link>

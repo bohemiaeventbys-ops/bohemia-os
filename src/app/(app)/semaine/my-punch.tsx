@@ -3,12 +3,17 @@ import type { Session } from "@/lib/auth";
 import { todayISO, toLocalTime } from "@/lib/dates";
 import type { PunchKind } from "@/lib/types";
 import { PunchButtons, UndoPunch } from "./punch-buttons";
+import { getLang } from "@/lib/lang";
+import { L } from "@/lib/l10n";
 
-const KIND_LABEL: Record<PunchKind, string> = { arrivee: "Arrivée", sortie: "Sortie", retour: "Retour", depart: "Départ" };
+const KIND_LABEL: Record<PunchKind, [string, string]> = { arrivee: ["Arrivée", "الدخول"], sortie: ["Sortie", "الخروج المؤقت"], retour: ["Retour", "الرجوع"], depart: ["Départ", "المغادرة"] };
 
 /** « Mon pointage » en haut de l'accueil : l'action qui correspond à la situation du jour + la dernière heure enregistrée. */
 export async function MyPunch({ s }: { s: Session }) {
   const supabase = await createClient();
+  const lang = await getLang();
+  const t = L(lang);
+  const kl = (k: PunchKind) => KIND_LABEL[k][lang === "ar" ? 1 : 0];
   const { data } = await supabase.from("time_punches").select("kind, punched_at, created_at, source")
     .eq("employee_id", s.employee.id).eq("work_date", todayISO()).eq("voided", false).order("punched_at");
   const punches = (data ?? []) as { kind: PunchKind; punched_at: string; created_at: string; source: string }[];
@@ -19,21 +24,20 @@ export async function MyPunch({ s }: { s: Session }) {
   const canUndo = undoUntil > Date.now();
   const state: "avant" | "present" | "sorti" | "termine" =
     !last ? "avant" : last.kind === "depart" ? "termine" : last.kind === "sortie" ? "sorti" : "present";
-  const tone = state === "termine" ? "bg-sage-600" : state === "avant" ? "bg-teal-600" : state === "sorti" ? "bg-plum-600" : "bg-rose-600";
+  const status = state === "termine" ? t("Journée terminée", "سالا النهار") : state === "avant" ? t("Pas encore pointé", "مازال ما سجلتي") : state === "sorti" ? t("En sortie", "خارج") : t("Présent", "حاضر");
   return (
-    <section className={`overflow-hidden rounded-3xl text-white shadow-card ${tone}`}>
-      <div className="flex items-center justify-between gap-3 px-5 pt-4">
-        <h2 className="text-lg font-bold">⏱️ Mon pointage</h2>
-        {last && <p className="text-sm font-semibold opacity-95">Dernier : {KIND_LABEL[last.kind]} à {toLocalTime(last.punched_at)}</p>}
+    <section aria-labelledby="mon-pointage" className="overflow-hidden rounded-3xl bg-paper shadow-card ring-1 ring-line">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
+        <h2 id="mon-pointage" className="flex items-center gap-2 text-lg font-bold"><span aria-hidden className="brass-rule" /> {t("Pointer", "سجّل الحضور")}</h2>
+        <p className="text-sm font-semibold text-ink-500">{status}{last ? <> · {kl(last.kind)} {t("à", "مع")} <span className="num">{toLocalTime(last.punched_at)}</span></> : null}</p>
       </div>
-      <div className="p-4 pt-3">
+      <div className="p-4">
         {state === "termine" ? (
-          <p className="rounded-2xl bg-white/20 px-4 py-4 text-center text-lg font-bold">✓ Pointage du jour terminé{first ? ` · ${toLocalTime(first.punched_at)} → ${toLocalTime(last!.punched_at)}` : ""}</p>
+          <p className="rounded-2xl bg-sage-50 px-4 py-4 text-center text-lg font-bold text-sage-700">✓ {t("Pointage du jour terminé", "سالا التسجيل ديال اليوم")}{first ? <> · <span className="num">{toLocalTime(first.punched_at)} → {toLocalTime(last!.punched_at)}</span></> : ""}</p>
         ) : (
-          <PunchButtons state={state} />
+          <PunchButtons state={state} lang={lang} />
         )}
-        {canUndo && <UndoPunch until={undoUntil} />}
-        {!last && <p className="mt-2 text-center text-sm opacity-90">Aucun pointage aujourd&apos;hui.</p>}
+        {canUndo && <UndoPunch until={undoUntil} lang={lang} />}
       </div>
     </section>
   );

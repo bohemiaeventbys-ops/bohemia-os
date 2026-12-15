@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getKioskToken } from "@/lib/kiosk";
 import { KioskApp, type KioskEmployee } from "./kiosk-app";
+import { getLang } from "@/lib/lang";
 
 export const metadata = { title: "Kiosque de pointage" };
 export const dynamic = "force-dynamic";
@@ -37,5 +38,5 @@ export default async function KioskPage() {
       </div>
     );
   }
-  return <KioskApp initialEmployees={employees} />;
+  return <KioskApp initialEmployees={employees} lang={await getLang()} />;
 }

@@ -13,7 +13,10 @@
   h1 { font-family: theme("fontFamily.display"); font-weight: 600; letter-spacing: -0.01em; font-optical-sizing: auto; }
   [lang="ar"] h1, h1[lang="ar"] { font-family: theme("fontFamily.sans"); }
   .font-display { font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1, "tnum" 1; }
-  ::selection { @apply bg-nude-200; }
+  ::selection { @apply bg-brand-100; }
+  /* Arabe : Noto Sans Arabic pour les lettres, chiffres latins de DM Sans (montants lisibles) */
+  [lang="ar"] body { line-height: 1.6; }
+  :focus-visible { outline: 3px solid theme("colors.brand.200"); outline-offset: 2px; }
   /* Au toucher : le bouton s'enfonce tout de suite (on sent le clic) */
   a, button, [role="button"], summary, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   a, button, [role="button"], summary { transition: transform 80ms ease, opacity 80ms ease, background-color 150ms ease; }
@@ -29,28 +32,32 @@
 
 @layer components {
   .field {
-    @apply block w-full rounded-xl border-2 border-mist-200 bg-mist-50 px-3.5 py-2.5 text-base sm:text-[15px] font-medium text-ink
-      placeholder:font-normal placeholder:text-ink-400 transition hover:border-mist-500/60 focus:border-plum-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-plum-100
-      file:me-3 file:rounded-lg file:border-0 file:bg-plum-100 file:px-3 file:py-1.5 file:font-bold file:text-plum-700;
+    @apply block w-full rounded-xl border border-line-strong bg-paper px-3.5 py-2.5 text-base sm:text-[15px] font-medium text-ink
+      placeholder:font-normal placeholder:text-ink-300 transition hover:border-ink-200 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-100
+      file:me-3 file:rounded-lg file:border-0 file:bg-sand-100 file:px-3 file:py-1.5 file:font-bold file:text-ink;
   }
-  .label { @apply mb-1.5 block text-sm font-bold text-plum-700; }
-  .card { @apply rounded-2xl border-2 border-line bg-paper shadow-card; }
+  .label { @apply mb-1.5 block text-sm font-bold text-ink-600; }
+  .card { @apply rounded-2xl border border-line bg-paper shadow-card; }
+  /* Montants et chiffres : toujours de gauche à droite, chiffres de même largeur, même en arabe */
+  .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+  /* Filet laiton : détail de marque */
+  .brass-rule { @apply h-0.5 w-10 rounded-full bg-brass; }
   .tile { @apply inline-flex shrink-0 items-center justify-center rounded-xl; }
   .table-base { @apply w-full text-sm; }
-  .table-base thead th { @apply border-b-2 border-plum-200 bg-plum-50 px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-plum-700; }
+  .table-base thead th { @apply border-b border-line bg-sand-50 px-4 py-3 text-start text-xs font-bold uppercase tracking-wide text-ink-500; }
   .table-base tbody td { @apply border-b border-line px-4 py-3.5 align-middle; }
   .table-base tbody tr:nth-child(even) { @apply bg-sand-50; }
   .table-base tbody tr:last-child td { @apply border-b-0; }
-  .table-base tbody tr { @apply transition-colors hover:bg-rose-50; }
+  .table-base tbody tr { @apply transition-colors hover:bg-brand-50; }
   /* Téléphone / tablette : un tableau trop large défile au doigt vers la droite (la page, elle, ne bouge pas). */
   @media (max-width: 1023px) {
     .table-base { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
     .table-base thead th { white-space: nowrap; }
     .table-base tbody td { min-width: 7rem; }
-    .card:has(> .table-base)::before, div:has(> .table-base):not(.card)::before { content: "👉 Glissez le tableau vers la gauche pour voir la suite"; display: block; padding: .5rem 1rem; font-size: .8rem; font-weight: 700; color: #3F459C; }
+    .card:has(> .table-base)::before, div:has(> .table-base):not(.card)::before { content: "👉 Glissez le tableau vers la gauche pour voir la suite"; display: block; padding: .5rem 1rem; font-size: .8rem; font-weight: 700; color: #57504A; }
     [dir="rtl"] .card:has(> .table-base)::before, [dir="rtl"] div:has(> .table-base):not(.card)::before { content: "👈 جر الجدول باش تشوف الباقي"; }
   }
-  .link { @apply font-semibold text-plum-700 underline-offset-4 hover:underline; }
+  .link { @apply font-semibold text-brand-700 underline-offset-4 hover:underline; }
 }
 
 /* Cartes repliées (FoldCard) : seul le titre reste visible */

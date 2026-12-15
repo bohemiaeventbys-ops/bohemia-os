@@ -3,9 +3,9 @@ import type { Tone } from "./labels";
 import { hasKey, t, type Lang } from "./i18n";
 import { COMPTA_PATHS, TEAM_PATHS } from "./hubs";
 
-const COMPTA: NavItem = { key: "comptabilite", label: "Comptabilité", href: "/comptabilite", icon: "receipt", tone: "ink", short: "Compta", match: COMPTA_PATHS };
+const COMPTA: NavItem = { key: "comptabilite", label: "Comptabilité et facturation", href: "/comptabilite", icon: "receipt", tone: "ink", short: "Compta", match: COMPTA_PATHS };
 const MAGASIN: NavItem = { key: "magasin", label: "Magasin", href: "/magasin", icon: "warehouse", tone: "ochre", short: "Magasin" };
-const TEAM: NavItem = { key: "equipe-pointage", label: "Équipe et pointage", href: "/equipe-pointage", icon: "clock", tone: "teal", short: "Équipe", match: TEAM_PATHS };
+const TEAM: NavItem = { key: "equipe-pointage", label: "Équipe", href: "/equipe-pointage", icon: "clock", tone: "teal", short: "Équipe", match: TEAM_PATHS };
 
 export interface NavItem {
   key: string;
@@ -16,7 +16,17 @@ export interface NavItem {
   tone?: Tone;
   short?: string; // libellé court pour la barre du téléphone
   match?: string[]; // autres pages qui allument cette entrée (rubriques)
+  group?: string; // titre du groupe dans le menu latéral (ordinateur)
 }
+
+/** Groupes du menu latéral (ordinateur) : chaque entrée existante rangée sous un nom simple. */
+const GROUP_OF: Record<string, "grp.quotidien" | "grp.evenements" | "grp.depot" | "grp.gestion"> = {
+  semaine: "grp.quotidien", calendrier: "grp.quotidien", taches: "grp.quotidien", "ma-journee": "grp.quotidien", demandes: "grp.quotidien", conges: "grp.quotidien", terrain: "grp.quotidien", vehicule: "grp.quotidien",
+  evenements: "grp.evenements", "commandes-site": "grp.evenements", clients: "grp.evenements",
+  stock: "grp.depot", magasin: "grp.depot", fournisseurs: "grp.depot", vehicules: "grp.depot", fichiers: "grp.depot",
+  comptabilite: "grp.gestion", "equipe-pointage": "grp.gestion", dashboard: "grp.gestion",
+};
+const GROUP_ORDER = ["grp.quotidien", "grp.gestion", "grp.evenements", "grp.depot"];
 
 export const UPCOMING: Record<string, { label: string; phase: number; icon: string; summary: string; features: string[] }> = {
   commissions: { label: "Commissions", phase: 6, icon: "award", summary: "Commissions de performance configurables, contrôlées par la direction.", features: ["Règles : type, montant, critères, période", "Statuts : en attente → payée", "Tableau mensuel", "Aucune pénalité automatique"] },
@@ -85,5 +95,7 @@ export function buildNav(s: Session, lang: Lang = "fr") {
     const short = `short.${i.key}`;
     return { ...i, label: hasKey(own) ? t(lang, own) : i.label, short: hasKey(short) ? t(lang, short) : i.short };
   };
-  return { main: main.map(tr), upcoming, bottom: bottom.map(tr) };
+  // Ordinateur (direction, responsables) : entrées rangées par groupe, le quotidien puis la gestion.
+  const grouped = s.simple ? main : GROUP_ORDER.flatMap((g) => main.filter((i) => (GROUP_OF[i.key] ?? "grp.quotidien") === g).map((i) => ({ ...i, group: t(lang, g as "grp.gestion") })));
+  return { main: grouped.map(tr), upcoming, bottom: bottom.map(tr) };
 }

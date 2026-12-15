@@ -8,10 +8,12 @@ export const isLang = (v: unknown): v is Lang => v === "fr" || v === "ar";
 export const dir = (l: Lang) => (l === "ar" ? "rtl" : "ltr");
 
 const FR = {
+  // Groupes du menu latéral
+  "grp.quotidien": "Au quotidien", "grp.evenements": "Événements et clients", "grp.depot": "Dépôt et logistique", "grp.gestion": "Gestion",
   // Menus
   "nav.terrain": "Terrain", "nav.semaine": "Cette semaine", "short.semaine": "Semaine", "nav.dashboard": "Tableau de bord", "nav.ma-journee": "Ma journée", "nav.calendrier": "Calendrier",
   "nav.evenements": "Événements", "nav.taches": "Tâches", "nav.mes-taches": "Mes tâches", "nav.equipe": "Équipe", "nav.pointage": "Pointage",
-  "nav.mon-pointage": "Mon pointage", "nav.clients": "Clients", "nav.devis": "Devis & factures", "nav.tva": "TVA", "nav.comptabilite": "Comptabilité", "nav.equipe-pointage": "Équipe et pointage", "short.comptabilite": "Compta", "short.equipe-pointage": "Équipe", "nav.stock": "Dépôt & Stock",
+  "nav.mon-pointage": "Mon pointage", "nav.clients": "Clients", "nav.devis": "Devis & factures", "nav.tva": "TVA", "nav.comptabilite": "Comptabilité et facturation", "nav.equipe-pointage": "Équipe", "short.comptabilite": "Compta", "short.equipe-pointage": "Équipe", "nav.stock": "Dépôt & Stock",
   "nav.achats": "Achats", "nav.fichiers": "Fichiers", "nav.fournisseurs": "Fournisseurs", "nav.conges": "Congés & absences", "nav.mes-conges": "Mes congés",
   "nav.notifications": "Notifications", "nav.profil": "Mon profil", "nav.commandes-site": "Commandes du site", "nav.figurines": "Figurines", "nav.parametres": "Paramètres", "nav.plus": "Plus",
   "short.dashboard": "Accueil", "short.ma-journee": "Ma journée", "short.calendrier": "Agenda", "short.evenements": "Événements", "short.taches": "Tâches",
@@ -54,9 +56,10 @@ const FR = {
 export type Key = keyof typeof FR;
 
 const AR: Record<Key, string> = {
+  "grp.quotidien": "كل نهار", "grp.evenements": "الحفلات والزبناء", "grp.depot": "المخزن والنقل", "grp.gestion": "التسيير",
   "nav.terrain": "الميدان", "nav.semaine": "هاد السيمانة", "short.semaine": "السيمانة", "nav.dashboard": "لوحة القيادة", "nav.ma-journee": "يومي", "nav.calendrier": "المواعيد",
   "nav.evenements": "الحفلات", "nav.taches": "المهام", "nav.mes-taches": "مهامي", "nav.equipe": "الفريق", "nav.pointage": "الحضور",
-  "nav.mon-pointage": "حضوري", "nav.clients": "الزبناء", "nav.devis": "العروض والفواتير", "nav.tva": "الضريبة TVA", "nav.comptabilite": "المحاسبة", "nav.equipe-pointage": "الفريق والحضور", "short.comptabilite": "المحاسبة", "short.equipe-pointage": "الفريق", "nav.stock": "المخزن",
+  "nav.mon-pointage": "حضوري", "nav.clients": "الزبناء", "nav.devis": "العروض والفواتير", "nav.tva": "الضريبة TVA", "nav.comptabilite": "المحاسبة والفواتير", "nav.equipe-pointage": "الفريق", "short.comptabilite": "المحاسبة", "short.equipe-pointage": "الفريق", "nav.stock": "المخزن",
   "nav.achats": "المشتريات", "nav.fichiers": "الملفات", "nav.fournisseurs": "المزودون", "nav.conges": "العطل والغياب", "nav.mes-conges": "عطلي",
   "nav.notifications": "التنبيهات", "nav.profil": "البروفايل ديالي", "nav.commandes-site": "طلبات الموقع", "nav.figurines": "الفيڭورينات", "nav.parametres": "الإعدادات", "nav.plus": "المزيد",
   "short.dashboard": "الرئيسية", "short.ma-journee": "يومي", "short.calendrier": "المواعيد", "short.evenements": "الحفلات", "short.taches": "المهام",

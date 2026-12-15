@@ -15,7 +15,7 @@ export function Stat({ label, value, hint, href, tone, icon }: {
       {icon && <span className={cn("tile h-11 w-11", toneTile[t])}>{icon}</span>}
       <div className="min-w-0">
         <p className="text-[13px] font-medium text-ink-500">{label}</p>
-        <p className="mt-1 font-display text-4xl font-semibold leading-none text-ink">{value}</p>
+        <p className="num mt-1 text-start font-display text-3xl font-semibold leading-none text-ink sm:text-4xl">{value}</p>
         {hint && <p className="mt-1.5 text-xs text-ink-400">{hint}</p>}
       </div>
     </div>

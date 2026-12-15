@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Bohemia",
     start_url: "/semaine",
     display: "standalone",
-    background_color: "#F7F4F3",
-    theme_color: "#2E4434",
+    background_color: "#F7F5F1",
+    theme_color: "#2C2825",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
