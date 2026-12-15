@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { PROOF_BUCKET } from "@/lib/clients";
 import { STOCK_BUCKET } from "@/lib/stock";
 import { FieldQueue, FieldReport, MarkButton } from "./field-send";
+import { TerrainDownloadButton } from "@/components/terrain/field-app";
 import { DepotList, type DepotGroup } from "./depot-list";
 
 export const metadata = { title: "Terrain" };
@@ -86,6 +87,7 @@ export default async function TerrainPage({ searchParams }: { searchParams: Prom
         ))}
       </nav>
       <FieldQueue lang={lang} />
+      <TerrainDownloadButton />
 
       {view === "chauffeur" && <Chauffeur lang={lang} events={events} />}
       {view === "depot" && <Depot lang={lang} events={events} canMove={canMove} />}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertCircle, AlertTriangle, Copy, Camera, CheckCircle2, PackageCheck, CalendarClock, Calculator, FileText, Hammer, Lock, PackagePlus, Pencil, Plus, Sparkles, Warehouse } from "lucide-react";
+import { AlertCircle, AlertTriangle, Copy, Truck, ShoppingCart, Camera, CheckCircle2, PackageCheck, CalendarClock, Calculator, FileText, Hammer, Lock, PackagePlus, Pencil, Plus, Sparkles, Warehouse } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge, toneBg } from "@/components/ui/badge";
 import { Empty } from "@/components/ui/empty";
@@ -16,6 +16,7 @@ import { DONE_STATUSES, EVENT_TYPE, type Tone } from "@/lib/labels";
 import { ACTIVITY, activityOf, loadFlows, phaseOf, type FlowState } from "@/lib/event-flow";
 import { cn } from "@/lib/cn";
 import { LegacyHash } from "./legacy-hash";
+import { PurchasesCard } from "./purchases-card";
 import { sortTasks } from "@/lib/tasks";
 import { eventCalc } from "@/lib/calc";
 import { PROOF_BUCKET } from "@/lib/clients";
@@ -35,6 +36,8 @@ import { TeamCard } from "./team-card";
 import { InstallCard } from "./install-card";
 import { RemoveLineButton } from "./remove-line";
 import { loadSheetLock } from "@/lib/sheet-lock";
+import { ClientFollowCard } from "./client-follow-card";
+import { ScanCard } from "./scan-card";
 import { eventStage } from "@/lib/event-stage";
 import { DesignUpload } from "./design-upload";
 import { DesignSections } from "./design-sections";
@@ -54,6 +57,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const canDesign = canEdit || s.can("design.manage");
   const canMove = canEdit || s.can("stock.move") || s.can("stock.manage");
   const showMoney = s.can("finance.view");
+  const canFollow = showMoney || s.can("quotes.make") || s.can("clients.manage") || canEdit;
 
   const [{ data: staff }, { data: taskData }, { data: lineData }, { data: proofData }, { data: inspData }, { data: missing }] = await Promise.all([
     supabase.from("employees").select("*").eq("status", "actif").order("first_name"),
@@ -85,6 +89,12 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const shown = new Set(groups.flatMap((g) => [g.main?.id, g.pending?.id]).filter(Boolean));
   const history = proofs.filter((p) => !shown.has(p.id)).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   const missingItems = new Set((missing ?? []).map((m) => m.item_id as string));
+  // Conflit de réservation : quantité manquante sur la période et dossiers concernés
+  const { data: confRows } = e.event_date && lines.length ? await supabase.rpc("stock_conflicts", { p_from: e.event_date, p_to: e.event_date }) : { data: [] };
+  const conf = new Map(((confRows ?? []) as { event_id: string; item_id: string; missing: number; others: string[] }[]).filter((r) => r.event_id === id).map((r) => [r.item_id, r]));
+  const confIds = [...new Set([...conf.values()].flatMap((r) => r.others))];
+  const { data: confEv } = confIds.length ? await supabase.from("events").select("id, name").in("id", confIds) : { data: [] };
+  const confName = new Map((confEv ?? []).map((x) => [x.id as string, x.name as string]));
   const { data: itemData } = lines.length ? await supabase.from("stock_items").select("*").in("id", lines.map((l) => l.item_id)) : { data: [] };
   const items = new Map(((itemData ?? []) as StockItem[]).map((i) => [i.id, i]));
   const [proofUrls, inspUrls, stockUrls] = await Promise.all([
@@ -95,7 +105,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const staffMap = new Map(people.map((p) => [p.id, p]));
   const validations = (p: Proof) => ({
     graphic: p.graphic_ok_at ? { at: p.graphic_ok_at, by: p.graphic_ok_by ? (staffMap.get(p.graphic_ok_by) ? fullName(staffMap.get(p.graphic_ok_by)!) : "Infographiste") : null } : null,
-    client: p.status === "valide" ? { at: p.decided_at, proofUrl: p.client_proof_path ? proofUrls.get(p.client_proof_path) ?? null : null } : null,
+    client: p.status === "valide" ? { at: p.decided_at, proofUrl: p.client_proof_path ? proofUrls.get(p.client_proof_path) ?? null : null, channel: (p as { validated_channel?: string | null }).validated_channel ?? null, version: p.version } : null,
   });
   const calc = showMoney ? await eventCalc(supabase, id, e.client_id ?? null) : null;
   const days = e.event_date ? diffDays(e.event_date, todayISO()) : -1;
@@ -238,6 +248,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
       {show("design") && (
         <div className="space-y-5">
+          {canFollow && <ClientFollowCard e={e} s={s} />}
           {fullyApproved && main && <p className="rounded-2xl bg-sage-50 px-4 py-3 text-[15px] font-bold text-sage-800 ring-1 ring-sage-200">✓ Version à suivre par l&apos;atelier : {main.title} v{main.version}{pending ? ` · la v${pending.version} n'est pas encore validée` : ""}</p>}
           <Card>
             <div id="design" className="scroll-mt-24" />
@@ -344,6 +355,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                         {specs && <p className="text-xs text-ink-500">{specs}</p>}
                         {asks.length > 0 && <p className="mt-0.5 text-sm text-ink-600">{asks.join(" · ")}</p>}
                         <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${st.cls}`}>{miss ? <AlertTriangle className="h-3.5 w-3.5" /> : l.status === "reserve" ? <CheckCircle2 className="h-3.5 w-3.5" /> : <PackageCheck className="h-3.5 w-3.5" />}{st.label}</span>
+                        {conf.get(l.item_id) && <p className="mt-1 text-xs font-bold text-clay-700">⚠ Conflit : il manque {conf.get(l.item_id)!.missing} · aussi réservé pour {conf.get(l.item_id)!.others.map((o) => confName.get(o) ?? "un autre dossier").join(", ")}</p>}
                         {short && canMove && <Link href={`/evenements/${id}/materiel/choisir?cat=${i?.category_id ?? ""}`} className="ms-2 text-xs font-semibold text-clay-700 underline">Choisir un autre modèle</Link>}
                       </div>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -362,6 +374,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               </div>
             )}
           </Card>
+          <ScanCard eventId={id} s={s} />
+          <PurchasesCard eventId={id} />
           <Card><CardHeader icon={<Hammer />} tone="sage" title={`Tâches (${done}/${tasks.length} terminées)`} />
             <div className="-mx-5">
               {(canEdit || s.can("tasks.create")) && (
@@ -383,6 +397,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
       {show("equipe") && (
         <div className="space-y-5">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Link href={`/evenements/${id}/chauffeur`} className={buttonClass("primary", "lg", "w-full justify-center")}><Truck className="h-5 w-5" /> Fiche chauffeur</Link>
+            <Link href={`/evenements/${id}/bon-livraison`} className={buttonClass("secondary", "lg", "w-full justify-center")}><FileText className="h-5 w-5" /> Bon de livraison</Link>
+          </div>
                     <TeamCard eventId={id} eventDate={e.event_date ?? todayISO()} canEdit={canEdit} people={people} />
           <Card><CardHeader icon={<CalendarClock />} tone="mist" title="Horaires et consignes d'accès" />
             <CardBody>
@@ -441,6 +459,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           <Card><CardHeader icon={<FileText />} tone="ink" title="Documents de l'événement" />
             <CardBody className="space-y-3">
               {e.event_date ? <PrintChoice eventId={id} /> : <p className="text-sm text-ink-400">Les documents (fiche technique, bon de livraison) s&apos;ouvrent quand la date est connue.</p>}
+              <Link href={`/evenements/${id}/bon-livraison`} className={buttonClass("secondary", "md", "w-full justify-center")}>Bon de livraison</Link>
+              <Link href={`/evenements/${id}/chauffeur`} className={buttonClass("secondary", "md", "w-full justify-center")}>Fiche chauffeur</Link>
               <Link href={`/evenements/${id}/fiches`} className={buttonClass("secondary", "md", "w-full justify-center")}>Fiches prestataires · WhatsApp</Link>
               {canMove && <Link href={`/evenements/${id}/magasin`} className={buttonClass("secondary", "md", "w-full justify-center")}>Fiche magasinier (grandes photos)</Link>}
             </CardBody>

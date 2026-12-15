@@ -208,12 +208,20 @@ export async function addAssignment(_: ActionResult, fd: FormData): Promise<Acti
   const supabase = await createClient();
   const { data: row, error } = await supabase.from("event_assignments").insert({
     event_id: eventId, employee_id: external ? null : who, external_name: external ? extName : null, external_phone: external ? str(fd, "external_phone") : null,
-    role, mission: str(fd, "mission"), start_at: start, end_at: end, is_lead: fd.get("is_lead") === "on",
+    role, mission: str(fd, "mission"), start_at: start, end_at: end, is_lead: fd.get("is_lead") === "on", vehicle_id: str(fd, "vehicle_id"),
   }).select("id").single();
   if (error) return fail(error);
   revalidatePath(`/evenements/${eventId}`);
   revalidatePath(`/evenements/${eventId}/fiche`);
   revalidatePath("/semaine");
+  // Véhicule déjà parti au même moment ?
+  const veh = str(fd, "vehicle_id");
+  if (veh && start) {
+    const { data: vo } = await supabase.from("event_assignments").select("events(name)").eq("vehicle_id", veh).neq("id", row.id)
+      .lt("start_at", end ?? new Date(new Date(start).getTime() + 3600000).toISOString()).gt("end_at", start).limit(1);
+    const v = (vo ?? [])[0] as unknown as { events: { name: string } | null } | undefined;
+    if (v) return { ok: `Ajouté. Attention : ce véhicule est déjà prévu au même moment (${v.events?.name ?? "autre mission"}).` };
+  }
   // Déjà prise ailleurs au même moment ?
   if (!external && start) {
     const { data: others } = await supabase.from("event_assignments").select("start_at, end_at, events(name)")

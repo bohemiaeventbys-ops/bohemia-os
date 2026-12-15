@@ -160,12 +160,14 @@ export function RubriqueTabs({ rubriques }: { rubriques: (NavItem & { children: 
   const sp = useSearchParams();
   const r = rubriques.find((x) => isActive(pathname, x.href.split("?")[0], x.match));
   if (!r || r.children.length < 2) return null;
+  // La page la plus précise gagne (ex. « Étiquettes » /stock/etiquettes plutôt que « Articles » /stock/…)
   const score = (c: SubItem) => {
     const [path, query] = c.href.split("?");
-    const onPath = pathname === path || (c.match ?? []).some((m) => (m.endsWith("/") ? pathname.startsWith(m) : pathname === m || pathname.startsWith(m + "/")));
-    if (!onPath) return -1;
-    if (!query) return 1;
-    return [...new URLSearchParams(query)].every(([k, v]) => sp.get(k) === v) ? 2 : -1;
+    if (query && ![...new URLSearchParams(query)].every(([k, v]) => sp.get(k) === v)) return -1;
+    const q = query ? 1000 : 0;
+    if (pathname === path) return q + 500 + path.length;
+    const m = (c.match ?? []).filter((x) => (x.endsWith("/") ? pathname.startsWith(x) : pathname === x || pathname.startsWith(x + "/"))).sort((a, b) => b.length - a.length)[0];
+    return m ? q + m.length : -1;
   };
   const best = Math.max(...r.children.map(score));
   return (

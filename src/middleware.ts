@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
-const PUBLIC_PATHS = ["/connexion", "/telecharger", "/installation", "/kiosque", "/validation", "/mot-de-passe-oublie", "/auth", "/api/commande-site"];
+const PUBLIC_PATHS = ["/connexion", "/telecharger", "/installation", "/kiosque", "/validation", "/suivi", "/newsletter", "/hors-ligne", "/sw-terrain.js", "/mot-de-passe-oublie", "/auth", "/api/commande-site"];
 const MOBILE_UA = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|webOS|BlackBerry/i;
 
 export async function middleware(request: NextRequest) {
@@ -59,6 +59,19 @@ export async function middleware(request: NextRequest) {
     url.pathname = "/connexion";
     url.search = pathname !== "/" ? `?suite=${encodeURIComponent(pathname)}` : "";
     return NextResponse.redirect(url);
+  }
+  // Double vérification : un compte qui l'a activée doit taper son code (application d'authentification)
+  // avant d'ouvrir quoi que ce soit, y compris les liens directs, PDF et exports.
+  // (lu dans la session déjà présente : pas d'appel réseau en plus ; rien à faire si la session est déjà au niveau 2)
+  if (user && !isPublic && (user as { aal?: string }).aal !== "aal2") {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+      if (pathname.startsWith("/api/")) return new NextResponse("Code de vérification requis", { status: 401 });
+      const url = request.nextUrl.clone();
+      url.pathname = "/connexion/verification";
+      url.search = `?suite=${encodeURIComponent(pathname + request.nextUrl.search)}`;
+      return NextResponse.redirect(url);
+    }
   }
   return response;
 }

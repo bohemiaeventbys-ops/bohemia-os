@@ -123,7 +123,7 @@ export function StockBasket({ eventId, items, cats, initialCat, onBasket }: {
                 <button type="button" aria-label="Plus" onClick={() => set(i.id, { qty: basket[i.id].qty + 1 })} className="grid h-10 w-10 place-items-center rounded-xl bg-white ring-1 ring-line"><Plus className="h-4 w-4" /></button>
               </span>
             )}
-            {on && basket[i.id].qty > i.avail && <span className="bg-clay-100 px-2 py-1 text-center text-[11px] font-bold text-clay-700">Plus que le disponible ({i.avail})</span>}
+            {on && basket[i.id].qty > i.avail && <span className="bg-clay-100 px-2 py-1 text-center text-xs font-bold text-clay-700" role="alert">Il manque {basket[i.id].qty - i.avail} (disponible : {i.avail}){i.others.length ? ` · déjà réservé pour ${i.others.join(", ")}` : ""}</span>}
             </div>
           );
         })}

@@ -6,13 +6,14 @@ import { Check, Loader2, Maximize2, Paperclip, Star, Trash2, X } from "lucide-re
 import { createClient } from "@/lib/supabase/client";
 import { rid, shrinkImage } from "@/lib/client/files";
 import { cn } from "@/lib/cn";
+import { CHANNEL_LABEL } from "@/lib/whatsapp";
 import { clientOk, graphicOk, removeDesign, removeInspiration, setCover } from "./design-actions";
 
 /** Les deux validations d'une version du design. */
 export function DesignValidations({ eventId, proofId, graphic, client, canEdit }: {
   eventId: string; proofId: string; canEdit: boolean;
   graphic: { at: string; by: string | null } | null;
-  client: { at: string | null; proofUrl: string | null } | null;
+  client: { at: string | null; proofUrl: string | null; channel?: string | null; version?: number } | null;
 }) {
   const [pending, start] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
@@ -22,7 +23,7 @@ export function DesignValidations({ eventId, proofId, graphic, client, canEdit }
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>) => start(async () => { setErr(null); const r = await fn(); if (r.ok) router.refresh(); else setErr(r.error ?? "Erreur"); });
   const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Africa/Casablanca" }) : "");
 
-  async function approveWith(f: File | null) {
+  async function approveWith(f: File | null, channel: "whatsapp" | "telephone" | "sur_place" = "whatsapp") {
     setErr(null);
     let path: string | null = null;
     try {
@@ -35,7 +36,7 @@ export function DesignValidations({ eventId, proofId, graphic, client, canEdit }
         if (error) throw new Error("Envoi impossible : vérifiez le réseau.");
       }
       setBusy(null);
-      run(() => clientOk(eventId, proofId, path));
+      run(() => clientOk(eventId, proofId, path, channel));
     } catch (e) { setBusy(null); setErr(e instanceof Error ? e.message : "Erreur"); }
     finally { if (file.current) file.current.value = ""; }
   }
@@ -58,18 +59,24 @@ export function DesignValidations({ eventId, proofId, graphic, client, canEdit }
       {client ? (
         <div className={cn(row, "bg-sage-100 text-sage-800")}>
           <Check className="h-5 w-5 shrink-0" />
-          <p className="flex-1"><b>Approuvé par la cliente</b><br />{day(client.at)}{client.proofUrl && <> · <a href={client.proofUrl} target="_blank" rel="noreferrer" className="underline">voir la preuve</a></>}</p>
+          <p className="flex-1"><b>Approuvé par la cliente</b>{client.version ? ` (v${client.version})` : ""}<br />{client.channel ? `${CHANNEL_LABEL[client.channel] ?? client.channel} · ` : ""}{day(client.at)}{client.proofUrl && <> · <a href={client.proofUrl} target="_blank" rel="noreferrer" className="underline">voir la preuve</a></>}</p>
           {canEdit && !client.proofUrl && (
-            <label className="cursor-pointer text-xs underline">Joindre la preuve<input type="file" className="sr-only" accept="image/*,application/pdf" onChange={(e) => approveWith(e.target.files?.[0] ?? null)} /></label>
+            <label className="cursor-pointer text-xs underline">Joindre la confirmation WhatsApp<input type="file" className="sr-only" accept="image/*,application/pdf" onChange={(e) => approveWith(e.target.files?.[0] ?? null)} /></label>
           )}
         </div>
       ) : canEdit ? (
         <div className="space-y-1">
-          <button type="button" disabled={pending || !!busy} onClick={() => approveWith(null)} className={cn(row, "w-full justify-center bg-olive-700 font-bold text-white")}>
-            {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />} {busy ?? "Approuvé par la cliente"}
-          </button>
+          {busy ? <p className={cn(row, "justify-center bg-olive-700 font-bold text-white")}><Loader2 className="h-5 w-5 animate-spin" /> {busy}</p> : (
+            <div className="grid grid-cols-3 gap-1.5">
+              {([["whatsapp", "WhatsApp"], ["telephone", "Téléphone"], ["sur_place", "Sur place"]] as const).map(([ch, lbl]) => (
+                <button key={ch} type="button" disabled={pending} onClick={() => approveWith(null, ch)} className="flex min-h-12 flex-col items-center justify-center rounded-xl bg-olive-700 px-1 py-1.5 text-xs font-bold leading-tight text-white">
+                  <Check className="h-4 w-4" /> Validé · {lbl}
+                </button>
+              ))}
+            </div>
+          )}
           <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-semibold text-olive-700 underline">
-            <Paperclip className="h-3.5 w-3.5" /> Approuvé, avec la preuve (capture, photo, PDF)
+            <Paperclip className="h-3.5 w-3.5" /> Validé sur WhatsApp, avec la capture
             <input ref={file} type="file" className="sr-only" accept="image/*,application/pdf" onChange={(e) => approveWith(e.target.files?.[0] ?? null)} />
           </label>
         </div>
