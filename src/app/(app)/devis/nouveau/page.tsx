@@ -18,7 +18,7 @@ export default async function NewQuote({ searchParams }: { searchParams: Promise
   await requirePerm(["finance.view", "quotes.make"]);
   const supabase = await createClient();
   const [{ data: ev }, { data: cl }, { data: fo }] = await Promise.all([
-    supabase.from("events").select("id, name, event_date, client_id").gte("event_date", addDays(todayISO(), -30)).neq("status", "annule").order("event_date").limit(100),
+    supabase.from("events").select("id, name, event_date, client_id").or(`event_date.gte.${addDays(todayISO(), -30)},event_date.is.null`).neq("status", "annule").order("event_date", { nullsFirst: true }).limit(150),
     supabase.from("clients").select("id, name").order("name"),
     supabase.from("formulas").select("*").eq("is_active", true).order("sort_order"),
   ]);
@@ -35,7 +35,7 @@ export default async function NewQuote({ searchParams }: { searchParams: Promise
       <Card><CardBody className="py-6">
         <ActionForm action={createQuote} className="space-y-4">
           <Field label="Pour quel événement ?">
-            <Select name="event_id" defaultValue={sp.evenement ?? ""}><option value="">Pas encore d&apos;événement (demande de prix)</option>{events.map((e) => <option key={e.id} value={e.id}>{formatDate(e.event_date)} · {e.name}</option>)}</Select>
+            <Select name="event_id" defaultValue={sp.evenement ?? ""}><option value="">Pas encore d&apos;événement (demande de prix)</option>{events.map((e) => <option key={e.id} value={e.id}>{e.event_date ? formatDate(e.event_date) : "Date à fixer"} · {e.name}</option>)}</Select>
           </Field>
           <Field label="Client (si pas d'événement)" hint={<Link className="link" href="/clients/nouveau?retour=/devis/nouveau">+ Nouveau client</Link>}>
             <Select name="client_id" defaultValue={sp.client ?? ""}><option value="">—</option>{(cl ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>

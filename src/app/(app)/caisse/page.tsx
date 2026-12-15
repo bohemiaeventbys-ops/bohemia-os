@@ -55,7 +55,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
       <p className="mb-4 hidden text-xl font-bold print:block">Caisse espèces · {title}</p>
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Solde début du mois" value={formatMAD(opening)} tone="bg-mist-100 text-mist-800" />
+        <Tile label="Solde début du mois" value={formatMAD(opening)} tone="bg-mist-100 text-mist-700" />
         <Tile label="Crédit (entrées)" value={formatMAD(inSum)} tone="bg-sage-100 text-sage-800" />
         <Tile label="Débit (sorties)" value={formatMAD(outSum)} tone="bg-rose-100 text-rose-800" />
         <Tile label="Solde fin du mois" value={formatMAD(opening + inSum - outSum)} tone="bg-teal-100 text-teal-800" />

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { NeedDate } from "@/components/events/need-date";
+import type { DatedEvent } from "@/lib/types";
 import { notFound } from "next/navigation";
 import { Check, ClipboardCheck, Lock, PackageCheck, PackagePlus, Send, Truck, Undo2 } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -29,7 +31,7 @@ type Late = { late_kind?: "apres_verrou" | "apres_chargement" | null; late_at?: 
 
 export const metadata = { title: "Matériel de l'événement" };
 
-function span(e: EventRow) {
+function span(e: DatedEvent) {
   return {
     from: e.delivery_at ? toLocalISODate(e.delivery_at) : addDays(e.event_date, -1),
     to: e.teardown_at ? toLocalISODate(e.teardown_at) : addDays(e.event_date, 1),
@@ -40,8 +42,9 @@ export default async function EventMaterial({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const s = await requireSession();
   const supabase = await createClient();
-  const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<EventRow>();
+  const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<DatedEvent>();
   if (!e) notFound();
+  if (!e.event_date) return <NeedDate id={id} />;
   const canMove = s.can("stock.manage") || s.can("stock.move") || s.can("events.manage");
   const lock = await loadSheetLock(supabase, id);
   const editable = canMove && (lock.state === "ouverte" || lock.canApprove);

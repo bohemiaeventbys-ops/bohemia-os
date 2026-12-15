@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { MobileNav, Sidebar } from "@/components/layout/sidebar";
+import { MobileNav, RubriqueTabs, Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { BackNav } from "@/components/layout/back-nav";
 import { TapProgress } from "@/components/layout/tap-progress";
@@ -40,7 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <MobileNav main={nav.main} bottom={nav.bottom} unread={count ?? 0} moreLabel={t(lang, "nav.plus")} closeLabel={t(lang, "c.close")} keepOrder={session.simple} />
       <div className="lg:ps-64 print:ps-0">
         <Topbar items={[...nav.main, ...nav.bottom]} lang={lang} employee={session.employee} unread={count ?? 0} photoUrl={session.employee.photo_path ? urls.get(session.employee.photo_path) ?? null : null} />
-        <main className="mx-auto max-w-[1400px] px-4 pb-28 pt-6 sm:px-8 lg:pb-10 lg:pt-8 print:p-0"><Suspense fallback={null}><BackNav label={t(lang, "c.back")} home="/semaine" homeLabel={t(lang, "c.home")} restartLabel={t(lang, "c.restart")} /></Suspense><InstallBanner />{children}</main>
+        <main className="mx-auto max-w-[1400px] px-4 pb-28 pt-6 sm:px-8 lg:pb-10 lg:pt-8 print:p-0"><Suspense fallback={null}><BackNav label={t(lang, "c.back")} home="/semaine" homeLabel={t(lang, "c.home")} restartLabel={t(lang, "c.restart")} /></Suspense><InstallBanner /><Suspense fallback={null}><RubriqueTabs rubriques={nav.rubriques} /></Suspense>{children}</main>
       </div>
     </div>
   );

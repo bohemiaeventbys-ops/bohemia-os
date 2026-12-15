@@ -15,7 +15,7 @@ import { signedUrls } from "@/lib/storage";
 import { addDays, formatDate, formatDayLong, formatDayShort, formatMinutes, hhmm, relativeTime, todayISO, toLocalTime } from "@/lib/dates";
 import { DAY_STATUS, EVENT_TYPE, PRIORITY, TASK_STATUS } from "@/lib/labels";
 import { isDone, isOverdue, sortTasks } from "@/lib/tasks";
-import type { AttendanceDay, EventRow, NotificationRow, Task } from "@/lib/types";
+import type { AttendanceDay, DatedEvent, NotificationRow, Task } from "@/lib/types";
 import { TaskItem } from "@/components/tasks/task-item";
 
 export const metadata = { title: "Ma journée" };
@@ -44,7 +44,7 @@ export default async function MaJournee({ searchParams }: { searchParams: Promis
   const evIds = Array.from(new Set([...(teamRows ?? []).map((r) => r.event_id as string), ...tasks.map((t) => t.event_id).filter((x): x is string => !!x)]));
   const { data: evData } = await supabase.from("events").select("*")
     .or(`manager_id.eq.${me.id}${evIds.length ? `,id.in.(${evIds.join(",")})` : ""}`).gte("event_date", today).lte("event_date", addDays(today, 21)).order("event_date");
-  const events = (evData ?? []) as EventRow[];
+  const events = (evData ?? []) as DatedEvent[];
   const evName = new Map(events.map((e) => [e.id, e.name]));
   const taskIds = tasks.map((t) => t.id);
   const { data: docs } = taskIds.length

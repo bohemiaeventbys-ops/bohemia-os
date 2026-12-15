@@ -13,7 +13,7 @@ import { addDays, addMonths, endOfMonth, formatDate, formatDayLong, formatDaySho
 import { fullName } from "@/lib/format";
 import { EVENT_STATUS, EVENT_TYPE, LEAVE_TYPE, TASK_STATUS, WEEKDAYS } from "@/lib/labels";
 import { cn } from "@/lib/cn";
-import type { EventRow, LeaveRequest, Task } from "@/lib/types";
+import type { DatedEvent, LeaveRequest, Task } from "@/lib/types";
 
 export const metadata = { title: "Calendrier" };
 
@@ -81,7 +81,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     show.has("agenda") ? supabase.from("agenda_entries").select("*").gte("day", from).lte("day", to).order("start_time", { nullsFirst: true }).limit(2000) : Promise.resolve({ data: [] }),
     show.has("logistique") ? supabase.from("print_orders").select("id, event_id, number, title, status, needed_by, events(name)").gte("needed_by", from).lte("needed_by", to).neq("status", "annule").limit(500) : Promise.resolve({ data: [] }),
   ]);
-  let events = (evData ?? []) as EventRow[];
+  let events = (evData ?? []) as DatedEvent[];
   if (sp.employe && teamRows) {
     const ids = new Set(teamRows.map((r) => r.event_id));
     events = events.filter((e) => ids.has(e.id) || e.manager_id === sp.employe);

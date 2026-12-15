@@ -4,7 +4,7 @@ export type TaskPriority = "basse" | "normale" | "haute" | "urgente";
 export type DayStatus = "a_l_heure" | "en_retard" | "sortie_autorisee" | "journee_terminee" | "absent" | "conge" | "maladie" | "recuperation";
 export type PunchKind = "arrivee" | "sortie" | "retour" | "depart";
 export type EventType = "mariage" | "anniversaire" | "baby_shower" | "bapteme" | "corporate" | "ramadan" | "stand" | "ohmybox" | "autre";
-export type EventStatus = "prospect" | "devis_envoye" | "confirme" | "en_preparation" | "pret" | "realise" | "cloture" | "annule";
+export type EventStatus = "prospect" | "devis_envoye" | "option" | "confirme" | "en_preparation" | "pret" | "realise" | "cloture" | "annule";
 
 export interface Department {
   id: string; name: string; code: string | null; description: string | null; scope: string[];
@@ -28,11 +28,12 @@ export interface Task {
 }
 export interface EventRow {
   id: string; name: string; event_type: EventType; status: EventStatus; client_name: string | null; client_phone: string | null; client_id?: string | null;
-  event_date: string; address: string | null; delivery_at: string | null; setup_at: string | null; start_at: string | null;
+  event_date: string | null; address: string | null; delivery_at: string | null; setup_at: string | null; start_at: string | null;
   end_at: string | null; teardown_at: string | null; retour_meme_soir?: boolean | null; manager_id: string | null; notes: string | null;
   created_by: string | null; created_at: string;
   load_at?: string | null; extras_notes?: string | null; access_notes?: string | null; site_contact_name?: string | null; site_contact_phone?: string | null;
   delivered_at?: string | null; invoice_handed_at?: string | null; guests?: number | null; formula_id?: string | null; kids?: number | null; child_name?: string | null; child_age?: string | null; theme?: string | null;
+  activity?: "events" | "birthdays"; city?: string | null; brief?: string | null; duplicated_from?: string | null;
 }
 export interface AttendanceDay {
   employee_id: string; work_date: string; scheduled_start: string | null; scheduled_end: string | null; first_in: string | null;
@@ -55,3 +56,5 @@ export type EventFinance = {
   event_id: string; budget_mad: number | null; quote_mad: number | null; paid_mad: number | null;
   payment_status: "non_paye" | "acompte" | "paye"; notes: string | null; updated_at: string;
 };
+/** Événement dont la date est connue (les listes par période ne renvoient que ceux-là ; un brouillon peut ne pas en avoir). */
+export type DatedEvent = EventRow & { event_date: string };

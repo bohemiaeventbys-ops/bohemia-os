@@ -44,11 +44,16 @@ export function EventFields({ e, employees, clients = [], clientId, lang = "fr",
         <Field label={L("Adresse du client", "عنوان الزبون")}><Input name="client_address" placeholder={L("Domicile du client (pas le lieu de l'événement)", "")} /></Field>
         <Field label={L("Statut", "الحالة")}><Select name="status" defaultValue={e?.status ?? "confirme"}>{Object.entries(EVENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select></Field>
         <Field label={L("🎨 Thème", "🎨 الموضوع")}><Input name="theme" defaultValue={e?.theme ?? ""} placeholder={L("Ex. Princesse, Stitch, Bohème, Champêtre…", "")} /></Field>
-        <Field label={L("Date", "التاريخ")}><Input type="date" name="event_date" defaultValue={e?.event_date} required /></Field>
+        <Field label={L("Date", "التاريخ")}><Input type="date" name="event_date" defaultValue={e?.event_date ?? ""} /></Field>
         <Field label={L("Nombre de personnes", "عدد الأشخاص")}><Input type="number" name="guests" min={0} inputMode="numeric" defaultValue={e?.guests ?? ""} placeholder="Ex. 150" /></Field>
-        <Field label={L("Adresse / lieu", "العنوان / المكان")}><Input name="address" defaultValue={e?.address ?? ""} /></Field>
+        <Field label={L("Adresse / lieu", "العنوان / المكان")}><Input name="address" defaultValue={e?.address ?? ""} placeholder={L("Salle, villa, hôtel… et adresse", "")} /></Field>
+        <Field label={L("Ville", "المدينة")}><Input name="city" defaultValue={e?.city ?? ""} placeholder="Casablanca" /></Field>
+        <Field label={L("Activité", "النشاط")}><Select name="activity" defaultValue={e?.activity ?? (e?.event_type === "anniversaire" ? "birthdays" : "events")}><option value="events">Bohemia Events</option><option value="birthdays">Bohemia Birthdays</option></Select></Field>
         <Field label={L("Responsable", "المسؤول")}><Select name="manager_id" defaultValue={e?.manager_id ?? ""}><option value="">—</option>{employees.map((x) => <option key={x.id} value={x.id}>{fullName(x)}</option>)}</Select></Field>
       </section>
+      <Field label={L("Brief", "الملخص")} hint={L("Ce que veut le client : ambiance, couleurs, déroulé, invités importants, contraintes du lieu.", "")}>
+        <Textarea name="brief" rows={4} defaultValue={e?.brief ?? ""} placeholder={e?.event_type === "corporate" ? L("Ex. Soirée de fin d'année, 200 invités, logo de l'entreprise sur le photobooth, accès par le parking B.", "") : e?.event_type === "mariage" ? L("Ex. Henné vendredi, mariage samedi, couleurs blanc et or, entrée des mariés à 22 h.", "") : L("Ex. Thème Stitch, goûter à 16 h, 20 enfants, gâteau 2 étages.", "")} />
+      </Field>
       <section className="enfant-bloc hidden gap-4 rounded-2xl border border-plum-200 bg-plum-50/60 p-4 md:grid-cols-2">
         <Field label={L("Prénom de l'enfant", "سمية الطفل")}><Input name="child_name" defaultValue={e?.child_name ?? ""} placeholder="Ex. Lina" /></Field>
         <Field label={L("Âge", "العمر")}><Input name="child_age" inputMode="numeric" defaultValue={e?.child_age ?? ""} placeholder="Ex. 5" /></Field>
@@ -83,7 +88,7 @@ export function EventFields({ e, employees, clients = [], clientId, lang = "fr",
             <div key={k} className="rounded-xl border border-line bg-sand-50 p-3">
               <p className="mb-2 text-xs font-medium text-ink-500">{label}</p>
               <label className="block text-[11px] text-ink-500">{L("Jour (vide = jour de l'événement)", "النهار (خاوي = نهار الحفل)")}
-                <Input type="date" name={`${k}_date`} defaultValue={d(v, e?.event_date)} className="mb-2 mt-0.5 h-10 py-1 text-sm" />
+                <Input type="date" name={`${k}_date`} defaultValue={d(v, e?.event_date ?? undefined)} className="mb-2 mt-0.5 h-10 py-1 text-sm" />
               </label>
               <label className="block text-[11px] text-ink-500">{L("Heure", "الساعة")}
                 <Input type="time" name={k} defaultValue={t(v)} className="mt-0.5 h-10 py-1 text-sm" />
