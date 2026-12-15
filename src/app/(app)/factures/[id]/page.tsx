@@ -82,6 +82,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         </Card>
       )}
 
+      {event && <p className="mx-auto max-w-4xl print:hidden"><Link className="link font-semibold" href={`/evenements/${event.id}?section=paiements`}>Événement : {event.name}{event.event_date ? ` · ${formatDate(event.event_date)}` : ""}</Link></p>}
       <DocShell>
         <DocHeader company={company} kind={INVOICE_KIND[i.kind]} number={i.number} date={i.issue_date}
           extra={<>{method && <p className="text-sm font-semibold text-ink-600">Mode de règlement : {method}</p>}{quote && <p className="text-xs text-ink-400">Selon devis {quote.number}</p>}{i.due_date && <p className="text-xs text-ink-400">À régler avant le {formatDate(i.due_date)}</p>}</>} />

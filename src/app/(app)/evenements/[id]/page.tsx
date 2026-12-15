@@ -30,6 +30,7 @@ import { ExtrasCard } from "./extras-card";
 import { PrintCard } from "./impression/print-card";
 import { EventAlerts } from "./event-alerts";
 import { FormulaBox } from "./formula-box";
+import { FinanceDocsCard } from "./finance-docs-card";
 import { ClientDocsCard } from "./client-docs-card";
 import { MaterialsCard } from "./materials-card";
 import { TeamCard } from "./team-card";
@@ -423,6 +424,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       {show("paiements") && (
         <div className="grid gap-5 lg:grid-cols-2">
           <ClientDocsCard eventId={id} clientId={e.client_id ?? null} s={s} />
+          {s.can("finance.view") && <FinanceDocsCard eventId={id} />}
           {calc && (
             <Card className="scroll-mt-24 border-ochre-200" id="calcul">
               <CardHeader icon={<Calculator />} tone="ochre" title={<span className="flex items-center gap-2">Calcul <Lock className="h-4 w-4 text-ochre-700" /></span>}

@@ -27,10 +27,12 @@ export default async function PurchaseInvoicePage({ params }: { params: Promise<
   const fin = s.can("finance.view");
   const lang = await getLang();
   const t = L(lang);
-  const [{ data: sup }, { data: lines }, alloc] = await Promise.all([
+  const evId = (e as { event_id?: string | null }).event_id ?? null;
+  const [{ data: sup }, { data: lines }, alloc, { data: ev }] = await Promise.all([
     e.supplier_id ? supabase.from("suppliers").select("id, name").eq("id", e.supplier_id).maybeSingle() : Promise.resolve({ data: null }),
     fin ? supabase.from("bank_lines").select("id, op_date, label, debit, account").eq("expense_id", id).order("op_date") : Promise.resolve({ data: [] }),
     fin ? supabase.from("bank_allocations").select("id, amount, bank_line_id, bank_lines(op_date, label, account)").eq("expense_id", id) : Promise.resolve({ data: [], error: null }),
+    evId ? supabase.from("events").select("id, name, event_date").eq("id", evId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const urls = await signedUrls(supabase, "purchase-files", [e.invoice_path]);
   const url = e.invoice_path ? urls.get(e.invoice_path) ?? null : null;
@@ -62,6 +64,7 @@ export default async function PurchaseInvoicePage({ params }: { params: Promise<
           {e.supplier_id ? <Link href={`/fournisseurs/${e.supplier_id}`} className="hover:underline">{name}</Link> : name}
         </h1>
         <div className="mt-2 flex flex-wrap items-center gap-2"><Badge tone={st.tone}>{st.label}</Badge>{!e.invoice_path && <Badge tone="clay">{t("Document manquant", "الوثيقة ناقصة")}</Badge>}</div>
+        {ev && <Link href={`/evenements/${ev.id}?section=paiements`} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-700 underline">{t("Événement", "الحفلة")} : {ev.name as string}{ev.event_date ? ` · ${formatDate(ev.event_date as string)}` : ""}</Link>}
         {/* Le reste à payer, en grand */}
         <div className="mt-5 rounded-2xl bg-sand-50 p-4 ring-1 ring-line">
           <p className="text-sm font-semibold text-ink-500">{t("Reste à payer", "الباقي للخلاص")}</p>

@@ -10,7 +10,7 @@ export function ContactButtons({ s, size = "md" }: { s: Pick<Supplier, "phone" |
   return (
     <div className="flex gap-2">
       {tel && <a href={tel} className={buttonClass("secondary", size)}><Phone className="h-4 w-4" /> Appeler</a>}
-      {wa && <a href={wa} target="_blank" rel="noreferrer" className={buttonClass("success", size)}><MessageCircle className="h-4 w-4" /> WhatsApp</a>}
+      {wa && <a href={wa} target="_blank" rel="noreferrer" className={buttonClass("success", size)}><MessageCircle className="h-4 w-4" /> Ouvrir WhatsApp</a>}
     </div>
   );
 }
