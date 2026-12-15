@@ -35,6 +35,8 @@ import { TeamCard } from "./team-card";
 import { InstallCard } from "./install-card";
 import { RemoveLineButton } from "./remove-line";
 import { loadSheetLock } from "@/lib/sheet-lock";
+import { ClientFollowCard } from "./client-follow-card";
+import { ScanCard } from "./scan-card";
 import { eventStage } from "@/lib/event-stage";
 import { DesignUpload } from "./design-upload";
 import { DesignSections } from "./design-sections";
@@ -54,6 +56,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const canDesign = canEdit || s.can("design.manage");
   const canMove = canEdit || s.can("stock.move") || s.can("stock.manage");
   const showMoney = s.can("finance.view");
+  const canFollow = showMoney || s.can("quotes.make") || s.can("clients.manage") || canEdit;
 
   const [{ data: staff }, { data: taskData }, { data: lineData }, { data: proofData }, { data: inspData }, { data: missing }] = await Promise.all([
     supabase.from("employees").select("*").eq("status", "actif").order("first_name"),
@@ -95,7 +98,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const staffMap = new Map(people.map((p) => [p.id, p]));
   const validations = (p: Proof) => ({
     graphic: p.graphic_ok_at ? { at: p.graphic_ok_at, by: p.graphic_ok_by ? (staffMap.get(p.graphic_ok_by) ? fullName(staffMap.get(p.graphic_ok_by)!) : "Infographiste") : null } : null,
-    client: p.status === "valide" ? { at: p.decided_at, proofUrl: p.client_proof_path ? proofUrls.get(p.client_proof_path) ?? null : null } : null,
+    client: p.status === "valide" ? { at: p.decided_at, proofUrl: p.client_proof_path ? proofUrls.get(p.client_proof_path) ?? null : null, channel: (p as { validated_channel?: string | null }).validated_channel ?? null, version: p.version } : null,
   });
   const calc = showMoney ? await eventCalc(supabase, id, e.client_id ?? null) : null;
   const days = e.event_date ? diffDays(e.event_date, todayISO()) : -1;
@@ -238,6 +241,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
       {show("design") && (
         <div className="space-y-5">
+          {canFollow && <ClientFollowCard e={e} s={s} />}
           {fullyApproved && main && <p className="rounded-2xl bg-sage-50 px-4 py-3 text-[15px] font-bold text-sage-800 ring-1 ring-sage-200">✓ Version à suivre par l&apos;atelier : {main.title} v{main.version}{pending ? ` · la v${pending.version} n'est pas encore validée` : ""}</p>}
           <Card>
             <div id="design" className="scroll-mt-24" />
@@ -362,6 +366,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               </div>
             )}
           </Card>
+          <ScanCard eventId={id} s={s} />
           <Card><CardHeader icon={<Hammer />} tone="sage" title={`Tâches (${done}/${tasks.length} terminées)`} />
             <div className="-mx-5">
               {(canEdit || s.can("tasks.create")) && (

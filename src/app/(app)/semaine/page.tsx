@@ -17,6 +17,7 @@ import { signedUrls } from "@/lib/storage";
 import { eventStage, stageInfo } from "@/lib/event-stage";
 import { MyPunch } from "./my-punch";
 import { ToAct } from "./to-act";
+import { RemindersCard } from "@/components/reminders-card";
 
 type Agenda = { id: string; day: string; start_time: string | null; end_time: string | null; kind: AgendaKind; title: string; details: string | null; phone: string | null; place?: string | null; created_by: string | null };
 
@@ -144,6 +145,7 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
     <div className="mx-auto max-w-5xl space-y-4">
       {sp.acces === "refuse" && <p className="rounded-xl bg-clay-50 px-4 py-2.5 text-sm text-clay-700">Cette page n&apos;est pas accessible avec votre profil.</p>}
       {!s.can("finance.view") && <MyPunch s={s} />}
+      <RemindersCard s={s} hideEmpty />
       <div className="relative overflow-hidden rounded-3xl bg-charcoal px-5 py-5 text-ivory shadow-pop sm:px-8">
         <span aria-hidden className="absolute -end-12 -top-16 h-40 w-40 rounded-full border-[10px] border-brass/30" />
         <h1 className="relative text-3xl font-bold tracking-tight text-ivory sm:text-4xl">{hello} {s.employee.first_name} 👋</h1>

@@ -51,11 +51,14 @@ export function buildRubriques(s: Session): (NavItem & { children: SubItem[]; ar
     ] });
 
   if (s.can("clients.manage") || s.can("events.manage") || fin || s.can("quotes.make"))
-    R.push({ key: "clients", label: "Clients", ar: "الزبناء", href: "/clients", icon: "contact", tone: "rose", short: "Clients", match: ["/appels"], children: [] });
+    R.push({ key: "clients", label: "Clients", ar: "الزبناء", href: "/clients", icon: "contact", tone: "rose", short: "Clients", match: ["/appels", "/newsletters"],
+      children: [sub("Clients", "الزبناء", "/clients", ["/clients/"]), sub("Appels et rappels", "المكالمات", "/appels", ["/appels/"]),
+        ...(fin || s.can("newsletter.edit") || s.can("newsletter.approve") ? [sub("Newsletters", "النشرات", "/newsletters", ["/newsletters/"])] : [])] });
 
   R.push({ key: "stock", label: "Stock", ar: "المخزن", href: stockAccess ? "/stock" : "/stock", icon: "warehouse", tone: "ochre", short: "Stock", match: ["/magasin", "/fournisseurs", "/figurines"],
     children: [
       sub("Articles", "السلعة", "/stock", ["/stock/"]),
+      ...(s.can("stock.move") || s.can("stock.manage") ? [sub("Étiquettes", "الملصقات", "/stock/etiquettes")] : []),
       ...(s.can("stock.move") || s.can("stock.manage") || !s.simple ? [sub("Magasin", "المخزن", "/magasin")] : []),
       ...(!s.simple || s.can("suppliers.manage") || s.can("purchases.manage") ? [sub("Fournisseurs", "الموردين", "/fournisseurs")] : []),
     ] });

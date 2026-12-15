@@ -15,7 +15,9 @@ export const COMPTA_TILES: HubTile[] = [
   { key: "caisse", label: "Caisse", hint: "Espèces et bons", href: "/caisse", emoji: "💵", tone: "teal", show: fin },
   { key: "banque", label: "Banque", hint: "Relevés bancaires et espèces", href: "/banque", emoji: "🏦", tone: "mist", show: fin },
   { key: "rapprochement", label: "Rapprochement bancaire", hint: "Relier les opérations aux factures", href: "/banque/rapprochement", emoji: "🔗", tone: "mist", show: fin },
-  { key: "achats", label: "Dépenses et justificatifs", hint: "Demandes d'achat, tickets, factures", href: "/achats", emoji: "🧾", tone: "teal", show: () => true },
+  { key: "depenses", label: "Dépenses et justificatifs", hint: "Mes achats, tickets en photo", href: "/depenses", emoji: "🧾", tone: "teal", show: () => true },
+  { key: "factures-a-reclamer", label: "Factures fournisseurs à réclamer", hint: "À demander puis « Facture reçue »", href: "/depenses?vue=factures", emoji: "📮", tone: "clay", show: () => true },
+  { key: "achats", label: "Demandes d'achat", hint: "Demander, valider, commander, recevoir", href: "/achats", emoji: "🛒", tone: "plum", show: () => true },
   { key: "virements-recus", label: "Virements reçus à facturer", hint: "Préparer les factures de vente, TVA", href: "/virements-recus", emoji: "📥", tone: "sage", show: fin },
   { key: "factures-achat", label: "Factures d'achat", hint: "Tableau, filtres, total par fournisseur", href: "/factures-achat", emoji: "📒", tone: "plum", show: (s) => fin(s) || s.can("invoices.missing") },
   { key: "factures-vente", label: "Factures de vente", hint: "Factures clients", href: "/devis?vue=factures", emoji: "🧾", tone: "plum", show: (s) => !fin(s) && s.can("invoices.missing") },
@@ -34,5 +36,5 @@ export const TEAM_TILES: HubTile[] = [
 ];
 
 /** Pages rangées dans chaque rubrique (pour allumer la bonne entrée du menu). */
-export const COMPTA_PATHS = ["/comptabilite", "/devis", "/factures", "/ventes-anniversaires", "/caisse", "/banque", "/achats", "/factures-achat", "/factures-manquantes", "/virements-recus", "/tva", "/formules", "/contrats"];
+export const COMPTA_PATHS = ["/comptabilite", "/devis", "/factures", "/ventes-anniversaires", "/caisse", "/banque", "/achats", "/depenses", "/factures-achat", "/factures-manquantes", "/virements-recus", "/tva", "/formules", "/contrats"];
 export const TEAM_PATHS = ["/equipe-pointage", "/equipe", "/pointage", "/paie"];
