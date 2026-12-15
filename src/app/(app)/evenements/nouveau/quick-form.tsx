@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Cake, Check, PartyPopper, Search, UserPlus, X } from "lucide-react";
+import { Cake, Check, Handshake, PartyPopper, Search, UserPlus, X } from "lucide-react";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Field, Input, Select } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
@@ -13,6 +13,7 @@ type Person = { id: string; name: string };
 const TYPES = {
   events: [["mariage", "Mariage"], ["corporate", "Corporate"], ["baby_shower", "Baby shower"], ["bapteme", "Baptême"], ["ramadan", "Ramadan"], ["stand", "Stand"], ["ohmybox", "OHMYBOX"], ["autre", "Autre"]],
   birthdays: [["anniversaire", "Anniversaire"], ["baby_shower", "Baby shower"], ["bapteme", "Baptême"], ["autre", "Autre"]],
+  collab: [["autre", "Collaboration influenceuse"]],
 } as const;
 const norm = (v: string | null | undefined) => (v ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const digits = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
@@ -20,7 +21,7 @@ const digits = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
 /** Création rapide : ce qu'on sait pendant l'appel, le reste se complète sur la fiche. */
 export function QuickEventForm({ clients, people, me, presetClient, ar }: { clients: ClientLite[]; people: Person[]; me: string | null; presetClient?: string; ar: boolean }) {
   const L = (fr: string, a: string) => (ar ? a : fr);
-  const [activity, setActivity] = useState<"events" | "birthdays">("birthdays");
+  const [activity, setActivity] = useState<"events" | "birthdays" | "collab">("birthdays");
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<ClientLite | null>(() => clients.find((c) => c.id === presetClient) ?? null);
   const [isNew, setIsNew] = useState(false);
@@ -34,7 +35,8 @@ export function QuickEventForm({ clients, people, me, presetClient, ar }: { clie
     return clients.filter((c) => (d.length >= 3 && [c.phone, c.whatsapp].some((p) => digits(p).includes(d))) || norm(c.name).includes(t)).slice(0, 8);
   }, [q, clients]);
 
-  const chooseActivity = (a: "events" | "birthdays") => { setActivity(a); setType(a === "birthdays" ? "anniversaire" : "mariage"); };
+  const chooseActivity = (a: "events" | "birthdays" | "collab") => { setActivity(a); setType(a === "birthdays" ? "anniversaire" : a === "collab" ? "autre" : "mariage"); };
+  const collab = activity === "collab";
 
   return (
     <ActionForm action={createDraftEvent} className="space-y-6">
@@ -42,8 +44,8 @@ export function QuickEventForm({ clients, people, me, presetClient, ar }: { clie
       {/* 1. Activité */}
       <fieldset>
         <legend className="mb-2 text-sm font-semibold text-ink-600">{L("Activité", "النشاط")}</legend>
-        <div className="grid grid-cols-2 gap-3">
-          {([["birthdays", "Bohemia Birthdays", Cake], ["events", "Bohemia Events", PartyPopper]] as const).map(([k, label, Icon]) => (
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          {([["birthdays", "Bohemia Birthdays", Cake], ["events", "Bohemia Events", PartyPopper], ["collab", "Collaboration", Handshake]] as const).map(([k, label, Icon]) => (
             <button key={k} type="button" onClick={() => chooseActivity(k)} aria-pressed={activity === k}
               className={cn("flex min-h-16 items-center justify-center gap-2 rounded-2xl border-2 px-3 text-base font-bold transition",
                 activity === k ? "border-charcoal bg-charcoal text-white" : "border-line bg-paper text-ink hover:border-ink-300")}>
@@ -55,7 +57,7 @@ export function QuickEventForm({ clients, people, me, presetClient, ar }: { clie
 
       {/* 2. Client */}
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-semibold text-ink-600">{L("Client", "الزبون")}</legend>
+        <legend className="mb-2 text-sm font-semibold text-ink-600">{collab ? L("Influenceuse", "المؤثرة") : L("Client", "الزبون")}</legend>
         {picked ? (
           <div className="flex items-center gap-3 rounded-2xl bg-sage-50 p-3 ring-1 ring-sage-200">
             <Check className="h-5 w-5 text-sage-700" aria-hidden />
@@ -95,12 +97,12 @@ export function QuickEventForm({ clients, people, me, presetClient, ar }: { clie
 
       {/* 3. Ce qu'on sait déjà */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={L("Type d'événement", "نوع الحفل")}>
+        {collab ? <Field label="Instagram"><Input name="instagram" placeholder="@compte" /></Field> : <Field label={L("Type d'événement", "نوع الحفل")}>
           <Select name="event_type" value={type} onChange={(e) => setType(e.target.value)}>
             {TYPES[activity].map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
-        </Field>
-        {type === "anniversaire"
+        </Field>}
+        {collab ? <Field label={L("Nom de la collab (facultatif)", "سمية التعاون")}><Input name="name" placeholder="Ex. Collab Ramadan @compte" /></Field> : type === "anniversaire"
           ? <Field label={L("Prénom de l'enfant (si connu)", "سمية الدري")}><Input name="child_name" placeholder="Ex. Lina" /></Field>
           : <Field label={L("Nom de l'événement (facultatif)", "سمية الحفل")}><Input name="name" placeholder={L("Ex. Mariage Salma et Karim", "")} /></Field>}
         <Field label={L("Date (si connue)", "التاريخ")}><Input type="date" name="event_date" /></Field>
@@ -128,7 +130,7 @@ export function QuickEventForm({ clients, people, me, presetClient, ar }: { clie
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
         <SubmitButton size="lg" className="w-full sm:w-auto">{L("Enregistrer en brouillon", "سجل كمسودة")}</SubmitButton>
-        <p className="text-sm text-ink-500">{L("Lieu, horaires, brief, design et devis se complètent ensuite sur la fiche.", "الباقي كيتكمل فالبطاقة.")}</p>
+        <p className="text-sm text-ink-500">{collab ? L("Paiement, contrat et photos se complètent ensuite sur la fiche.", "الخلاص والعقد والتصاور من بعد.") : L("Lieu, horaires, brief, design et devis se complètent ensuite sur la fiche.", "الباقي كيتكمل فالبطاقة.")}</p>
       </div>
     </ActionForm>
   );

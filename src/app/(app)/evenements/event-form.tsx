@@ -48,7 +48,7 @@ export function EventFields({ e, employees, clients = [], clientId, lang = "fr",
         <Field label={L("Nombre de personnes", "عدد الأشخاص")}><Input type="number" name="guests" min={0} inputMode="numeric" defaultValue={e?.guests ?? ""} placeholder="Ex. 150" /></Field>
         <Field label={L("Adresse / lieu", "العنوان / المكان")}><Input name="address" defaultValue={e?.address ?? ""} placeholder={L("Salle, villa, hôtel… et adresse", "")} /></Field>
         <Field label={L("Ville", "المدينة")}><Input name="city" defaultValue={e?.city ?? ""} placeholder="Casablanca" /></Field>
-        <Field label={L("Activité", "النشاط")}><Select name="activity" defaultValue={e?.activity ?? (e?.event_type === "anniversaire" ? "birthdays" : "events")}><option value="events">Bohemia Events</option><option value="birthdays">Bohemia Birthdays</option></Select></Field>
+        <Field label={L("Activité", "النشاط")}><Select name="activity" defaultValue={e?.activity ?? (e?.event_type === "anniversaire" ? "birthdays" : "events")}><option value="events">Bohemia Events</option><option value="birthdays">Bohemia Birthdays</option><option value="collab">Collaboration</option></Select></Field>
         <Field label={L("Responsable", "المسؤول")}><Select name="manager_id" defaultValue={e?.manager_id ?? ""}><option value="">—</option>{employees.map((x) => <option key={x.id} value={x.id}>{fullName(x)}</option>)}</Select></Field>
       </section>
       <Field label={L("Brief", "الملخص")} hint={L("Ce que veut le client : ambiance, couleurs, déroulé, invités importants, contraintes du lieu.", "")}>

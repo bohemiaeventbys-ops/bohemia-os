@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addDays, toLocalISODate, toLocalTime, todayISO } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { getLang } from "@/lib/lang";
-import { activityOf, phaseOf } from "@/lib/event-flow";
+import { ACTIVITY, activityOf, phaseOf } from "@/lib/event-flow";
 import type { DatedEvent } from "@/lib/types";
 
 type Mark = { ev: DatedEvent; kind: "montage" | "debut" | "demontage"; at: string | null };
@@ -23,7 +23,7 @@ export async function WeekPlanning({ monday, session: s, activity }: { monday: s
   const supabase = await createClient();
   const sunday = addDays(monday, 6);
   let q = supabase.from("events").select("*").gte("event_date", addDays(monday, -4)).lte("event_date", addDays(sunday, 4)).neq("status", "annule").order("event_date");
-  if (activity === "events" || activity === "birthdays") q = q.eq("activity", activity);
+  if (activity === "events" || activity === "birthdays" || activity === "collab") q = q.eq("activity", activity);
   const [{ data: evData }, { data: conflictRows }] = await Promise.all([q, supabase.rpc("stock_conflicts", { p_from: addDays(monday, -4), p_to: addDays(sunday, 4) })]);
   const events = (evData ?? []) as DatedEvent[];
   const byId = new Map(events.map((e) => [e.id, e]));
@@ -125,7 +125,7 @@ export async function WeekPlanning({ monday, session: s, activity }: { monday: s
                         <Link href={`/evenements/${m.ev.id}`} className={cn("block rounded-xl p-2 text-sm ring-1 hover:shadow-card", K.cls, inConflict.has(m.ev.id) && "outline outline-2 outline-clay-500")}>
                           <span className="flex items-center gap-1 text-xs font-bold"><K.Icon className="h-3.5 w-3.5" aria-hidden />{ar ? K.ar : K.label}{m.at ? <span className="num ms-auto" dir="ltr">{toLocalTime(m.at)}</span> : <span className="ms-auto font-normal">heure ?</span>}</span>
                           <span className="mt-0.5 block font-semibold leading-tight text-ink" dir="auto">{m.ev.name}</span>
-                          <span className="block text-xs text-ink-500">{activityOf(m.ev) === "birthdays" ? "Birthdays" : "Events"} · {ph.label}{m.ev.city ? ` · ${m.ev.city}` : ""}</span>
+                          <span className="block text-xs text-ink-500">{ACTIVITY[activityOf(m.ev)].short} · {ph.label}{m.ev.city ? ` · ${m.ev.city}` : ""}</span>
                           {inConflict.has(m.ev.id) && <span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-clay-700"><AlertTriangle className="h-3.5 w-3.5" aria-hidden /> Conflit</span>}
                         </Link>
                       </li>

@@ -48,7 +48,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   if (periode === "brouillons") q = q.is("event_date", null);
   if (periode === "passes") q = q.lt("event_date", today);
   q = q.order("event_date", { ascending: periode !== "passes", nullsFirst: true });
-  if (sp.activite === "events" || sp.activite === "birthdays") q = q.eq("activity", sp.activite);
+  if (sp.activite === "events" || sp.activite === "birthdays" || sp.activite === "collab") q = q.eq("activity", sp.activite);
   if (sp.resp) q = q.eq("manager_id", sp.resp);
   const statusIn: Record<string, string[]> = { demande: ["prospect", "devis_envoye"], option: ["option"], confirme: ["confirme", "en_preparation", "pret"], termine: ["realise", "cloture"], annule: ["annule"] };
   if (sp.statut && statusIn[sp.statut]) q = q.in("status", statusIn[sp.statut]);
@@ -81,7 +81,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       {header}
       {/* Filtres : activité, période, responsable, statut (gardés dans l'adresse) */}
       <form method="get" action="/evenements" className="mb-5 grid gap-3 rounded-2xl bg-paper p-4 ring-1 ring-line sm:grid-cols-2 lg:grid-cols-5">
-        <Sel name="activite" label="Activité" value={sp.activite} options={{ "": "Toutes", events: ACTIVITY.events.label, birthdays: ACTIVITY.birthdays.label }} />
+        <Sel name="activite" label="Activité" value={sp.activite} options={{ "": "Toutes", events: ACTIVITY.events.label, birthdays: ACTIVITY.birthdays.label, collab: ACTIVITY.collab.label }} />
         <Sel name="periode" label="Période" value={periode} options={PERIODES} />
         <Sel name="resp" label="Responsable" value={sp.resp} options={{ "": "Tous", ...Object.fromEntries((staff ?? []).filter((p) => p.status === "actif" || events.some((e) => e.manager_id === p.id)).map((p) => [p.id as string, fullName(p as never)])) }} />
         <Sel name="statut" label="Statut" value={sp.statut} options={{ "": "Tous (sauf annulés)", ...STATUTS }} />

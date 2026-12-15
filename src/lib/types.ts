@@ -33,7 +33,7 @@ export interface EventRow {
   created_by: string | null; created_at: string;
   load_at?: string | null; extras_notes?: string | null; access_notes?: string | null; site_contact_name?: string | null; site_contact_phone?: string | null;
   delivered_at?: string | null; invoice_handed_at?: string | null; guests?: number | null; formula_id?: string | null; kids?: number | null; child_name?: string | null; child_age?: string | null; theme?: string | null;
-  activity?: "events" | "birthdays"; city?: string | null; brief?: string | null; duplicated_from?: string | null;
+  activity?: "events" | "birthdays" | "collab"; city?: string | null; brief?: string | null; duplicated_from?: string | null;
 }
 export interface AttendanceDay {
   employee_id: string; work_date: string; scheduled_start: string | null; scheduled_end: string | null; first_in: string | null;

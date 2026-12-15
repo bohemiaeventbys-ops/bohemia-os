@@ -31,6 +31,7 @@ import { PrintCard } from "./impression/print-card";
 import { EventAlerts } from "./event-alerts";
 import { FormulaBox } from "./formula-box";
 import { FinanceDocsCard } from "./finance-docs-card";
+import { CollabSection } from "./collab/collab-section";
 import { ClientDocsCard } from "./client-docs-card";
 import { MaterialsCard } from "./materials-card";
 import { TeamCard } from "./team-card";
@@ -121,7 +122,12 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const pendingImg = pending ? proofImg(pending) : null;
 
 
-  const SECTIONS = [
+  const isCollab = activityOf(e) === "collab";
+  const SECTIONS = isCollab ? [
+    { key: "resume", label: "Résumé", ar: "الملخص" },
+    { key: "collab", label: "Collaboration", ar: "التعاون" },
+    { key: "documents", label: "Historique", ar: "التاريخ" },
+  ] : [
     { key: "resume", label: "Résumé", ar: "الملخص" },
     { key: "design", label: "Client et design", ar: "الزبون والتصميم" },
     { key: "materiel", label: "Production et matériel", ar: "الإنتاج والعتاد" },
@@ -129,7 +135,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     ...(showMoney || s.can("quotes.make") ? [{ key: "paiements", label: "Devis et paiements", ar: "الدوفي والخلاص" }] : []),
     { key: "documents", label: "Documents et historique", ar: "الوثائق والتاريخ" },
   ];
-  const section = SECTIONS.some((x) => x.key === sp.section) ? sp.section! : "resume";
+  const section = SECTIONS.some((x) => x.key === sp.section) ? sp.section! : isCollab ? "collab" : "resume";
   const show = (k: string) => section === k;
   const ph = phaseOf(e.status);
   const act = ACTIVITY[activityOf(e)];
@@ -160,7 +166,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           <Fact label="Date">{e.event_date ? <>{formatDayLong(e.event_date)}{days >= 0 && days <= 2 && <Badge tone="clay" className="ms-2">{days === 0 ? "Aujourd'hui" : `J-${days}`}</Badge>}</> : <Todo label="Date à fixer" />}</Fact>
           <Fact label="Lieu">{[e.address, e.city].filter(Boolean).join(" · ") || <Todo />}</Fact>
           <Fact label="Responsable">{manager ? fullName(manager) : <Todo label="À désigner" />}</Fact>
-          <Fact label={activityOf(e) === "birthdays" ? "Enfants / invités" : "Personnes"}>
+          {!isCollab && <Fact label={activityOf(e) === "birthdays" ? "Enfants / invités" : "Personnes"}>
             {canEdit ? (
               <ActionForm action={saveGuests} className="flex items-center gap-1.5">
                 <input type="hidden" name="id" value={id} />
@@ -168,17 +174,17 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                 <SubmitButton size="sm" variant="secondary">OK</SubmitButton>
               </ActionForm>
             ) : e.guests ? <b className="text-xl">{e.guests}</b> : <Todo />}
-          </Fact>
-          <Fact label="Prochaine action">{flow.next ? <Link href={flow.next.href} className="text-brand-700 underline">{flow.next.label}</Link> : <span className="text-sage-700">✓ Rien à faire</span>}</Fact>
+          </Fact>}
+          <Fact label="Prochaine action">{isCollab ? <Link href={`/evenements/${id}?section=collab`} className="text-brand-700 underline">Paiement, contrat et photos</Link> : flow.next ? <Link href={flow.next.href} className="text-brand-700 underline">{flow.next.label}</Link> : <span className="text-sage-700">✓ Rien à faire</span>}</Fact>
         </dl>
         {/* Quatre états, chacun avec son texte : jamais mélangés */}
         <ul className="mt-4 flex flex-wrap gap-2" aria-label="États du dossier">
           <StateChip label="Événement" state={{ label: ph.label, tone: ph.tone }} />
-          <StateChip label="Design" state={flow.design} />
-          <StateChip label="Matériel" state={flow.material} />
-          {flow.payment && <StateChip label="Règlement" state={flow.payment} lock />}
+          {!isCollab && <StateChip label="Design" state={flow.design} />}
+          {!isCollab && <StateChip label="Matériel" state={flow.material} />}
+          {!isCollab && flow.payment && <StateChip label="Règlement" state={flow.payment} lock />}
         </ul>
-        {flow.missing.length > 0 && (
+        {!isCollab && flow.missing.length > 0 && (
           <div className="mt-4 rounded-2xl bg-ochre-50 p-3 ring-1 ring-ochre-200">
             <p className="mb-2 text-sm font-bold text-ochre-700">Pour avancer, il manque :</p>
             <ul className="flex flex-wrap gap-2">
@@ -420,6 +426,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           </Card>
         </div>
       )}
+
+      {show("collab") && <CollabSection eventId={id} s={s} canEditPhotos={s.can("events.manage") || s.can("design.manage")} />}
 
       {show("paiements") && (
         <div className="grid gap-5 lg:grid-cols-2">

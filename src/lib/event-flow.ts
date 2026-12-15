@@ -4,9 +4,10 @@ import type { Tone } from "./labels";
 import { designGroups, type Proof } from "./design";
 
 /** Activité : Bohemia Events (mariages, corporate…) ou Bohemia Birthdays (anniversaires). */
-export const ACTIVITY: Record<"events" | "birthdays", { label: string; ar: string; short: string }> = {
+export const ACTIVITY: Record<"events" | "birthdays" | "collab", { label: string; ar: string; short: string }> = {
   events: { label: "Bohemia Events", ar: "Bohemia Events", short: "Events" },
   birthdays: { label: "Bohemia Birthdays", ar: "Bohemia Birthdays", short: "Birthdays" },
+  collab: { label: "Collaboration", ar: "تعاون", short: "Collab" },
 };
 export const activityOf = (e: Pick<EventRow, "activity" | "event_type">) => e.activity ?? (e.event_type === "anniversaire" ? "birthdays" : "events");
 
