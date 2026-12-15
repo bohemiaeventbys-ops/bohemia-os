@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
+import { buttonClass } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { Stat } from "@/components/ui/stat";
 import { DataTable } from "@/components/ui/data-table";
@@ -44,7 +46,8 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHeader title="Banque & caisse" subtitle="Confidentiel : vous seule. Repris de votre outil de gestion." />
+      <PageHeader title="Banque & caisse" subtitle="Confidentiel : vous seule. Repris de votre outil de gestion."
+        actions={<Link href="/banque/rapprochement" className={buttonClass("primary", "md")}>Rapprocher les opérations</Link>} />
       <Tabs active={account} items={[
         { key: "banque", label: "Relevé bancaire", href: `/banque?compte=banque&annee=${year}` },
         { key: "especes", label: "Espèces", href: `/banque?compte=especes&annee=${year}` },

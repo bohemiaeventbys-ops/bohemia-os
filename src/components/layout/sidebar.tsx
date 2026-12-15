@@ -17,15 +17,16 @@ function isActive(pathname: string, href: string, match?: string[]) {
 function Item({ item, pathname, badge }: { item: NavItem; pathname: string; badge?: number }) {
   const active = isActive(pathname, item.href, item.match);
   return (
-    <Link href={item.href}
-      className={cn("group flex items-center gap-3 rounded-xl px-2.5 py-2 text-[14px] font-medium transition",
-        active ? "bg-butter text-olive-800 shadow-card" : item.phase ? "text-white/40 hover:text-white/60" : "text-ivory/85 hover:bg-white/10 hover:text-white")}>
-      <span className={cn("tile h-8 w-8 transition", item.phase ? "bg-white/5 text-white/40" : active ? "bg-rose-300 text-olive-800" : "bg-white/10 text-butter group-hover:bg-white/15")}>
+    <Link href={item.href} aria-current={active ? "page" : undefined}
+      className={cn("group relative flex min-h-tap items-center gap-3 rounded-xl px-2.5 py-1.5 text-[14px] font-medium transition",
+        active ? "bg-charcoal-700 text-white" : item.phase ? "text-white/40 hover:text-white/60" : "text-ivory/80 hover:bg-white/5 hover:text-white")}>
+      {active && <span aria-hidden className="absolute inset-y-2 start-0 w-1 rounded-full bg-brass" />}
+      <span className={cn("tile h-8 w-8 transition", item.phase ? "bg-white/5 text-white/40" : active ? "bg-brass text-charcoal" : "bg-white/5 text-brass-200 group-hover:bg-white/10")}>
         <NavIcon name={item.icon} className="h-[17px] w-[17px]" />
       </span>
       <span className="flex-1 truncate">{item.label}</span>
-      {item.phase && <span className="rounded-full border border-line px-1.5 text-[10px] text-ink-300">P{item.phase}</span>}
-      {!!badge && <span className="rounded-full bg-clay-500 px-2 text-[11px] font-semibold leading-5 text-white">{badge > 99 ? "99+" : badge}</span>}
+      {item.phase && <span className="rounded-full border border-white/20 px-1.5 text-[10px] text-white/50">P{item.phase}</span>}
+      {!!badge && <span className="num rounded-full bg-clay-600 px-2 text-[11px] font-semibold leading-5 text-white">{badge > 99 ? "99+" : badge}</span>}
     </Link>
   );
 }
@@ -33,25 +34,49 @@ function Item({ item, pathname, badge }: { item: NavItem; pathname: string; badg
 export function Sidebar({ main, upcoming, bottom, unread }: { main: NavItem[]; upcoming: NavItem[]; bottom: NavItem[]; unread: number }) {
   const pathname = usePathname();
   return (
-    <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 print:!hidden lg:flex flex-col bg-olive-700 text-ivory">
-      <Link href="/semaine" className="flex items-baseline gap-2 px-6 pb-6 pt-7">
-        <span className="font-display text-2xl font-semibold tracking-[0.14em] text-butter">BOHEMIA</span>
-        <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-rose-300">OS</span>
+    <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 print:!hidden lg:flex flex-col bg-charcoal text-ivory">
+      <Link href="/semaine" className="block px-6 pb-5 pt-7">
+        <span className="flex items-baseline gap-2">
+          <span className="font-display text-2xl font-semibold tracking-[0.14em] text-ivory">BOHEMIA</span>
+          <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-brass">OS</span>
+        </span>
+        <span aria-hidden className="brass-rule mt-2 block" />
       </Link>
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-        {main.map((i) => <Item key={i.key} item={i} pathname={pathname} />)}
+      <nav className="flex-1 overflow-y-auto px-3 pb-4">
+        {main.map((i, n) => (
+          <div key={i.key}>
+            {i.group && i.group !== main[n - 1]?.group && (
+              <p className={cn("px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-brass-200/80", n === 0 ? "pt-1" : "pt-5")}>{i.group}</p>
+            )}
+            <Item item={i} pathname={pathname} />
+          </div>
+        ))}
         {upcoming.length > 0 && (
           <>
-            <p className="px-3 pb-1.5 pt-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/40">Modules à venir</p>
+            <p className="px-3 pb-1.5 pt-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/40">Modules à venir</p>
             {upcoming.map((i) => <Item key={i.key} item={i} pathname={pathname} />)}
           </>
         )}
       </nav>
-      <div className="space-y-1 border-t border-white/10 px-3 py-3">
+      <div className="space-y-0.5 border-t border-white/10 px-3 py-3">
         {bottom.map((i) => <Item key={i.key} item={i} pathname={pathname} badge={i.key === "notifications" ? unread : undefined} />)}
       </div>
     </aside>
   );
+}
+
+/** Nom de la page ouverte (barre du haut sur téléphone) : l'entrée du menu qui correspond à l'adresse. */
+const PAGE_NAMES: [string, string, string][] = [
+  ["/banque/rapprochement", "Rapprochement bancaire", "مطابقة البنك"], ["/factures-achat", "Factures d'achat", "فواتير الشراء"], ["/banque", "Banque", "البنك"], ["/caisse", "Caisse", "الصندوق"],
+  ["/achats", "Dépenses et justificatifs", "المصاريف والوثائق"], ["/virements-recus", "Virements reçus", "التحويلات الواصلة"], ["/tva", "TVA", "TVA"], ["/devis", "Devis et factures", "العروض والفواتير"], ["/factures", "Factures", "الفواتير"],
+  ["/pointage", "Pointage", "الحضور"], ["/paie", "Paie", "الأجور"], ["/equipe", "Membres de l'équipe", "أعضاء الفريق"], ["/profil", "Mon profil", "الحساب ديالي"], ["/notifications", "Notifications", "الإشعارات"], ["/parametres", "Paramètres", "الإعدادات"],
+  ["/recherche", "Recherche", "البحث"],
+];
+export function CurrentPageName({ items, fallback, lang = "fr" }: { items: NavItem[]; fallback: string; lang?: "fr" | "ar" }) {
+  const pathname = usePathname();
+  const named = PAGE_NAMES.find(([p]) => pathname === p || pathname.startsWith(p + "/"));
+  const hit = named ? null : items.find((i) => i.href !== "/" && isActive(pathname, i.href, i.match));
+  return <span className="block truncate text-[17px] font-bold text-ink">{named ? named[lang === "ar" ? 2 : 1] : hit?.label ?? fallback}</span>;
 }
 
 /** Sur téléphone et tablette : grosse barre d'onglets en bas (4 raccourcis + « Plus »). */
@@ -82,8 +107,8 @@ export function MobileNav({ main, bottom, unread, moreLabel = "Plus", closeLabel
   const restActive = rest.some((i) => isActive(pathname, i.href, i.match));
   const tab = (i: NavItem, active: boolean) => (
     <>
-      <span className={cn("tile h-9 w-9", active ? "bg-rose-300 text-olive-800" : "text-ivory/70")}><NavIcon name={i.icon} className="h-5 w-5" /></span>
-      <span className={cn("truncate", active && "font-bold text-butter")}>{i.short ?? SHORT[i.key] ?? i.label}</span>
+      <span className={cn("tile h-9 w-9", active ? "bg-brass text-charcoal" : "text-ivory/75")}><NavIcon name={i.icon} className="h-5 w-5" /></span>
+      <span className={cn("truncate", active && "font-bold text-white")}>{i.short ?? SHORT[i.key] ?? i.label}</span>
     </>
   );
   return (
@@ -96,7 +121,7 @@ export function MobileNav({ main, bottom, unread, moreLabel = "Plus", closeLabel
             <div className="shrink-0 touch-none px-4 pb-2 pt-2" onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd}>
               <div className="mx-auto mb-2 h-1.5 w-12 rounded-full bg-line-strong" />
               <button type="button" onClick={() => setOpen(false)}
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-clay-500 text-base font-bold text-white shadow-card active:scale-[.98]">
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-charcoal text-base font-bold text-white shadow-card active:scale-[.98]">
                 <X className="h-5 w-5" strokeWidth={2.5} /> {closeLabel}
               </button>
             </div>
@@ -105,22 +130,22 @@ export function MobileNav({ main, bottom, unread, moreLabel = "Plus", closeLabel
                 <Link key={i.key} href={i.href} onClick={() => setOpen(false)} className="relative flex flex-col items-center gap-1.5 rounded-2xl bg-paper px-2 py-3 text-xs font-semibold text-ink-600 ring-1 ring-line">
                   <span className={cn("tile h-11 w-11", toneTile[i.tone ?? "neutral"])}><NavIcon name={i.icon} className="h-6 w-6" /></span>
                   <span className="text-center leading-tight">{i.label}</span>
-                  {i.key === "notifications" && unread > 0 && <span className="absolute end-3 top-2 rounded-full bg-clay-500 px-1.5 text-[10px] font-bold text-white">{unread}</span>}
+                  {i.key === "notifications" && unread > 0 && <span className="absolute end-3 top-2 rounded-full bg-clay-600 px-1.5 text-[10px] font-bold text-white">{unread}</span>}
                 </Link>
               ))}
             </div>
           </div>
         </div>
       )}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex print:hidden bg-olive-700 px-1 pb-[max(env(safe-area-inset-bottom),6px)] pt-1.5 lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex print:hidden bg-charcoal px-1 pb-[max(env(safe-area-inset-bottom),6px)] pt-1.5 lg:hidden">
         {visible.map((i) => (
-          <Link key={i.key} href={i.href} className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1 text-[11px] font-medium text-ivory/75">
+          <Link key={i.key} href={i.href} className="flex min-h-tap min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1 text-[11px] font-medium text-ivory/80">
             {tab(i, isActive(pathname, i.href, i.match))}
           </Link>
         ))}
-        <button type="button" onClick={() => setOpen(true)} className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1 text-[11px] font-medium text-ivory/75">
-          <span className={cn("tile h-9 w-9", restActive ? "bg-rose-300 text-olive-800" : "text-ivory/70")}><Menu className="h-5 w-5" /></span>
-          <span className={cn(restActive && "font-bold text-butter")}>{moreLabel}</span>
+        <button type="button" onClick={() => setOpen(true)} className="flex min-h-tap min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1 text-[11px] font-medium text-ivory/80">
+          <span className={cn("tile h-9 w-9", restActive ? "bg-brass text-charcoal" : "text-ivory/75")}><Menu className="h-5 w-5" /></span>
+          <span className={cn(restActive && "font-bold text-white")}>{moreLabel}</span>
         </button>
       </nav>
     </>

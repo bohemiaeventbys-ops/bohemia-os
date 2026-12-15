@@ -39,6 +39,7 @@ export default async function PointagePage({ searchParams }: { searchParams: Pro
     ? [
         { key: "direct", label: "En direct", href: "/pointage" },
         { key: "historique", label: "Historique", href: "/pointage?vue=historique" },
+        { key: "a-valider", label: "À valider", href: "/pointage?vue=a-valider" },
         { key: "corrections", label: "Corrections", href: "/pointage?vue=corrections" },
       ]
     : [];
@@ -52,8 +53,36 @@ export default async function PointagePage({ searchParams }: { searchParams: Pro
       {tabs.length > 0 && <Tabs items={tabs} active={vue} />}
       {vue === "direct" && <Live employees={scope} departments={departments} schedules={schedules} dept={sp.departement} />}
       {vue === "historique" && <History sp={sp} employees={scope} team={team} />}
+      {vue === "a-valider" && <ToValidate employees={scope} />}
       {vue === "corrections" && <Corrections employees={allEmployees} />}
     </>
+  );
+}
+
+/** Heures à valider : journées des 31 derniers jours avec une arrivée mais sans départ pointé (à corriger par la direction). */
+async function ToValidate({ employees }: { employees: Employee[] }) {
+  const supabase = await createClient();
+  const today = todayISO();
+  const { data } = await supabase.from("attendance_days").select("*").gte("work_date", addDays(today, -31)).lt("work_date", today)
+    .not("first_in", "is", null).is("last_out", null).in("employee_id", employees.map((e) => e.id)).order("work_date", { ascending: false });
+  const days = (data ?? []) as AttendanceDay[];
+  const byEmp = new Map(employees.map((e) => [e.id, e]));
+  return (
+    <Card>
+      <CardHeader title="Heures à valider" subtitle="Arrivée pointée mais pas de départ : ouvrez la journée pour ajouter l'heure de départ." />
+      {days.length === 0 ? <Empty title="Rien à valider sur les 31 derniers jours." /> : (
+        <ul className="divide-y divide-line">
+          {days.map((d) => (
+            <li key={d.employee_id + d.work_date}>
+              <Link href={`/pointage/${d.employee_id}?date=${d.work_date}`} className="flex min-h-tap items-center justify-between gap-3 px-5 py-3 hover:bg-sand-50">
+                <span><b>{fullName(byEmp.get(d.employee_id))}</b><span className="block text-sm text-ink-500">{formatDayShort(d.work_date)} · arrivée <span className="num">{toLocalTime(d.first_in)}</span>, départ non pointé</span></span>
+                <Badge tone="clay">À corriger</Badge>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

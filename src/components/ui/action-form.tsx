@@ -37,12 +37,12 @@ export function ActionForm({
   );
 }
 
-export function SubmitButton({ children, variant = "primary", size = "md", className, name, value, formNoValidate }: {
-  children: ReactNode; variant?: "primary" | "secondary" | "ghost" | "danger" | "subtle" | "success" | "warning"; size?: "sm" | "md" | "lg"; className?: string; name?: string; value?: string; formNoValidate?: boolean;
+export function SubmitButton({ children, variant = "primary", size = "md", className, name, value, formNoValidate, disabled }: {
+  children: ReactNode; variant?: "primary" | "secondary" | "ghost" | "danger" | "subtle" | "success" | "warning"; size?: "sm" | "md" | "lg"; className?: string; name?: string; value?: string; formNoValidate?: boolean; disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" name={name} value={value} formNoValidate={formNoValidate} disabled={pending} className={cn(buttonClass(variant, size, className))}>
+    <button type="submit" name={name} value={value} formNoValidate={formNoValidate} disabled={pending || disabled} className={cn(buttonClass(variant, size, className))}>
       {pending ? "Enregistrement…" : children}
     </button>
   );
