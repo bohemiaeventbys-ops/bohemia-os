@@ -68,7 +68,10 @@ export async function GET() {
       ...(dphotos ?? []).filter((p) => p.event_id === e.id).map((p) => ({ key: add(`dphoto:${p.id}`, designUrls.get(p.file_path as string)), title: SECTION[p.section as string] ?? "Design", pdf: /\.pdf$/i.test(p.file_path as string) })),
     ].filter((d): d is { key: string; title: string; pdf: boolean } => !!d.key),
     photos: (fdocs ?? []).filter((f) => f.event_id === e.id).map((f) => ({ key: add(`field:${f.id}`, fieldUrls.get(f.file_path as string)) })).filter((p): p is { key: string } => !!p.key),
-    docs: canDocs ? (quotes.data ?? []).filter((q) => q.event_id === e.id).map((q) => ({ key: add(`devis:${q.id}`, `/api/pdf/devis/${q.id}`)!, label: `Devis ${q.number}` })) : [],
+    docs: [
+      { key: add(`fiche:${e.id}`, `/api/pdf/fiche/${e.id}`)!, label: "Fiche technique" },
+      ...(canDocs ? (quotes.data ?? []).filter((q) => q.event_id === e.id).map((q) => ({ key: add(`devis:${q.id}`, `/api/pdf/devis/${q.id}`)!, label: `Devis ${q.number}` })) : []),
+    ],
     punches: (punches ?? []).filter((p) => p.event_id === e.id).map((p) => ({ kind: p.kind, at: p.punched_at })),
   }));
 

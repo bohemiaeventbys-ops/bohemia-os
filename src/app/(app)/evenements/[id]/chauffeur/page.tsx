@@ -30,7 +30,7 @@ export default async function DriverSheet({ params }: { params: Promise<{ id: st
   type Li = { qty: number; status: string; stock_items: { name: string; photo_path: string | null; ref_code?: string | null; code?: string | null } | null };
   const items = (lines ?? []) as unknown as Li[];
   const urls = await signedUrls(supabase, STOCK_BUCKET, items.map((l) => l.stock_items?.photo_path ?? null));
-  const place = [e.address, e.city].filter(Boolean).join(", ");
+  const place = e.city && e.address?.toLowerCase().includes(e.city.toLowerCase()) ? e.address : [e.address, e.city].filter(Boolean).join(", ");
   const maps = place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : null;
   const waze = place ? `https://waze.com/ul?q=${encodeURIComponent(place)}&navigate=yes` : null;
   const tel = (e.site_contact_phone ?? "").replace(/[^\d+]/g, "");
@@ -95,7 +95,8 @@ export default async function DriverSheet({ params }: { params: Promise<{ id: st
       </Box>
       <div className="grid gap-2 sm:grid-cols-2">
         <Link href={`/evenements/${id}/bon-livraison`} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-brand-600 text-lg font-bold text-white shadow-card"><FileText className="h-5 w-5" aria-hidden /> Bon de livraison</Link>
-        <Link href={`/hors-ligne?telecharger=1&e=${id}`} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl text-lg font-bold ring-1 ring-line">Garder hors connexion</Link>
+        <a href={`/api/pdf/fiche/${id}`} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl text-lg font-bold ring-1 ring-line"><FileText className="h-5 w-5" aria-hidden /> Fiche technique (PDF)</a>
+        <Link href={`/hors-ligne?telecharger=1&e=${id}`} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl text-lg font-bold ring-1 ring-line sm:col-span-2">Garder hors connexion (fiche + PDF)</Link>
       </div>
     </div>
   );
