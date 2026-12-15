@@ -112,7 +112,8 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
             ? <Link href={`/evenements/${id}/fiche?langue=${lg}`} className="link text-sm">Voir la version équipe</Link>
             : <Link href={`/evenements/${id}/fiche?langue=${lg}&version=direction`} className="link text-sm">Version Direction (chiffrée)</Link>)}
           {s.can("events.manage") && <Link href={`/evenements/${id}/modifier`} className="rounded-xl bg-paper px-4 py-2.5 text-sm font-bold ring-1 ring-line-strong">Modifier</Link>}
-          <PrintButton label="Imprimer / PDF" />
+          {!direction && <a href={`/api/pdf/fiche/${id}`} className="rounded-xl bg-paper px-4 py-2.5 text-sm font-bold ring-1 ring-line-strong">Télécharger le PDF</a>}
+          <PrintButton label="Imprimer" />
         </div>
       </div>
       <div className="overflow-hidden rounded-3xl bg-white shadow-card ring-2 ring-sage-200 print:hidden">
