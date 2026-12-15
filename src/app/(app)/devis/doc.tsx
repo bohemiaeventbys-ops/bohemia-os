@@ -29,7 +29,7 @@ export function DocHeader({ company, kind, number, date, extra }: { company: Com
   );
 }
 
-export function ClientBlock({ client, event }: { client: Client | null; event?: { name: string; event_date: string; address: string | null } | null }) {
+export function ClientBlock({ client, event }: { client: Client | null; event?: { name: string; event_date: string | null; address: string | null } | null }) {
   return (
     <section className="grid gap-6 sm:grid-cols-2">
       <div className="rounded-xl bg-sand-50 p-4 print:border print:border-line">

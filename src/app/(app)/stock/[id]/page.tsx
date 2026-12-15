@@ -18,7 +18,7 @@ import { cn } from "@/lib/cn";
 import { formatDateTime, formatDayShort, todayISO, addDays } from "@/lib/dates";
 import { fullName } from "@/lib/format";
 import { LINE_STATUS, MOVE_KIND, STOCK_BUCKET, totalQty, type EventItem, type StockCategory, type StockItem, type StockMovement } from "@/lib/stock";
-import type { EventRow } from "@/lib/types";
+import type { DatedEvent } from "@/lib/types";
 import { DeleteItemButton } from "./delete-item";
 import { adjustStock, archiveItem, setStockCount, discardItem, flagItem, repairedItem } from "../actions";
 import { LoansCard } from "./loans-card";
@@ -41,7 +41,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const moves = (moveData ?? []) as StockMovement[];
   const evIds = Array.from(new Set([...lines.map((l) => l.event_id), ...moves.map((m) => m.event_id).filter((x): x is string => !!x)]));
   const { data: evData } = evIds.length ? await supabase.from("events").select("*").in("id", evIds) : { data: [] };
-  const events = new Map(((evData ?? []) as EventRow[]).map((e) => [e.id, e]));
+  const events = new Map(((evData ?? []) as DatedEvent[]).map((e) => [e.id, e]));
   const people = new Map((staff ?? []).map((p) => [p.id, p]));
   const urls = await signedUrls(supabase, STOCK_BUCKET, [item.photo_path, ...(item.photo_paths ?? []), ...moves.map((m) => m.photo_path)]);
   const photo = item.photo_path ? urls.get(item.photo_path) : undefined;

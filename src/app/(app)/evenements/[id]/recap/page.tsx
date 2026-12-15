@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { NeedDate } from "@/components/events/need-date";
+import type { DatedEvent } from "@/lib/types";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/print-button";
 import { requirePerm } from "@/lib/auth";
@@ -21,8 +23,9 @@ export default async function RecapPage({ params, searchParams }: { params: Prom
   const sp = await searchParams;
   const s = await requirePerm(["events.manage", "finance.view", "clients.manage"]);
   const supabase = await createClient();
-  const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<EventRow>();
+  const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<DatedEvent>();
   if (!e) notFound();
+  if (!e.event_date) return <NeedDate id={id} />;
   const fin = s.can("finance.view");
   const showMoney = fin && sp.montants !== "non";
   const [{ data: company }, { data: client }, { data: pr }, { data: sv }, { data: mgr }, { data: qs }] = await Promise.all([

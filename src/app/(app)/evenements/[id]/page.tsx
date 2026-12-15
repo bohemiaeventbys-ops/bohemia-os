@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertCircle, AlertTriangle, Camera, CheckCircle2, PackageCheck, CalendarClock, Calculator, FileText, Hammer, Lock, PackagePlus, Pencil, Plus, Sparkles, Warehouse } from "lucide-react";
+import { AlertCircle, AlertTriangle, Copy, Camera, CheckCircle2, PackageCheck, CalendarClock, Calculator, FileText, Hammer, Lock, PackagePlus, Pencil, Plus, Sparkles, Warehouse } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { FoldCard } from "@/components/ui/fold-card";
-import { Badge } from "@/components/ui/badge";
+import { Badge, toneBg } from "@/components/ui/badge";
 import { Empty } from "@/components/ui/empty";
 import { buttonClass } from "@/components/ui/button";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -13,14 +12,17 @@ import { createClient } from "@/lib/supabase/server";
 import { signedUrls } from "@/lib/storage";
 import { diffDays, formatDate, formatDateTime, formatDayLong, todayISO } from "@/lib/dates";
 import { formatMAD } from "@/lib/format";
-import { DONE_STATUSES, EVENT_STATUS, EVENT_TYPE } from "@/lib/labels";
+import { DONE_STATUSES, EVENT_TYPE, type Tone } from "@/lib/labels";
+import { ACTIVITY, activityOf, loadFlows, phaseOf, type FlowState } from "@/lib/event-flow";
+import { cn } from "@/lib/cn";
+import { LegacyHash } from "./legacy-hash";
 import { sortTasks } from "@/lib/tasks";
 import { eventCalc } from "@/lib/calc";
 import { PROOF_BUCKET } from "@/lib/clients";
 import { LINE_STATUS, STOCK_BUCKET, type EventItem, type StockItem } from "@/lib/stock";
 import type { Employee, EventRow, Task } from "@/lib/types";
 import { TaskTable } from "../../taches/task-row";
-import { saveGuests } from "../actions";
+import { duplicateEvent, saveGuests } from "../actions";
 import { ServicesCard } from "./services-card";
 import { ActivitiesCard } from "./activities-card";
 import { ExtrasCard } from "./extras-card";
@@ -41,7 +43,7 @@ import { PrintChoice } from "@/components/print-choice";
 import { designGroups, designState, isPdf, type Proof } from "@/lib/design";
 import { fullName } from "@/lib/format";
 
-export default async function EventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ reserve?: string }> }) {
+export default async function EventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ reserve?: string; section?: string; nouveau?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const s = await requireSession();
@@ -96,8 +98,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     client: p.status === "valide" ? { at: p.decided_at, proofUrl: p.client_proof_path ? proofUrls.get(p.client_proof_path) ?? null : null } : null,
   });
   const calc = showMoney ? await eventCalc(supabase, id, e.client_id ?? null) : null;
-  const days = diffDays(e.event_date, todayISO());
-  const status = EVENT_STATUS[e.status];
+  const days = e.event_date ? diffDays(e.event_date, todayISO()) : -1;
+  const flow = (await loadFlows(supabase, [e], showMoney, s.can("quotes.make"))).get(id)!;
 
   const proofImg = (p: Proof | null) => {
     if (!p) return null;
@@ -107,47 +109,121 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const mainImg = proofImg(main);
   const pendingImg = pending ? proofImg(pending) : null;
 
+
+  const SECTIONS = [
+    { key: "resume", label: "Résumé", ar: "الملخص" },
+    { key: "design", label: "Client et design", ar: "الزبون والتصميم" },
+    { key: "materiel", label: "Production et matériel", ar: "الإنتاج والعتاد" },
+    { key: "equipe", label: "Équipe et transport", ar: "الفريق والنقل" },
+    ...(showMoney || s.can("quotes.make") ? [{ key: "paiements", label: "Devis et paiements", ar: "الدوفي والخلاص" }] : []),
+    { key: "documents", label: "Documents et historique", ar: "الوثائق والتاريخ" },
+  ];
+  const section = SECTIONS.some((x) => x.key === sp.section) ? sp.section! : "resume";
+  const show = (k: string) => section === k;
+  const ph = phaseOf(e.status);
+  const act = ACTIVITY[activityOf(e)];
+  const manager = e.manager_id ? staffMap.get(e.manager_id) : null;
+  const upcoming = tasks.filter((t) => !DONE_STATUSES.includes(t.status) && t.due_date).sort((a, b) => (a.due_date! < b.due_date! ? -1 : 1)).slice(0, 5);
+  const blocked = tasks.filter((t) => t.status === "bloque");
+  const { data: hist } = show("documents") ? await supabase.from("audit_log").select("occurred_at, action, summary, actor_employee_id").eq("table_name", "events").eq("record_id", id).order("occurred_at", { ascending: false }).limit(40) : { data: [] };
+
   return (
     <div className="mx-auto max-w-6xl space-y-5">
+      <LegacyHash />
+      {sp.nouveau && <p className="rounded-2xl bg-sage-50 px-4 py-3 font-semibold text-sage-800 ring-1 ring-sage-200" role="status">✓ Brouillon enregistré. Complétez ce qui manque quand vous avez l&apos;information.</p>}
       {/* En-tête : l'essentiel, une seule fois */}
       <header className="card p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="mb-1 flex flex-wrap items-center gap-2">
-              <Badge tone={status.tone}>{status.label}</Badge>
-              {days >= 0 && days <= 2 && <Badge tone="clay">{days === 0 ? "Aujourd'hui" : `J-${days}`}</Badge>}
-              <span className="text-xs font-semibold text-ink-400">{EVENT_TYPE[e.event_type]}</span>
-            </div>
-            <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{e.name}</h1>
+            <p className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-brass-700">{act.label} · {EVENT_TYPE[e.event_type]}</p>
+            <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-3xl" dir="auto">{e.name}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {canEdit && <Link href={`/evenements/${id}/modifier`} className={buttonClass("secondary", "md")}><Pencil className="h-4 w-4" /> Modifier</Link>}
-            <PrintChoice eventId={id} />
+            {canEdit && <Link href={`/evenements/${id}/modifier`} className={buttonClass("secondary", "md")}><Pencil className="h-4 w-4" /> Compléter</Link>}
+            {canEdit && <ActionForm action={duplicateEvent}><input type="hidden" name="id" value={id} /><SubmitButton variant="secondary"><Copy className="h-4 w-4" /> Dupliquer</SubmitButton></ActionForm>}
+            {e.event_date && <PrintChoice eventId={id} />}
           </div>
         </div>
-        <div className="mt-4"><Link href={`/evenements/${id}/fiches`} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 py-3 text-lg font-bold text-white shadow-card print:hidden">🎂 Fiches prestataires · WhatsApp</Link></div>
-        <dl className="mt-4 grid gap-3 text-[15px] sm:grid-cols-2 lg:grid-cols-4">
-          <Fact label="Client">{e.client_name ?? <Todo />}</Fact>
-          <Fact label="Lieu">{e.address ?? <Todo />}</Fact>
-          <Fact label="Date">{formatDayLong(e.event_date)}</Fact>
-          <Fact label="Personnes">
+        <dl className="mt-4 grid gap-3 text-[15px] sm:grid-cols-2 lg:grid-cols-3">
+          <Fact label="Client">{e.client_id ? <Link className="hover:underline" href={`/clients/${e.client_id}`}>{e.client_name ?? "Client"}</Link> : e.client_name ?? <Todo />}</Fact>
+          <Fact label="Date">{e.event_date ? <>{formatDayLong(e.event_date)}{days >= 0 && days <= 2 && <Badge tone="clay" className="ms-2">{days === 0 ? "Aujourd'hui" : `J-${days}`}</Badge>}</> : <Todo label="Date à fixer" />}</Fact>
+          <Fact label="Lieu">{[e.address, e.city].filter(Boolean).join(" · ") || <Todo />}</Fact>
+          <Fact label="Responsable">{manager ? fullName(manager) : <Todo label="À désigner" />}</Fact>
+          <Fact label={activityOf(e) === "birthdays" ? "Enfants / invités" : "Personnes"}>
             {canEdit ? (
               <ActionForm action={saveGuests} className="flex items-center gap-1.5">
                 <input type="hidden" name="id" value={id} />
-                <input name="guests" type="number" min={0} inputMode="numeric" defaultValue={e.guests ?? ""} placeholder="À renseigner" className="field h-10 w-28 text-center text-lg font-bold" />
+                <input name="guests" type="number" min={0} inputMode="numeric" defaultValue={e.guests ?? ""} placeholder="À renseigner" aria-label="Nombre de personnes" className="field h-10 w-28 text-center text-lg font-bold" />
                 <SubmitButton size="sm" variant="secondary">OK</SubmitButton>
               </ActionForm>
             ) : e.guests ? <b className="text-xl">{e.guests}</b> : <Todo />}
           </Fact>
+          <Fact label="Prochaine action">{flow.next ? <Link href={flow.next.href} className="text-brand-700 underline">{flow.next.label}</Link> : <span className="text-sage-700">✓ Rien à faire</span>}</Fact>
         </dl>
-        <EventAlerts eventId={id} />
-        <div className="mt-4 empty:hidden"><FormulaBox formulaId={e.formula_id} kids={e.kids} /></div>
-        {e.formula_id && <Link href={`/evenements/${id}/fiches`} className="mt-3 inline-flex min-h-12 items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 font-bold text-white">🎂 Fiche Cake Design et prestataires</Link>}
+        {/* Quatre états, chacun avec son texte : jamais mélangés */}
+        <ul className="mt-4 flex flex-wrap gap-2" aria-label="États du dossier">
+          <StateChip label="Événement" state={{ label: ph.label, tone: ph.tone }} />
+          <StateChip label="Design" state={flow.design} />
+          <StateChip label="Matériel" state={flow.material} />
+          {flow.payment && <StateChip label="Règlement" state={flow.payment} lock />}
+        </ul>
+        {flow.missing.length > 0 && (
+          <div className="mt-4 rounded-2xl bg-ochre-50 p-3 ring-1 ring-ochre-200">
+            <p className="mb-2 text-sm font-bold text-ochre-700">Pour avancer, il manque :</p>
+            <ul className="flex flex-wrap gap-2">
+              {flow.missing.map((m) => <li key={m.key}><Link href={m.href} className="inline-flex min-h-10 items-center rounded-xl bg-paper px-3 text-sm font-semibold text-ink ring-1 ring-ochre-200 hover:bg-ochre-100">{m.label}</Link></li>)}
+            </ul>
+          </div>
+        )}
       </header>
 
-      <div className="grid gap-5 xl:grid-cols-3">
-        <div className="space-y-5 xl:col-span-2">
-          <FoldCard>
+      {/* Six sections : une à la fois (lisible sur téléphone) */}
+      <nav aria-label="Sections de la fiche" className="sticky top-14 z-10 -mx-4 overflow-x-auto bg-ivory/95 px-4 py-2 backdrop-blur sm:top-2 sm:mx-0 sm:rounded-2xl sm:px-2 sm:ring-1 sm:ring-line print:hidden">
+        <ul className="flex gap-1.5">
+          {SECTIONS.map((x) => (
+            <li key={x.key}><Link scroll={false} href={`/evenements/${id}?section=${x.key}`} aria-current={show(x.key) ? "page" : undefined}
+              className={cn("inline-flex min-h-11 items-center whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold", show(x.key) ? "bg-charcoal text-white" : "bg-paper text-ink-600 ring-1 ring-line hover:bg-sand-50")}>{x.label}</Link></li>
+          ))}
+        </ul>
+      </nav>
+
+      {show("resume") && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card><CardHeader icon={<FileText />} tone="ink" title="Brief" />
+            <CardBody className="space-y-3 text-[15px]">
+              {e.brief ? <p className="whitespace-pre-line">{e.brief}</p> : <p className="text-ink-400">Pas encore de brief.{canEdit && <> <Link className="link" href={`/evenements/${id}/modifier`}>Écrire le brief</Link></>}</p>}
+              {e.theme && <p><b>Thème :</b> {e.theme}</p>}
+              {(e.child_name || e.child_age) && <p><b>Enfant :</b> {[e.child_name, e.child_age && `${e.child_age} ans`].filter(Boolean).join(", ")}</p>}
+              <div className="empty:hidden"><FormulaBox formulaId={e.formula_id} kids={e.kids} /></div>
+              {e.notes && <p className="whitespace-pre-line text-ink-600">{e.notes}</p>}
+            </CardBody>
+          </Card>
+          <Card><CardHeader icon={<CalendarClock />} tone="mist" title="Horaires et contacts" />
+            <CardBody>
+            <dl className="grid gap-4 text-sm sm:grid-cols-3">
+              <Fact label="Chargement">{formatDateTime(e.load_at ?? null)}</Fact>
+              <Fact label="Livraison">{formatDateTime(e.delivery_at)}</Fact>
+              <Fact label="Installation">{formatDateTime(e.setup_at)}</Fact>
+              <Fact label="Début">{formatDateTime(e.start_at)}</Fact>
+              <Fact label="Fin">{formatDateTime(e.end_at)}</Fact>
+              <Fact label="Démontage">{formatDateTime(e.teardown_at)}</Fact>
+              <Fact label="Contact sur place">{[e.site_contact_name, e.site_contact_phone].filter(Boolean).join(" · ") || "—"}</Fact>
+              <Fact label="Accès" className="sm:col-span-2">{e.access_notes ?? "—"}</Fact>
+              {e.notes && <Fact label="Notes" className="sm:col-span-3"><p className="whitespace-pre-line">{e.notes}</p></Fact>}
+            </dl>
+            </CardBody>
+          </Card>
+          <Card><CardHeader icon={<AlertTriangle />} tone="clay" title="Points bloquants et échéances" />
+            <CardBody className="space-y-3 text-sm">
+              <EventAlerts eventId={id} />
+              {blocked.map((t) => <p key={t.id} className="rounded-xl bg-clay-50 px-3 py-2 text-clay-700"><b>Bloqué :</b> <Link className="underline" href={`/taches/${t.id}`}>{t.title}</Link>{t.blocked_reason ? ` · ${t.blocked_reason}` : ""}</p>)}
+              {upcoming.length ? (
+                <ul className="divide-y divide-line">{upcoming.map((t) => <li key={t.id} className="flex items-center justify-between gap-2 py-2"><Link className="font-semibold hover:underline" href={`/taches/${t.id}`}>{t.title}</Link><span className="num text-ink-500">{formatDate(t.due_date)}</span></li>)}</ul>
+              ) : <p className="text-ink-400">Aucune échéance à venir.</p>}
+            </CardBody>
+          </Card>
+          <Card>
+            <div id="installation" className="scroll-mt-24" />
           <Card>
             <div id="installation" className="scroll-mt-24" />
             <CardHeader icon={<Camera />} tone="teal" title="🚦 Étape et photos" subtitle={(instDocs ?? []).length ? `${(instDocs ?? []).length} photo(s)` : "Marquez « installé » et ajoutez les photos"} />
@@ -156,9 +232,13 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               canAct={!!canField} canManage={canEdit}
               photos={(instDocs ?? []).map((d) => ({ id: d.id as string, url: d.file_path ? instUrls.get(d.file_path as string) ?? null : null, by: firstName(d.created_by as string | null), mine: d.created_by === s.employee.id }))} />
           </Card>
-          </FoldCard>
-          {/* Design de l'événement */}
-          <FoldCard>
+          </Card>
+        </div>
+      )}
+
+      {show("design") && (
+        <div className="space-y-5">
+          {fullyApproved && main && <p className="rounded-2xl bg-sage-50 px-4 py-3 text-[15px] font-bold text-sage-800 ring-1 ring-sage-200">✓ Version à suivre par l&apos;atelier : {main.title} v{main.version}{pending ? ` · la v${pending.version} n'est pas encore validée` : ""}</p>}
           <Card>
             <div id="design" className="scroll-mt-24" />
             <CardHeader icon={<Sparkles />} tone="rose" title="Design de l'événement"
@@ -230,10 +310,13 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               </details>
             )}
           </Card>
-          </FoldCard>
+        </div>
+      )}
 
-          {/* Mobilier et matériel à prendre */}
-          <FoldCard>
+      {show("materiel") && (
+        <div className="space-y-5">
+          <div id="materiel" className="scroll-mt-24" />
+          {!e.event_date && <p className="rounded-2xl bg-ochre-50 px-4 py-3 font-semibold text-ochre-700 ring-1 ring-ochre-200">Ajoutez la date pour réserver le matériel : la disponibilité se calcule sur la période de sortie.</p>}
           <Card>
             <div id="materiel" className="scroll-mt-24" />
             <CardHeader icon={<Warehouse />} tone="ochre" title="Mobilier et matériel à prendre"
@@ -279,19 +362,30 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               </div>
             )}
           </Card>
-          </FoldCard>
+          <Card><CardHeader icon={<Hammer />} tone="sage" title={`Tâches (${done}/${tasks.length} terminées)`} />
+            <div className="-mx-5">
+              {(canEdit || s.can("tasks.create")) && (
+                <div className="flex flex-wrap gap-2 px-5 pb-3">
+                  <ActionForm action={generateEventTasks}><input type="hidden" name="id" value={id} /><SubmitButton size="sm" variant="secondary"><Sparkles className="h-3.5 w-3.5" /> Créer les tâches manquantes</SubmitButton></ActionForm>
+                  <Link href={`/taches/nouvelle?evenement=${id}&date=${e.event_date ?? ""}`} className={buttonClass("secondary", "sm")}><Plus className="h-3.5 w-3.5" /> Tâche</Link>
+                </div>
+              )}
+              {tasks.length === 0 ? <Empty title="Aucune tâche liée." /> : <TaskTable tasks={tasks} people={new Map(people.map((p) => [p.id, p]))} events={new Map()} showEvent={false} />}
+            </div>
+          </Card>
+                    <MaterialsCard eventId={id} canEdit={canMove} />
+          <ActivitiesCard eventId={id} s={s} />
+          <ExtrasCard eventId={id} notes={e.extras_notes ?? null} s={s} />
+          <ServicesCard eventId={id} eventDate={e.event_date ?? todayISO()} s={s} event={e} />
+          <PrintCard event={e} s={s} />
+        </div>
+      )}
 
-          <FoldCard id="equipe"><TeamCard eventId={id} eventDate={e.event_date} canEdit={canEdit} people={people} /></FoldCard>
-
-          <FoldCard id="activites"><ActivitiesCard eventId={id} s={s} /></FoldCard>
-          <FoldCard id="extras"><ExtrasCard eventId={id} notes={e.extras_notes ?? null} s={s} /></FoldCard>
-          <FoldCard id="prestataires"><ServicesCard eventId={id} eventDate={e.event_date} s={s} event={e} /></FoldCard>
-          <FoldCard id="impression"><PrintCard event={e} s={s} /></FoldCard>
-
-          <FoldCard><MaterialsCard eventId={id} canEdit={canMove} /></FoldCard>
-
-          {/* Moins utilisé : replié */}
-          <Fold icon={<CalendarClock className="h-5 w-5" />} title="Horaires, accès et notes">
+      {show("equipe") && (
+        <div className="space-y-5">
+                    <TeamCard eventId={id} eventDate={e.event_date ?? todayISO()} canEdit={canEdit} people={people} />
+          <Card><CardHeader icon={<CalendarClock />} tone="mist" title="Horaires et consignes d'accès" />
+            <CardBody>
             <dl className="grid gap-4 text-sm sm:grid-cols-3">
               <Fact label="Chargement">{formatDateTime(e.load_at ?? null)}</Fact>
               <Fact label="Livraison">{formatDateTime(e.delivery_at)}</Fact>
@@ -303,23 +397,15 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               <Fact label="Accès" className="sm:col-span-2">{e.access_notes ?? "—"}</Fact>
               {e.notes && <Fact label="Notes" className="sm:col-span-3"><p className="whitespace-pre-line">{e.notes}</p></Fact>}
             </dl>
-          </Fold>
-          <Fold icon={<Hammer className="h-5 w-5" />} title={`Tâches (${done}/${tasks.length} terminées)`}>
-            <div className="-mx-5">
-              {(canEdit || s.can("tasks.create")) && (
-                <div className="flex flex-wrap gap-2 px-5 pb-3">
-                  <ActionForm action={generateEventTasks}><input type="hidden" name="id" value={id} /><SubmitButton size="sm" variant="secondary"><Sparkles className="h-3.5 w-3.5" /> Créer les tâches manquantes</SubmitButton></ActionForm>
-                  <Link href={`/taches/nouvelle?evenement=${id}&date=${e.event_date}`} className={buttonClass("secondary", "sm")}><Plus className="h-3.5 w-3.5" /> Tâche</Link>
-                </div>
-              )}
-              {tasks.length === 0 ? <Empty title="Aucune tâche liée." /> : <TaskTable tasks={tasks} people={new Map(people.map((p) => [p.id, p]))} events={new Map()} showEvent={false} />}
-            </div>
-          </Fold>
+            </CardBody>
+          </Card>
         </div>
+      )}
 
-        <div className="space-y-5">
+      {show("paiements") && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <ClientDocsCard eventId={id} clientId={e.client_id ?? null} s={s} />
           {calc && (
-            <FoldCard>
             <Card className="scroll-mt-24 border-ochre-200" id="calcul">
               <CardHeader icon={<Calculator />} tone="ochre" title={<span className="flex items-center gap-2">Calcul <Lock className="h-4 w-4 text-ochre-700" /></span>}
                 subtitle={`Automatique · ${calc.showTTC ? "client professionnel : vue TTC" : "client particulier : vue HT"}`} />
@@ -346,28 +432,45 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                 {s.isAdmin && <Link href={`/evenements/${id}/fiche?version=direction`} className={buttonClass("secondary", "md", "w-full justify-center")}><FileText className="h-4 w-4" /> Fiche technique Direction (chiffrée)</Link>}
               </CardBody>
             </Card>
-            </FoldCard>
           )}
-          <FoldCard><ClientDocsCard eventId={id} clientId={e.client_id ?? null} s={s} /></FoldCard>
-          <p className="px-1 text-xs text-ink-400">Créé le {formatDate(e.created_at)}</p>
         </div>
-      </div>
+      )}
+
+      {show("documents") && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card><CardHeader icon={<FileText />} tone="ink" title="Documents de l'événement" />
+            <CardBody className="space-y-3">
+              {e.event_date ? <PrintChoice eventId={id} /> : <p className="text-sm text-ink-400">Les documents (fiche technique, bon de livraison) s&apos;ouvrent quand la date est connue.</p>}
+              <Link href={`/evenements/${id}/fiches`} className={buttonClass("secondary", "md", "w-full justify-center")}>Fiches prestataires · WhatsApp</Link>
+              {canMove && <Link href={`/evenements/${id}/magasin`} className={buttonClass("secondary", "md", "w-full justify-center")}>Fiche magasinier (grandes photos)</Link>}
+            </CardBody>
+          </Card>
+          <Card><CardHeader icon={<CalendarClock />} tone="neutral" title="Historique" subtitle={`Créé le ${formatDate(e.created_at)}`} />
+            <CardBody>
+              {(hist ?? []).length ? (
+                <ol className="space-y-2 text-sm">{(hist ?? []).map((h, i) => <li key={i} className="flex gap-3"><span className="num w-32 shrink-0 text-ink-400">{formatDateTime(h.occurred_at as string)}</span><span>{(h.summary as string) ?? (h.action as string)}{h.actor_employee_id && staffMap.get(h.actor_employee_id as string) ? ` · ${staffMap.get(h.actor_employee_id as string)!.first_name}` : ""}</span></li>)}</ol>
+              ) : <p className="text-sm text-ink-400">Les changements importants apparaîtront ici.</p>}
+              {history.length > 0 && <p className="mt-3 text-sm text-ink-500">{history.length} ancienne(s) version(s) du design : voir « Client et design ».</p>}
+            </CardBody>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
 
+
 function Fact({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return <div className={className}><dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-400">{label}</dt><dd className="font-semibold">{children}</dd></div>;
 }
-function Todo() {
-  return <span className="inline-flex items-center gap-1 font-semibold text-clay-700"><AlertCircle className="h-4 w-4" /> À renseigner</span>;
+function Todo({ label = "À renseigner" }: { label?: string }) {
+  return <span className="inline-flex items-center gap-1 font-semibold text-clay-700"><AlertCircle className="h-4 w-4" aria-hidden /> {label}</span>;
 }
-function Fold({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
+function StateChip({ label, state, lock }: { label: string; state: FlowState; lock?: boolean }) {
   return (
-    <details className="card group">
-      <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-4 font-semibold"><span className="text-ink-400">{icon}</span>{title}<span className="ms-auto text-ink-300 group-open:rotate-180">▾</span></summary>
-      <div className="border-t border-line px-5 py-4">{children}</div>
-    </details>
+    <li className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 text-sm ring-1", toneBg[state.tone as Tone])}>
+      <span className="text-xs font-semibold opacity-80">{label}{lock ? " 🔒" : ""} :</span><b>{state.label}</b>
+    </li>
   );
 }
 function Row({ label, v, strong, muted, tone }: { label: string; v: number; strong?: boolean; muted?: boolean; tone?: string }) {

@@ -17,7 +17,7 @@ import { addDays, diffDays, formatDate, formatDayLong, formatDayShort, hhmm, iso
 import { fullName } from "@/lib/format";
 import { DONE_STATUSES, EVENT_STATUS, EVENT_TYPE, LEAVE_TYPE, TASK_STATUS } from "@/lib/labels";
 import { isOverdue, sortTasks } from "@/lib/tasks";
-import type { AttendanceDay, EventRow, LeaveRequest, Task } from "@/lib/types";
+import type { AttendanceDay, DatedEvent, LeaveRequest, Task } from "@/lib/types";
 
 export const metadata = { title: "Tableau de bord" };
 
@@ -52,7 +52,7 @@ export default async function Dashboard() {
   const notYet = live.filter((l) => ["not_yet", "missing"].includes(l.st.key));
 
   const tasks = (taskData ?? []) as Task[];
-  const events = (evData ?? []) as EventRow[];
+  const events = (evData ?? []) as DatedEvent[];
   const overdue = sortTasks(tasks.filter((t) => isOverdue(t)));
   const blocked = tasks.filter((t) => t.status === "bloque");
   const toVerify = tasks.filter((t) => t.status === "a_verifier");
@@ -186,7 +186,7 @@ export default async function Dashboard() {
   );
 }
 
-function EventList({ title, events, teamCount, today, empty, href = "/evenements" }: { title: string; events: EventRow[]; teamCount: Map<string, number>; today: string; empty: string; href?: string }) {
+function EventList({ title, events, teamCount, today, empty, href = "/evenements" }: { title: string; events: DatedEvent[]; teamCount: Map<string, number>; today: string; empty: string; href?: string }) {
   return (
     <Card>
       <CardHeader icon={href === "/evenements" ? <Sparkles /> : <CalendarHeart />} tone={href === "/evenements" ? "rose" : "ochre"} title={title} subtitle={`${events.length} événement(s)`} action={<Link href={href} className="link text-xs">Voir</Link>} />

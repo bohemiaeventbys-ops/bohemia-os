@@ -8,7 +8,7 @@ import { addDays, formatDate, isValidISODate, todayISO } from "@/lib/dates";
 import { eventSlot } from "@/lib/slot";
 import { cn } from "@/lib/cn";
 import { STOCK_BUCKET, type StockCategory, type StockItem } from "@/lib/stock";
-import type { EventRow } from "@/lib/types";
+import type { DatedEvent } from "@/lib/types";
 import { createCategory } from "./actions";
 
 type SP = { vue?: string; cat?: string; q?: string; du?: string; au?: string; etat?: string; page?: string };
@@ -25,7 +25,7 @@ export async function CompactStock({ sp, all, cats, canManage }: { sp: SP; all: 
 
   const { data: evs } = await supabase.from("events").select("id, name, event_date, load_at, delivery_at, teardown_at, retour_meme_soir").neq("status", "annule")
     .gte("event_date", addDays(du, -20)).lte("event_date", addDays(au, 20));
-  const inPeriod = ((evs ?? []) as EventRow[]).filter((e) => { const x = eventSlot(e); return x.from <= au && x.to >= du; });
+  const inPeriod = ((evs ?? []) as DatedEvent[]).filter((e) => { const x = eventSlot(e); return x.from <= au && x.to >= du; });
   const { data: lines } = inPeriod.length
     ? await supabase.from("event_items").select("item_id, qty").in("event_id", inPeriod.map((e) => e.id)).neq("status", "retourne")
     : { data: [] };

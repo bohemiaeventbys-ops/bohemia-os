@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 import { addDays, diffDays, formatDayShort, todayISO } from "@/lib/dates";
 import { EVENT_TYPE } from "@/lib/labels";
 import { STOCK_BUCKET, isLow, needsMeasures, type EventItem, type StockCategory, type StockItem } from "@/lib/stock";
-import type { EventRow } from "@/lib/types";
+import type { DatedEvent } from "@/lib/types";
 import { discardItem, repairedItem } from "./actions";
 import { CompactStock } from "./compact";
 import { DeleteItemIcon } from "./[id]/delete-item";
@@ -162,7 +162,7 @@ async function Outgoing({ canMove }: { canMove: boolean }) {
   const supabase = await createClient();
   const today = todayISO();
   const { data: evData } = await supabase.from("events").select("*").gte("event_date", addDays(today, -21)).lte("event_date", addDays(today, 21)).neq("status", "annule").order("event_date");
-  const events = (evData ?? []) as EventRow[];
+  const events = (evData ?? []) as DatedEvent[];
   const ids = events.map((e) => e.id);
   const { data: lineData } = ids.length ? await supabase.from("event_items").select("event_id, status, qty").in("event_id", ids) : { data: [] };
   const lines = (lineData ?? []) as Pick<EventItem, "event_id" | "status" | "qty">[];
@@ -190,7 +190,7 @@ async function Outgoing({ canMove }: { canMove: boolean }) {
   );
 }
 
-function EventLine({ e, lines, today, canMove, back }: { e: EventRow; lines: Pick<EventItem, "status" | "qty">[]; today: string; canMove: boolean; back?: boolean }) {
+function EventLine({ e, lines, today, canMove, back }: { e: DatedEvent; lines: Pick<EventItem, "status" | "qty">[]; today: string; canMove: boolean; back?: boolean }) {
   const d = diffDays(e.event_date, today);
   const total = lines.length;
   const done = lines.filter((l) => (back ? l.status === "retourne" : l.status === "charge" || l.status === "retourne")).length;

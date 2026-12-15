@@ -8,6 +8,8 @@ import { cn } from "@/lib/cn";
 import type { NavItem } from "@/lib/navigation";
 import { toneTile } from "@/components/ui/badge";
 import { NavIcon } from "./icon";
+import { useSearchParams } from "next/navigation";
+import type { SubItem } from "@/lib/navigation";
 
 function isActive(pathname: string, href: string, match?: string[]) {
   if (href === "/") return pathname === "/";
@@ -99,7 +101,7 @@ export function MobileNav({ main, bottom, unread, moreLabel = "Plus", closeLabel
   }, [open]);
   useEffect(() => { setOpen(false); }, [pathname]);
   const SHORT: Record<string, string> = { dashboard: "Accueil", "ma-journee": "Ma journée", calendrier: "Agenda", evenements: "Événements", taches: "Tâches", equipe: "Équipe", pointage: "Pointage", stock: "Stock", conges: "Congés", achats: "Achats", fournisseurs: "Fournisseurs", clients: "Clients", devis: "Devis", tva: "TVA" };
-  const PRIORITY = ["semaine", "evenements", "comptabilite", "equipe-pointage", "devis", "stock", "calendrier", "taches", "ma-journee", "terrain", "dashboard", "conges", "pointage", "equipe"];
+  const PRIORITY = ["accueil", "evenements", "clients", "comptabilite", "stock", "equipe", "vehicules", "documents", "parametres"];
   const rank = (k: string) => (PRIORITY.includes(k) ? PRIORITY.indexOf(k) : 99);
   const sorted = keepOrder ? main : [...main].sort((a, b) => rank(a.key) - rank(b.key));
   const visible = sorted.slice(0, 4);
@@ -149,5 +151,34 @@ export function MobileNav({ main, bottom, unread, moreLabel = "Plus", closeLabel
         </button>
       </nav>
     </>
+  );
+}
+
+/** Onglets de la rubrique ouverte (ex. Événements : Liste · Planning semaine · Calendrier · Terrain). */
+export function RubriqueTabs({ rubriques }: { rubriques: (NavItem & { children: SubItem[] })[] }) {
+  const pathname = usePathname();
+  const sp = useSearchParams();
+  const r = rubriques.find((x) => isActive(pathname, x.href.split("?")[0], x.match));
+  if (!r || r.children.length < 2) return null;
+  const score = (c: SubItem) => {
+    const [path, query] = c.href.split("?");
+    const onPath = pathname === path || (c.match ?? []).some((m) => (m.endsWith("/") ? pathname.startsWith(m) : pathname === m || pathname.startsWith(m + "/")));
+    if (!onPath) return -1;
+    if (!query) return 1;
+    return [...new URLSearchParams(query)].every(([k, v]) => sp.get(k) === v) ? 2 : -1;
+  };
+  const best = Math.max(...r.children.map(score));
+  return (
+    <nav aria-label={r.label} className="-mx-4 mb-4 overflow-x-auto px-4 print:hidden sm:mx-0 sm:px-0">
+      <ul className="flex w-max gap-1 rounded-xl border border-line bg-paper p-1">
+        {r.children.map((c) => {
+          const on = best > 0 && score(c) === best;
+          return (
+            <li key={c.href}><Link href={c.href} aria-current={on ? "page" : undefined}
+              className={cn("inline-flex min-h-10 items-center whitespace-nowrap rounded-lg px-3.5 text-sm font-semibold", on ? "bg-charcoal text-white" : "text-ink-500 hover:bg-sand-100 hover:text-ink")}>{c.label}</Link></li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }

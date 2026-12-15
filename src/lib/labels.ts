@@ -57,8 +57,9 @@ export const EVENT_TYPE: Record<EventType, string> = {
   autre: "Autre",
 };
 export const EVENT_STATUS: Record<EventStatus, { label: string; tone: Tone }> = {
-  prospect: { label: "Prospect", tone: "sand" },
+  prospect: { label: "Demande", tone: "sand" },
   devis_envoye: { label: "Devis envoyé", tone: "ochre" },
+  option: { label: "Option", tone: "plum" },
   confirme: { label: "Confirmé", tone: "mist" },
   en_preparation: { label: "En préparation", tone: "ochre" },
   pret: { label: "Prêt", tone: "sage" },

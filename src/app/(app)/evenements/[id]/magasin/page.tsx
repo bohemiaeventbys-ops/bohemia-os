@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { NeedDate } from "@/components/events/need-date";
+import type { DatedEvent } from "@/lib/types";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireSession } from "@/lib/auth";
@@ -26,8 +28,9 @@ export default async function MagasinSheet({ params }: { params: Promise<{ id: s
   const lang = await getLang();
   const t = (k: keyof typeof MAG) => MAG[k][lang === "ar" ? 1 : 0];
   const supabase = await createClient();
-  const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<EventRow>();
+  const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<DatedEvent>();
   if (!e) notFound();
+  if (!e.event_date) return <NeedDate id={id} />;
   const canAct = s.can("stock.manage") || s.can("stock.move") || s.can("events.manage");
 
   const { data: lineData } = await supabase.from("event_items").select("*").eq("event_id", id).order("created_at");

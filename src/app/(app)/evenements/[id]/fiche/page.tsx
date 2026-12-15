@@ -1,4 +1,6 @@
 import { ACTIVITY_CATS, loadEventActivities, usesQty } from "@/lib/activities";
+import { NeedDate } from "@/components/events/need-date";
+import type { DatedEvent } from "@/lib/types";
 import { loadEventExtras } from "@/lib/extras";
 import { FormulaBox } from "../formula-box";
 import Link from "next/link";
@@ -46,8 +48,9 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
   const L = (k: FicheKey): ReactNode => lg === "fr" ? FICHE[k][0] : lg === "ar" ? FICHE[k][1] : <>{FICHE[k][0]}<span className="mx-1 font-normal text-ink-300">/</span><span lang="ar" dir="rtl" className="font-normal">{FICHE[k][1]}</span></>;
   const both = (fr: string, arTxt: string | null | undefined): ReactNode => lg === "fr" || !arTxt ? fr : lg === "ar" ? <span lang="ar" dir="rtl">{arTxt}</span> : <>{fr}<span className="mx-1 font-normal text-ink-300">/</span><span lang="ar" dir="rtl" className="font-normal text-ink-500">{arTxt}</span></>;
   const supabase = await createClient();
-  const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<EventRow>();
+  const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<DatedEvent>();
   if (!e) notFound();
+  if (!e.event_date) return <NeedDate id={id} />;
   const [{ data: team }, { data: lineData }, { data: matData }, { data: svcData }, { data: proofData }, { data: inspData }, { data: slData }, { data: poData }] = await Promise.all([
     supabase.from("event_assignments").select("*").eq("event_id", id).order("start_at", { nullsFirst: false }),
     supabase.from("event_items").select("*").eq("event_id", id).order("created_at"),

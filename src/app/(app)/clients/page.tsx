@@ -30,7 +30,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   const count = new Map<string, number>();
   for (const e of events) {
     count.set(e.client_id!, (count.get(e.client_id!) ?? 0) + 1);
-    if (e.event_date >= today && e.status !== "annule" && !next.has(e.client_id!)) next.set(e.client_id!, e);
+    if (e.event_date && e.event_date >= today && e.status !== "annule" && !next.has(e.client_id!)) next.set(e.client_id!, e);
   }
 
   return (

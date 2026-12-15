@@ -1,4 +1,6 @@
 import { notFound, redirect } from "next/navigation";
+import { NeedDate } from "@/components/events/need-date";
+import type { DatedEvent } from "@/lib/types";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { signedUrls } from "@/lib/storage";
@@ -21,8 +23,9 @@ export default async function ChooseStock({ params, searchParams }: { params: Pr
   const supabase = await createClient();
   const lock = await loadSheetLock(supabase, id);
   if (lock.state !== "ouverte" && !lock.canApprove) redirect(`/evenements/${id}/materiel`);
-  const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<EventRow>();
+  const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<DatedEvent>();
   if (!e) notFound();
+  if (!e.event_date) return <NeedDate id={id} />;
   const slot = eventSlot(e);
 
   const [{ data: itemData }, { data: catData }, { data: near }, { data: mine }] = await Promise.all([
@@ -35,7 +38,7 @@ export default async function ChooseStock({ params, searchParams }: { params: Pr
   const items = (itemData ?? []) as StockItem[];
   const cats = (catData ?? []) as (StockCategory & { parent_id?: string | null })[];
   const catMap = new Map(cats.map((c) => [c.id, c]));
-  const overlapping = ((near ?? []) as EventRow[]).filter((o) => slotsOverlap(o, e));
+  const overlapping = ((near ?? []) as DatedEvent[]).filter((o) => slotsOverlap(o, e));
   const { data: other } = overlapping.length
     ? await supabase.from("event_items").select("item_id, qty, event_id").in("event_id", overlapping.map((o) => o.id)).neq("status", "retourne")
     : { data: [] };
@@ -71,7 +74,7 @@ export default async function ChooseStock({ params, searchParams }: { params: Pr
       <p className="mt-1 text-[15px] text-ink-500">
         Disponibilité calculée du <b className="text-ink">{formatDate(slot.from)}</b> (sortie) au <b className="text-ink">{formatDate(slot.to)}</b> (retour).
       </p>
-      {((near ?? []) as EventRow[]).filter((o) => o.event_date === addDays(e.event_date, -1)).map((o) => (
+      {((near ?? []) as DatedEvent[]).filter((o) => o.event_date === addDays(e.event_date, -1)).map((o) => (
         <SameNightToggle key={o.id} eventId={o.id} name={`${o.name} (${formatDate(o.event_date)})`} value={!!o.retour_meme_soir} />
       ))}
       <StockBasket eventId={id} items={list} cats={roots} initialCat={sp.cat && catMap.has(sp.cat) ? (catMap.get(sp.cat)?.parent_id ?? sp.cat) : null} />

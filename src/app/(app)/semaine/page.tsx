@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addDays, addMonths, endOfMonth, startOfMonth, startOfWeek, toLocalISODate, toLocalTime, todayISO, isValidISODate, hhmm } from "@/lib/dates";
 import { getLang } from "@/lib/lang";
 import { ROLES, type Assignment, type RoleKey } from "@/lib/team";
-import type { EventRow, Task } from "@/lib/types";
+import type { DatedEvent, Task } from "@/lib/types";
 import { DONE_STATUSES, EVENT_TYPE } from "@/lib/labels";
 import { cn } from "@/lib/cn";
 import { AGENDA_KINDS, AGENDA_STYLE, type AgendaKind } from "@/lib/agenda";
@@ -31,7 +31,7 @@ const TYPE_COLOR: Record<string, string> = {
 const TYPE_EMOJI: Record<string, string> = {
   mariage: "💍", anniversaire: "🎂", baby_shower: "🍼", bapteme: "🕊️", corporate: "🏢", ramadan: "🌙", stand: "🎪", ohmybox: "🎁", autre: "✨",
 };
-const firstTime = (e: EventRow) => e.load_at ?? e.delivery_at ?? e.setup_at ?? e.start_at ?? null;
+const firstTime = (e: DatedEvent) => e.load_at ?? e.delivery_at ?? e.setup_at ?? e.start_at ?? null;
 
 /** Cette semaine : les événements jour par jour (heure, nom, lieu) et mes missions. Un toucher ouvre la fiche technique. */
 export default async function Semaine({ searchParams }: { searchParams: Promise<{ du?: string; jour?: string; acces?: string; vue?: string }> }) {
@@ -64,7 +64,7 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
     .filter((t) => (t.planned_date ?? t.due_date ?? "9999") <= today).length;
   const mine = (mineData ?? []) as Assignment[];
   const mineEvents = new Set(mine.map((a) => a.event_id));
-  const events = ((evData ?? []) as EventRow[]).filter((e) => seesAll || mineEvents.has(e.id));
+  const events = ((evData ?? []) as DatedEvent[]).filter((e) => seesAll || mineEvents.has(e.id));
   const evMap = new Map(events.map((e) => [e.id, e]));
   // Événements faits : passés ou marqués « installé » → icône verte + photos de l'installation
   const { data: instDocs } = events.length
@@ -74,7 +74,7 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
   for (const d of instDocs ?? []) if (d.file_path) photosOf.set(d.event_id as string, [...(photosOf.get(d.event_id as string) ?? []), d.file_path as string]);
   const thumbPaths = [...photosOf.values()].flatMap((v) => v.slice(0, 3));
   const thumbUrls = thumbPaths.length ? await signedUrls(supabase, "field-docs", thumbPaths) : new Map<string, string>();
-  const isDone = (e: EventRow) => e.event_date < today || ["installe", "desinstalle"].includes(eventStage(e as never));
+  const isDone = (e: DatedEvent) => e.event_date < today || ["installe", "desinstalle"].includes(eventStage(e as never));
   const gridDays: string[] = [];
   for (let d = monday; d <= sunday; d = addDays(d, 1)) gridDays.push(d);
   const dayName = (d: string) => new Intl.DateTimeFormat(ar ? "ar-MA" : "fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(d + "T12:00:00Z"));
@@ -98,7 +98,7 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
   const href = (q: Record<string, string>) => `/semaine?${new URLSearchParams(twoWeeks ? q : { vue: "mois", ...q }).toString()}`;
   const fmt2 = (d: string) => new Intl.DateTimeFormat(ar ? "ar-MA" : "fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(d + "T12:00:00Z"));
 
-  const EventCard = ({ e }: { e: EventRow }) => {
+  const EventCard = ({ e }: { e: DatedEvent }) => {
     const color = TYPE_COLOR[e.event_type] ?? TYPE_COLOR.autre;
     return (
       <div className="flex items-stretch gap-2">
@@ -119,7 +119,7 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
       </div>
     );
   };
-  const Card = ({ e }: { e: EventRow }) => {
+  const Card = ({ e }: { e: DatedEvent }) => {
     const done = isDone(e);
     const ph = photosOf.get(e.id) ?? [];
     if (!done) return <EventCard e={e} />;
@@ -147,6 +147,7 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
       <div className="relative overflow-hidden rounded-3xl bg-charcoal px-5 py-5 text-ivory shadow-pop sm:px-8">
         <span aria-hidden className="absolute -end-12 -top-16 h-40 w-40 rounded-full border-[10px] border-brass/30" />
         <h1 className="relative text-3xl font-bold tracking-tight text-ivory sm:text-4xl">{hello} {s.employee.first_name} 👋</h1>
+        {s.can("events.manage") && <Link href="/evenements/nouveau" className="relative mt-3 inline-flex min-h-12 items-center gap-2 rounded-xl bg-brand-600 px-4 text-base font-bold text-white shadow-card hover:bg-brand-700 sm:absolute sm:end-6 sm:top-6 sm:mt-0">＋ {ar ? "حدث جديد" : "Créer un événement"}</Link>}
         <p className="relative mt-1 text-[17px] text-ivory/90">
           {monthEvents.length === 0 ? (ar ? "ما كاين حتى حفلة هاد الشهر." : "Pas d'événement ce mois-ci.")
             : ar ? `${monthEvents.length} حفلة هاد الشهر` : `${monthEvents.length} événement${monthEvents.length > 1 ? "s" : ""} ${twoWeeks ? "sur ces 2 semaines" : "ce mois-ci"} ✨`}
@@ -154,6 +155,34 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
       </div>
 
       <ToAct s={s} />
+
+      {/* Équipe : mes missions à venir, avec la fiche et les documents utiles */}
+      {!s.can("events.manage") && (() => {
+        const next = events.filter((e) => mineEvents.has(e.id) && e.event_date >= today).slice(0, 3);
+        if (!next.length) return null;
+        return (
+          <section aria-labelledby="missions" className="space-y-2.5">
+            <h2 id="missions" className="flex items-center gap-2 text-lg font-bold"><span aria-hidden className="brass-rule" /> {ar ? "المهام ديالي" : "Mes prochaines missions"}</h2>
+            <ul className="space-y-2">
+              {next.map((e) => {
+                const ms = mine.filter((a) => a.event_id === e.id);
+                return (
+                  <li key={e.id} className="rounded-2xl bg-paper p-4 shadow-card ring-1 ring-line">
+                    <p className="font-bold" dir="auto">{e.name}</p>
+                    <p className="text-sm text-ink-500">{dayLabel(e.event_date)}{e.address ? ` · ${e.address}` : ""}</p>
+                    <p className="mt-1 text-sm">{ms.map((a) => `${a.mission ?? ROLES[a.role]?.fr ?? ""}${a.start_at ? ` ${toLocalTime(a.start_at)}` : ""}`).join(" · ")}</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Link href={`/evenements/${e.id}/fiche`} className="inline-flex min-h-11 items-center rounded-xl bg-charcoal px-4 text-sm font-bold text-white">{ar ? "البطاقة التقنية" : "Fiche technique"}</Link>
+                      <Link href="/terrain" className="inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold ring-1 ring-line">{ar ? "الميدان" : "Terrain"}</Link>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <Link href="/fichiers" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline"><FileText className="h-4 w-4" aria-hidden /> {ar ? "الوثائق" : "Documents utiles"}</Link>
+          </section>
+        );
+      })()}
 
       {tasksNow > 0 && (
         <Link href="/ma-journee" className="flex items-center gap-4 rounded-3xl bg-sand-50 px-5 py-4 ring-1 ring-line">

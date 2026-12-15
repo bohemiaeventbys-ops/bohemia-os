@@ -6,11 +6,11 @@ import { requireSession } from "@/lib/auth";
 import { fail, str, type ActionResult } from "@/lib/action";
 import { localToISO } from "@/lib/dates";
 
-function ts(fd: FormData, date: string, key: string) {
+function ts(fd: FormData, date: string | null, key: string) {
   const t = str(fd, key);
   if (!t) return null;
   const d = str(fd, `${key}_date`) ?? date;
-  return localToISO(d, t);
+  return d ? localToISO(d, t) : null;
 }
 
 /** « anniversaire:formule » = anniversaire avec une formule (gâteau + déco) ; sinon champs formule vidés. */
@@ -23,14 +23,14 @@ function formulaFields(fd: FormData): { formula_id: string | null; kids: number 
 }
 
 function payload(fd: FormData) {
+  // La date peut manquer : l'événement reste alors une demande (brouillon) tant qu'elle n'est pas connue.
   const date = str(fd, "event_date");
-  if (!date) return null;
   const type = str(fd, "event_type") ?? "autre";
   return {
     ...(formulaFields(fd) ?? {}),
     name: str(fd, "name"),
     event_type: type.startsWith("anniversaire") ? "anniversaire" : type,
-    status: str(fd, "status") ?? "confirme",
+    status: ((st) => (!date && !["prospect", "devis_envoye", "option", "annule"].includes(st) ? "prospect" : st))(str(fd, "status") ?? (date ? "confirme" : "prospect")),
     client_name: str(fd, "client_name"),
     client_phone: str(fd, "client_phone"),
     event_date: date,
@@ -50,6 +50,9 @@ function payload(fd: FormData) {
     site_contact_phone: str(fd, "site_contact_phone"),
     ...(fd.has("child_name") ? { child_name: str(fd, "child_name"), child_age: str(fd, "child_age") } : {}),
     ...(fd.has("theme") ? { theme: str(fd, "theme") } : {}),
+    ...(fd.has("activity") ? { activity: str(fd, "activity") === "birthdays" ? "birthdays" : "events" } : {}),
+    ...(fd.has("city") ? { city: str(fd, "city") } : {}),
+    ...(fd.has("brief") ? { brief: str(fd, "brief") } : {}),
   };
 }
 
@@ -80,7 +83,7 @@ async function withClient(supabase: Awaited<ReturnType<typeof createClient>>, fd
 export async function createEvent(_: ActionResult, fd: FormData): Promise<ActionResult> {
   const s = await requireSession();
   const p0 = payload(fd);
-  if (!p0?.name) return { error: "Nom et date de l'événement obligatoires." };
+  if (!p0?.name) return { error: "Indiquez le nom ou le type de l'événement." };
   const supabase = await createClient();
   const p = await withClient(supabase, fd, p0);
   const { data, error } = await supabase.from("events").insert({ ...p, created_by: s.employee.id }).select("id").single();
@@ -100,7 +103,7 @@ export async function createEventWithId(fd: FormData): Promise<{ id: string } | 
 export async function updateEvent(_: ActionResult, fd: FormData): Promise<ActionResult> {
   const id = str(fd, "id");
   const p0 = payload(fd);
-  if (!id || !p0?.name) return { error: "Nom et date obligatoires." };
+  if (!id || !p0?.name) return { error: "Indiquez le nom de l'événement." };
   const supabase = await createClient();
   const p = await withClient(supabase, fd, p0);
   const { data, error } = await supabase.from("events").update(p).eq("id", id).select("id");
@@ -243,4 +246,72 @@ export async function saveGuests(_: ActionResult, fd: FormData): Promise<ActionR
   if (error) return fail(error);
   revalidatePath(`/evenements/${id}`);
   return { ok: "Enregistré." };
+}
+
+const digits = (v: string | null) => (v ?? "").replace(/\D/g, "").replace(/^212/, "0").replace(/^00212/, "0");
+
+/** Création rapide (pendant un appel) : activité, client existant ou nouveau, type, et ce qui est connu. Enregistré en brouillon. */
+export async function createDraftEvent(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!s.can("events.manage")) return { error: "Vous n'avez pas le droit de créer un événement." };
+  const supabase = await createClient();
+  const activity = str(fd, "activity") === "birthdays" ? "birthdays" : "events";
+  const type = str(fd, "event_type") ?? (activity === "birthdays" ? "anniversaire" : "autre");
+  const date = str(fd, "event_date");
+  const status = ["prospect", "option", "confirme"].includes(str(fd, "status") ?? "") ? str(fd, "status")! : "prospect";
+  if (status === "confirme" && !date) return { error: "Un événement confirmé a besoin d'une date. Gardez « Demande » ou « Option » si la date n'est pas fixée." };
+
+  // Client : celui choisi, sinon un client déjà connu avec ce téléphone ou ce nom, sinon un nouveau.
+  let clientId = str(fd, "client_id");
+  let clientName = str(fd, "client_name");
+  const phone = str(fd, "client_phone");
+  if (clientId) {
+    const { data: c } = await supabase.from("clients").select("name, phone").eq("id", clientId).maybeSingle();
+    if (!c) return { error: "Client introuvable." };
+    clientName = c.name as string;
+  } else if (clientName || phone) {
+    const { data: all } = await supabase.from("clients").select("id, name, phone, whatsapp").limit(5000);
+    const p = digits(phone);
+    const found = (all ?? []).find((c) => (p.length >= 8 && [c.phone, c.whatsapp].some((x) => digits(x as string | null).endsWith(p.slice(-9))))
+      || (clientName && (c.name as string).trim().toLowerCase() === clientName.trim().toLowerCase()));
+    if (found) { clientId = found.id as string; clientName = found.name as string; }
+    else {
+      if (!clientName) return { error: "Indiquez le nom du nouveau client." };
+      const { data: created, error } = await supabase.from("clients").insert({ name: clientName, phone, whatsapp: phone, city: str(fd, "city") }).select("id").single();
+      if (error) return fail(error);
+      clientId = created.id as string;
+    }
+  }
+  const typeLabel: Record<string, string> = { mariage: "Mariage", anniversaire: "Anniversaire", baby_shower: "Baby shower", bapteme: "Baptême", corporate: "Corporate", ramadan: "Ramadan", stand: "Stand", ohmybox: "OHMYBOX", autre: "Événement" };
+  const child = str(fd, "child_name");
+  const name = str(fd, "name") ?? [type === "anniversaire" && child ? `Anniversaire ${child}` : typeLabel[type] ?? "Événement", clientName].filter(Boolean).join(" · ");
+  const { data, error } = await supabase.from("events").insert({
+    name, activity, event_type: type, status, event_date: date, city: str(fd, "city"), manager_id: str(fd, "manager_id"),
+    client_id: clientId, client_name: clientName, client_phone: phone, child_name: child, created_by: s.employee.id,
+  }).select("id").single();
+  if (error) return fail(error);
+  revalidatePath("/evenements");
+  return { redirect: `/evenements/${data.id}?nouveau=1` };
+}
+
+/** Dupliquer : reprend la structure (type, client, lieu, brief, options, tâches utiles) dans un nouveau brouillon sans date ni réservation. */
+export async function duplicateEvent(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const s = await requireSession();
+  if (!s.can("events.manage")) return { error: "Vous n'avez pas le droit de créer un événement." };
+  const id = str(fd, "id");
+  const supabase = await createClient();
+  const { data: e } = await supabase.from("events").select("*").eq("id", id!).maybeSingle();
+  if (!e) return { error: "Événement introuvable." };
+  const keep = ["event_type", "activity", "client_id", "client_name", "client_phone", "address", "city", "guests", "formula_id", "kids", "theme", "brief", "notes", "access_notes", "extras_notes", "site_contact_name", "site_contact_phone", "manager_id"] as const;
+  const copy: Record<string, unknown> = Object.fromEntries(keep.filter((k) => k in e).map((k) => [k, e[k]]));
+  const { data: n, error } = await supabase.from("events").insert({ ...copy, name: `${e.name} (copie)`, status: "prospect", event_date: null, duplicated_from: e.id, created_by: s.employee.id }).select("id").single();
+  if (error) return fail(error);
+  // Tâches ajoutées à la main (les automatiques reviennent seules à la confirmation) : sans date, à refaire.
+  const { data: tasks } = await supabase.from("tasks").select("title, description, instructions, expected_result, assignee_id, department_id, priority, requires_validation").eq("event_id", e.id).or("auto_generated.is.null,auto_generated.eq.false");
+  if (tasks?.length) await supabase.from("tasks").insert(tasks.map((t) => ({ ...t, event_id: n.id, status: "a_faire", created_by: s.employee.id })));
+  // Options choisies (extras) : même liste, sans prix figés
+  const { data: extras } = await supabase.from("event_extras").select("*").eq("event_id", e.id);
+  if (extras?.length) await supabase.from("event_extras").insert(extras.map(({ id: _i, event_id: _e, created_at: _c, ...x }) => ({ ...x, event_id: n.id })));
+  revalidatePath("/evenements");
+  return { redirect: `/evenements/${n.id}?nouveau=1` };
 }

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { NeedDate } from "@/components/events/need-date";
+import type { DatedEvent } from "@/lib/types";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Check, MessageCircle, Palette, Plus, X } from "lucide-react";
@@ -24,8 +26,9 @@ export default async function ConceptionPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   const s = await requireSession();
   const supabase = await createClient();
-  const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<EventRow>();
+  const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle<DatedEvent>();
   if (!e) notFound();
+  if (!e.event_date) return <NeedDate id={id} />;
   const { data } = await supabase.from("design_proofs").select("*").eq("event_id", id).order("created_at", { ascending: false });
   const proofs = (data ?? []) as DesignProof[];
   const urls = await signedUrls(supabase, PROOF_BUCKET, proofs.map((p) => p.file_path));
