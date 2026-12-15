@@ -1,5 +1,5 @@
 -- BOHEMIA OS : installation complète en une fois (Supabase > SQL Editor > New query > coller > Run)
--- Généré à partir de supabase/migrations/ (101 fichiers).
+-- Généré à partir de supabase/migrations/ (110 fichiers).
 
 
 -- ==================== 20261120000001_fondations.sql ====================
@@ -6962,6 +6962,335 @@ end $$;
 drop policy if exists items_delete on public.stock_items;
 create policy items_delete on public.stock_items for delete to authenticated using (public.has_perm('finance.view'));
 
+-- ==================== 20261207000100_suivi_commercial.sql ====================
+-- =====================================================================
+-- BOHEMIA OS : suivi commercial par téléphone et WhatsApp
+-- - Appels et rappels (besoin, ce qui est convenu, prochaine action, échéance, responsable)
+-- - Recherche de la cliente à partir du numéro (9 derniers chiffres)
+-- - Messages WhatsApp préparés (modèles) : Douae envoie elle-même, puis « Fait »
+-- - Lien de suivi pour la cliente, sans compte (jeton secret)
+-- - Design validé : version exacte, date, canal (lien, WhatsApp, téléphone, sur place) et preuve
+-- Aucun e-mail n'est envoyé dans ce parcours (l'e-mail est réservé aux newsletters).
+-- =====================================================================
+
+-- Clé de numéro : les 9 derniers chiffres (06 12 34 56 78 = +212 6 12 34 56 78)
+create or replace function public.phone_key(p text)
+returns text language sql immutable as $$
+  select nullif(right(regexp_replace(coalesce(p, ''), '\D', '', 'g'), 9), '')
+$$;
+
+alter table public.clients add column if not exists phone_key text generated always as (public.phone_key(phone)) stored;
+alter table public.clients add column if not exists whatsapp_key text generated always as (public.phone_key(whatsapp)) stored;
+alter table public.events add column if not exists client_phone_key text generated always as (public.phone_key(client_phone)) stored;
+create index if not exists clients_phone_key_idx on public.clients (phone_key);
+create index if not exists clients_whatsapp_key_idx on public.clients (whatsapp_key);
+create index if not exists events_client_phone_key_idx on public.events (client_phone_key);
+
+-- Qui fait le suivi commercial : propriétaire, « Faire les devis » (Douae), gestion clients / événements
+create or replace function public.can_follow_clients()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.has_perm('finance.view') or public.has_perm('quotes.make') or public.has_perm('clients.manage') or public.has_perm('events.manage')
+$$;
+revoke execute on function public.can_follow_clients() from public, anon;
+grant execute on function public.can_follow_clients() to authenticated;
+
+-- ---------------------------------------------------------------------
+-- Appels, rappels et messages WhatsApp
+-- ---------------------------------------------------------------------
+create table if not exists public.client_followups (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('appel', 'rappel', 'whatsapp')),
+  client_id uuid references public.clients (id) on delete set null,
+  event_id uuid references public.events (id) on delete set null,
+  phone text,
+  contact_name text,
+  direction text check (direction in ('entrant', 'sortant')),
+  need text,                 -- besoin exprimé
+  agreed text,               -- ce qui a été convenu
+  next_action text,          -- prochaine action
+  due_at timestamptz,        -- échéance de la prochaine action
+  owner_id uuid references public.employees (id) on delete set null,  -- responsable
+  template text,             -- modèle WhatsApp utilisé
+  message text,              -- texte préparé
+  done_at timestamptz,
+  done_by uuid references public.employees (id) on delete set null,
+  created_by uuid references public.employees (id) on delete set null default public.current_employee_id(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists followups_open_idx on public.client_followups (due_at) where done_at is null;
+create index if not exists followups_client_idx on public.client_followups (client_id, created_at desc);
+create index if not exists followups_event_idx on public.client_followups (event_id, created_at desc);
+
+alter table public.client_followups enable row level security;
+drop policy if exists followups_rw on public.client_followups;
+create policy followups_rw on public.client_followups for all to authenticated
+  using (public.can_follow_clients()) with check (public.can_follow_clients());
+drop trigger if exists t_touch on public.client_followups;
+create trigger t_touch before update on public.client_followups for each row execute function public.touch_updated_at();
+drop trigger if exists t_audit on public.client_followups;
+create trigger t_audit after insert or update or delete on public.client_followups for each row execute function public.audit_trigger();
+
+-- Retrouver la cliente (fiches clients + événements) à partir d'un numéro
+create or replace function public.find_by_phone(p_phone text)
+returns table (kind text, id uuid, label text, sub text, phone text, event_date date)
+language sql stable security definer set search_path = public as $$
+  with k as (select public.phone_key(p_phone) as key)
+  select 'client', c.id, c.name, coalesce(c.contact_name, c.city), coalesce(c.phone, c.whatsapp), null::date
+  from public.clients c, k
+  where public.can_follow_clients() and length(k.key) >= 6 and (c.phone_key = k.key or c.whatsapp_key = k.key)
+  union all
+  select 'event', e.id, e.name, e.client_name, e.client_phone, e.event_date
+  from public.events e, k
+  where public.can_follow_clients() and length(k.key) >= 6 and e.client_phone_key = k.key
+$$;
+revoke execute on function public.find_by_phone(text) from public, anon;
+grant execute on function public.find_by_phone(text) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- Suivi de dossier par la cliente, sans compte
+-- ---------------------------------------------------------------------
+alter table public.events add column if not exists track_token text unique default encode(extensions.gen_random_bytes(18), 'hex');
+update public.events set track_token = encode(extensions.gen_random_bytes(18), 'hex') where track_token is null;
+-- Étapes annoncées à la cliente (cochées quand Douae marque le message WhatsApp comme envoyé)
+alter table public.events add column if not exists design_started_at timestamptz;
+alter table public.events add column if not exists delivery_confirmed_at timestamptz;
+alter table public.events add column if not exists delivery_slot text;
+
+-- ---------------------------------------------------------------------
+-- Design validé : version exacte, date, canal, qui l'a enregistré
+-- ---------------------------------------------------------------------
+alter table public.design_proofs add column if not exists validated_channel text
+  check (validated_channel is null or validated_channel in ('lien', 'whatsapp', 'telephone', 'sur_place'));
+alter table public.design_proofs add column if not exists validated_by uuid references public.employees (id) on delete set null;
+
+-- Validation par le lien : canal « lien »
+create or replace function public.proof_client_decide(p_token text, p_ok boolean, p_comment text default null)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not p_ok and coalesce(trim(p_comment), '') = '' then raise exception 'Dites-nous ce qu''il faut modifier'; end if;
+  update public.design_proofs set status = case when p_ok then 'valide' else 'a_modifier' end,
+    client_comment = nullif(trim(p_comment), ''), decided_at = now(),
+    validated_channel = case when p_ok then 'lien' else validated_channel end
+  where share_token = p_token and status = 'a_valider';
+  if not found then raise exception 'Cette maquette a déjà reçu une réponse'; end if;
+end $$;
+revoke execute on function public.proof_client_decide(text, boolean, text) from public, anon, authenticated;
+grant execute on function public.proof_client_decide(text, boolean, text) to service_role;
+
+-- Validation enregistrée par l'équipe (WhatsApp, téléphone, sur place)
+create or replace function public.proof_decide_channel(p_proof uuid, p_channel text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not (public.has_perm('design.manage') or public.has_perm('events.manage') or public.has_perm('quotes.make')) then raise exception 'Permission refusée'; end if;
+  if p_channel not in ('whatsapp', 'telephone', 'sur_place') then raise exception 'Canal invalide'; end if;
+  update public.design_proofs set status = 'valide', decided_at = now(), validated_channel = p_channel, validated_by = public.current_employee_id()
+  where id = p_proof and status = 'a_valider';
+  if not found then
+    -- déjà validée : on précise seulement le canal s'il manquait
+    update public.design_proofs set validated_channel = coalesce(validated_channel, p_channel), validated_by = coalesce(validated_by, public.current_employee_id())
+    where id = p_proof and status = 'valide';
+    if not found then raise exception 'Cette maquette ne peut pas être validée (à modifier ou remplacée)'; end if;
+  end if;
+end $$;
+revoke execute on function public.proof_decide_channel(uuid, text) from public, anon;
+grant execute on function public.proof_decide_channel(uuid, text) to authenticated;
+
+-- Une version validée ne change plus : fichier, titre, version figés (une nouvelle version = nouvelle ligne)
+create or replace function public.design_proof_freeze()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if old.status = 'valide' and (new.file_path is distinct from old.file_path or new.preview_path is distinct from old.preview_path
+     or new.version is distinct from old.version or new.title is distinct from old.title or new.decided_at is distinct from old.decided_at) then
+    raise exception 'Ce design est validé : sa version est conservée telle quelle. Ajoutez une nouvelle version.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists t_freeze on public.design_proofs;
+create trigger t_freeze before update on public.design_proofs for each row execute function public.design_proof_freeze();
+drop trigger if exists t_audit on public.design_proofs;
+create trigger t_audit after insert or update or delete on public.design_proofs for each row execute function public.audit_trigger();
+
+-- ---------------------------------------------------------------------
+-- Journal des actions sensibles (téléchargement de PDF, exports, envois…)
+-- ---------------------------------------------------------------------
+create or replace function public.log_action(p_kind text, p_record text default null, p_summary text default null)
+returns void language sql security definer set search_path = public as $$
+  insert into public.audit_log (actor_user_id, actor_employee_id, table_name, record_id, action, summary)
+  select auth.uid(), public.current_employee_id(), 'action', left(p_record, 100), left(p_kind, 60), left(p_summary, 500)
+  where auth.uid() is not null
+$$;
+revoke execute on function public.log_action(text, text, text) from public, anon;
+grant execute on function public.log_action(text, text, text) to authenticated;
+
+-- ==================== 20261207000101_newsletters.sql ====================
+-- =====================================================================
+-- BOHEMIA OS : newsletters (espace distinct)
+-- - Contacts abonnés avec ACCORD enregistré (date + provenance). Aucune inscription automatique :
+--   une adresse vue sur un devis ou dans WhatsApp n'inscrit personne.
+-- - Brouillons, aperçu, validation par une personne autorisée, puis envoi.
+-- - Désabonnement par lien personnel ; les désabonnés sont exclus des envois suivants.
+-- - Historique des campagnes et des destinataires.
+-- =====================================================================
+
+insert into public.permissions (key, label, module, sort_order) values
+  ('newsletter.edit', 'Newsletters : gérer les abonnés et écrire les brouillons', 'Newsletters', 120),
+  ('newsletter.approve', 'Newsletters : valider et lancer l''envoi', 'Newsletters', 121)
+on conflict (key) do nothing;
+
+create table if not exists public.newsletter_contacts (
+  id uuid primary key default gen_random_uuid(),
+  email text not null,
+  first_name text,
+  city text,
+  event_types text[] not null default '{}',              -- mariage, anniversaire, corporate…
+  brands text[] not null default '{events,birthdays}',  -- events = Bohemia Events, birthdays = Bohemia Birthdays
+  consent_at timestamptz not null,                       -- date de l'accord
+  consent_source text not null check (length(trim(consent_source)) > 0), -- d'où vient l'accord (formulaire, salon, demande écrite…)
+  consent_note text,
+  unsubscribed_at timestamptz,
+  unsubscribe_token text not null unique default encode(extensions.gen_random_bytes(18), 'hex'),
+  created_by uuid references public.employees (id) on delete set null default public.current_employee_id(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint nl_email_ok check (email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  constraint nl_brands_ok check (brands <@ array['events', 'birthdays']::text[] and cardinality(brands) > 0)
+);
+create unique index if not exists newsletter_contacts_email_idx on public.newsletter_contacts (lower(email));
+
+create table if not exists public.newsletter_campaigns (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  subject text not null,
+  body text not null default '',                 -- texte simple : paragraphes séparés par une ligne vide
+  brand text not null default 'events' check (brand in ('events', 'birthdays')),
+  filter_city text,
+  filter_event_type text,
+  status text not null default 'brouillon' check (status in ('brouillon', 'a_valider', 'validee', 'envoi', 'envoyee', 'annulee')),
+  is_test boolean not null default false,        -- campagne de test : rien ne part, la liste est seulement calculée
+  submitted_at timestamptz,
+  approved_by uuid references public.employees (id) on delete set null,
+  approved_at timestamptz,
+  sent_at timestamptz,
+  recipients int,
+  created_by uuid references public.employees (id) on delete set null default public.current_employee_id(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.newsletter_sends (
+  id bigint generated always as identity primary key,
+  campaign_id uuid not null references public.newsletter_campaigns (id) on delete cascade,
+  contact_id uuid references public.newsletter_contacts (id) on delete set null,
+  email text not null,
+  status text not null default 'a_envoyer' check (status in ('a_envoyer', 'envoye', 'erreur', 'simule')),
+  error text,
+  sent_at timestamptz,
+  unique (campaign_id, contact_id)
+);
+
+drop trigger if exists t_touch on public.newsletter_contacts;
+create trigger t_touch before update on public.newsletter_contacts for each row execute function public.touch_updated_at();
+drop trigger if exists t_touch on public.newsletter_campaigns;
+create trigger t_touch before update on public.newsletter_campaigns for each row execute function public.touch_updated_at();
+drop trigger if exists t_audit on public.newsletter_contacts;
+create trigger t_audit after insert or update or delete on public.newsletter_contacts for each row execute function public.audit_trigger();
+drop trigger if exists t_audit on public.newsletter_campaigns;
+create trigger t_audit after insert or update or delete on public.newsletter_campaigns for each row execute function public.audit_trigger();
+
+alter table public.newsletter_contacts enable row level security;
+alter table public.newsletter_campaigns enable row level security;
+alter table public.newsletter_sends enable row level security;
+
+create or replace function public.can_newsletter()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.has_perm('newsletter.edit') or public.has_perm('newsletter.approve') or public.has_perm('finance.view')
+$$;
+revoke execute on function public.can_newsletter() from public, anon;
+grant execute on function public.can_newsletter() to authenticated;
+
+drop policy if exists nl_contacts_rw on public.newsletter_contacts;
+create policy nl_contacts_rw on public.newsletter_contacts for all to authenticated using (public.can_newsletter()) with check (public.can_newsletter());
+drop policy if exists nl_campaigns_read on public.newsletter_campaigns;
+create policy nl_campaigns_read on public.newsletter_campaigns for select to authenticated using (public.can_newsletter());
+drop policy if exists nl_campaigns_write on public.newsletter_campaigns;
+-- Écriture des brouillons seulement ; la validation et l'envoi passent par les fonctions ci-dessous
+create policy nl_campaigns_write on public.newsletter_campaigns for insert to authenticated with check (public.can_newsletter() and status = 'brouillon');
+drop policy if exists nl_campaigns_update on public.newsletter_campaigns;
+create policy nl_campaigns_update on public.newsletter_campaigns for update to authenticated
+  using (public.can_newsletter() and status in ('brouillon', 'a_valider')) with check (public.can_newsletter() and status in ('brouillon', 'a_valider'));
+drop policy if exists nl_sends_read on public.newsletter_sends;
+create policy nl_sends_read on public.newsletter_sends for select to authenticated using (public.can_newsletter());
+
+-- Destinataires d'une campagne : accord présent, pas désabonné, marque et filtres respectés
+create or replace function public.newsletter_recipients(p_campaign uuid)
+returns table (contact_id uuid, email text, first_name text, unsubscribe_token text)
+language sql stable security definer set search_path = public as $$
+  select c.id, c.email, c.first_name, c.unsubscribe_token
+  from public.newsletter_campaigns k
+  join public.newsletter_contacts c on k.brand = any (c.brands)
+  where k.id = p_campaign
+    and public.can_newsletter()
+    and c.unsubscribed_at is null
+    and c.consent_at is not null
+    and (k.filter_city is null or lower(c.city) = lower(k.filter_city))
+    and (k.filter_event_type is null or k.filter_event_type = any (c.event_types))
+  order by c.email
+$$;
+revoke execute on function public.newsletter_recipients(uuid) from public, anon;
+grant execute on function public.newsletter_recipients(uuid) to authenticated;
+
+-- Validation par une personne autorisée (pas celle qui a écrit, sauf la propriétaire)
+create or replace function public.newsletter_approve(p_campaign uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare k public.newsletter_campaigns;
+begin
+  if not (public.has_perm('newsletter.approve') or public.has_perm('finance.view')) then raise exception 'Seule une personne autorisée peut valider l''envoi'; end if;
+  select * into k from public.newsletter_campaigns where id = p_campaign for update;
+  if k.id is null then raise exception 'Campagne introuvable'; end if;
+  if k.status not in ('brouillon', 'a_valider') then raise exception 'Cette campagne est déjà validée ou envoyée'; end if;
+  if coalesce(trim(k.subject), '') = '' or coalesce(trim(k.body), '') = '' then raise exception 'Ajoutez un objet et un texte avant de valider'; end if;
+  update public.newsletter_campaigns set status = 'validee', approved_by = public.current_employee_id(), approved_at = now() where id = p_campaign;
+end $$;
+revoke execute on function public.newsletter_approve(uuid) from public, anon;
+grant execute on function public.newsletter_approve(uuid) to authenticated;
+
+-- Prépare l'envoi : fige la liste (une ligne par destinataire) ; l'envoi réel est fait par le serveur
+create or replace function public.newsletter_prepare(p_campaign uuid)
+returns int language plpgsql security definer set search_path = public as $$
+declare k public.newsletter_campaigns; n int;
+begin
+  if not (public.has_perm('newsletter.approve') or public.has_perm('finance.view')) then raise exception 'Permission refusée'; end if;
+  select * into k from public.newsletter_campaigns where id = p_campaign for update;
+  if k.status <> 'validee' then raise exception 'La campagne doit d''abord être validée'; end if;
+  insert into public.newsletter_sends (campaign_id, contact_id, email, status)
+  select p_campaign, r.contact_id, r.email, case when k.is_test then 'simule' else 'a_envoyer' end
+  from public.newsletter_recipients(p_campaign) r
+  on conflict (campaign_id, contact_id) do nothing;
+  select count(*) into n from public.newsletter_sends where campaign_id = p_campaign;
+  update public.newsletter_campaigns set status = case when k.is_test then 'envoyee' else 'envoi' end, recipients = n,
+    sent_at = case when k.is_test then now() else sent_at end where id = p_campaign;
+  return n;
+end $$;
+revoke execute on function public.newsletter_prepare(uuid) from public, anon;
+grant execute on function public.newsletter_prepare(uuid) to authenticated;
+
+-- Désabonnement par le lien personnel (appelé côté serveur, sans compte)
+create or replace function public.newsletter_unsubscribe(p_token text)
+returns text language plpgsql security definer set search_path = public as $$
+declare v text;
+begin
+  update public.newsletter_contacts set unsubscribed_at = coalesce(unsubscribed_at, now()) where unsubscribe_token = p_token returning email into v;
+  return v;
+end $$;
+revoke execute on function public.newsletter_unsubscribe(text) from public, anon, authenticated;
+grant execute on function public.newsletter_unsubscribe(text) to service_role;
+
+-- La propriétaire valide ; l'équipe commerciale prépare
+insert into public.employee_permissions (employee_id, permission, granted)
+select id, 'newsletter.edit', true from public.employees where status = 'actif' and first_name ilike 'doua%'
+on conflict (employee_id, permission) do nothing;
+
 -- ==================== 20261207000102_pointage_telephone.sql ====================
 -- =====================================================================
 -- BOHEMIA OS : pointage depuis le téléphone (accueil employé)
@@ -7053,6 +7382,527 @@ grant execute on function public.my_slips_visible() to authenticated;
 drop policy if exists payslips_self on public.payslips;
 create policy payslips_self on public.payslips for select to authenticated
   using (status = 'publie' and employee_id = public.current_employee_id() and public.my_slips_visible());
+
+-- ==================== 20261207000103_etiquettes_scan.sql ====================
+-- =====================================================================
+-- BOHEMIA OS : étiquettes QR et scan du mobilier
+-- - Chaque article a une référence lisible (M-0042). Les pièces suivies à l'unité
+--   ont en plus une référence individuelle (M-0042-03). Le QR code ne contient
+--   QUE cette référence (aucune autre donnée).
+-- - Scan au chargement et au retour : réservé / chargé / revenu / manquant / abîmé,
+--   note et photo d'état, pas de double comptage, conflits de réservation signalés.
+-- - Chaque scan porte un identifiant créé par le téléphone (client_uid) : un renvoi
+--   après coupure réseau ne compte jamais deux fois.
+-- =====================================================================
+
+create sequence if not exists public.stock_ref_seq;
+alter table public.stock_items add column if not exists ref_code text;
+alter table public.stock_items add column if not exists track_units boolean not null default false;
+update public.stock_items set ref_code = 'M-' || lpad(nextval('public.stock_ref_seq')::text, 4, '0') where ref_code is null;
+alter table public.stock_items alter column ref_code set default ('M-' || lpad(nextval('public.stock_ref_seq')::text, 4, '0'));
+create unique index if not exists stock_items_ref_idx on public.stock_items (ref_code);
+
+create table if not exists public.stock_units (
+  id uuid primary key default gen_random_uuid(),
+  item_id uuid not null references public.stock_items (id) on delete cascade,
+  ref_code text not null unique,
+  num int not null,
+  state text not null default 'bon' check (state in ('bon', 'a_reparer', 'casse', 'perdu')),
+  note text,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (item_id, num)
+);
+alter table public.stock_units enable row level security;
+drop policy if exists units_read on public.stock_units;
+create policy units_read on public.stock_units for select to authenticated using (true);
+drop policy if exists units_write on public.stock_units;
+create policy units_write on public.stock_units for all to authenticated using (public.has_perm('stock.manage')) with check (public.has_perm('stock.manage'));
+drop trigger if exists t_audit on public.stock_units;
+create trigger t_audit after insert or update or delete on public.stock_units for each row execute function public.audit_trigger();
+
+-- « Suivre à l'unité » : crée une référence par pièce (jusqu'à la quantité totale)
+create or replace function public.stock_track_units(p_item uuid, p_on boolean)
+returns int language plpgsql security definer set search_path = public as $$
+declare i public.stock_items; n int; have int;
+begin
+  if not public.has_perm('stock.manage') then raise exception 'Permission refusée'; end if;
+  select * into i from public.stock_items where id = p_item for update;
+  if i.id is null then raise exception 'Article introuvable'; end if;
+  update public.stock_items set track_units = p_on where id = p_item;
+  if not p_on then return 0; end if;
+  n := i.qty_good + i.qty_repair + i.qty_broken;
+  select coalesce(max(num), 0) into have from public.stock_units where item_id = p_item;
+  insert into public.stock_units (item_id, ref_code, num)
+  select p_item, i.ref_code || '-' || lpad(g::text, 2, '0'), g from generate_series(have + 1, n) g;
+  return greatest(n - have, 0);
+end $$;
+revoke execute on function public.stock_track_units(uuid, boolean) from public, anon;
+grant execute on function public.stock_track_units(uuid, boolean) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- Scans
+-- ---------------------------------------------------------------------
+create table if not exists public.stock_scans (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events (id) on delete cascade,
+  item_id uuid not null references public.stock_items (id) on delete cascade,
+  unit_id uuid references public.stock_units (id) on delete set null,
+  mode text not null check (mode in ('chargement', 'retour')),
+  qty int not null default 1 check (qty > 0),
+  condition text not null default 'bon' check (condition in ('bon', 'abime')),
+  note text check (note is null or length(note) <= 500),
+  photo_path text,
+  client_uid text unique,
+  scanned_at timestamptz not null default now(),   -- heure sur le téléphone (hors connexion possible)
+  received_at timestamptz not null default now(),  -- arrivée au serveur
+  voided boolean not null default false,
+  by_employee uuid references public.employees (id) on delete set null default public.current_employee_id()
+);
+create index if not exists stock_scans_event_idx on public.stock_scans (event_id, item_id, mode) where not voided;
+-- Une pièce suivie à l'unité ne compte qu'une fois par événement et par sens
+create unique index if not exists stock_scans_unit_once on public.stock_scans (event_id, unit_id, mode) where unit_id is not null and not voided;
+alter table public.stock_scans enable row level security;
+drop policy if exists scans_read on public.stock_scans;
+create policy scans_read on public.stock_scans for select to authenticated using (public.can_field(event_id));
+drop trigger if exists t_audit on public.stock_scans;
+create trigger t_audit after insert or update or delete on public.stock_scans for each row execute function public.audit_trigger();
+
+-- Référence lue → article (et pièce)
+create or replace function public.scan_resolve(p_code text)
+returns table (item_id uuid, unit_id uuid, ref_code text, name text, photo_path text, track_units boolean)
+language sql stable security definer set search_path = public as $$
+  with c as (select upper(trim(p_code)) as code)
+  select i.id, u.id, u.ref_code, i.name, i.photo_path, i.track_units
+  from c join public.stock_units u on upper(u.ref_code) = c.code join public.stock_items i on i.id = u.item_id
+  where public.current_employee_id() is not null
+  union all
+  select i.id, null, i.ref_code, i.name, i.photo_path, i.track_units
+  from c join public.stock_items i on upper(i.ref_code) = c.code
+  where public.current_employee_id() is not null
+  limit 1
+$$;
+revoke execute on function public.scan_resolve(text) from public, anon;
+grant execute on function public.scan_resolve(text) to authenticated;
+
+create or replace function public.scan_record(p_event uuid, p_code text, p_mode text, p_qty int default 1, p_condition text default 'bon',
+  p_note text default null, p_photo text default null, p_client_uid text default null, p_scanned_at timestamptz default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  r record;
+  l public.event_items;
+  v_loaded int; v_back int; v_other text; v_avail int;
+  v_qty int := greatest(coalesce(p_qty, 1), 1);
+begin
+  if not public.can_field(p_event) then raise exception 'Permission refusée'; end if;
+  if p_mode not in ('chargement', 'retour') then raise exception 'Mode invalide'; end if;
+  if p_condition not in ('bon', 'abime') then raise exception 'État invalide'; end if;
+  -- Déjà reçu (renvoi après coupure) : rien de plus
+  if p_client_uid is not null and exists (select 1 from public.stock_scans where client_uid = p_client_uid) then
+    return jsonb_build_object('ok', true, 'status', 'deja_recu');
+  end if;
+  select * into r from public.scan_resolve(p_code);
+  if r.item_id is null then return jsonb_build_object('ok', false, 'status', 'inconnu', 'error', 'Référence inconnue : ' || coalesce(p_code, '')); end if;
+  if r.track_units and r.unit_id is null then
+    return jsonb_build_object('ok', false, 'status', 'unite', 'error', 'Scannez l''étiquette de la pièce (référence à l''unité).', 'name', r.name);
+  end if;
+  if r.unit_id is not null then v_qty := 1; end if;
+
+  select * into l from public.event_items where event_id = p_event and item_id = r.item_id;
+  if l.id is null then
+    return jsonb_build_object('ok', false, 'status', 'non_reserve', 'error', '« ' || r.name || ' » n''est pas réservé pour cet événement.', 'name', r.name);
+  end if;
+
+  if r.unit_id is not null and exists (select 1 from public.stock_scans where event_id = p_event and unit_id = r.unit_id and mode = p_mode and not voided) then
+    return jsonb_build_object('ok', false, 'status', 'deja', 'error', r.ref_code || ' est déjà compté.', 'name', r.name);
+  end if;
+
+  select coalesce(sum(qty) filter (where mode = 'chargement'), 0), coalesce(sum(qty) filter (where mode = 'retour'), 0)
+  into v_loaded, v_back from public.stock_scans where event_id = p_event and item_id = r.item_id and not voided;
+
+  if p_mode = 'chargement' and v_loaded + v_qty > l.qty then
+    return jsonb_build_object('ok', false, 'status', 'trop', 'error', format('Déjà %s/%s chargé(s) pour « %s ».', v_loaded, l.qty, r.name), 'name', r.name);
+  end if;
+  if p_mode = 'retour' and v_back + v_qty > greatest(v_loaded, case when l.status in ('charge', 'retourne') then l.qty else 0 end) then
+    return jsonb_build_object('ok', false, 'status', 'trop', 'error', format('Tout est déjà revenu pour « %s ».', r.name), 'name', r.name);
+  end if;
+
+  -- Conflit : la même pièce est encore sortie pour un autre événement
+  if p_mode = 'chargement' and r.unit_id is not null then
+    select e.name into v_other from public.stock_scans s join public.events e on e.id = s.event_id
+    where s.unit_id = r.unit_id and s.mode = 'chargement' and not s.voided and s.event_id <> p_event
+      and not exists (select 1 from public.stock_scans b where b.unit_id = r.unit_id and b.event_id = s.event_id and b.mode = 'retour' and not b.voided)
+    limit 1;
+    if v_other is not null then
+      return jsonb_build_object('ok', false, 'status', 'conflit', 'error', r.ref_code || ' est encore sorti pour « ' || v_other || ' ».', 'name', r.name);
+    end if;
+  end if;
+
+  insert into public.stock_scans (event_id, item_id, unit_id, mode, qty, condition, note, photo_path, client_uid, scanned_at)
+  values (p_event, r.item_id, r.unit_id, p_mode, v_qty, p_condition, nullif(trim(p_note), ''), p_photo, p_client_uid, coalesce(p_scanned_at, now()));
+
+  -- Tout est chargé : la ligne passe « chargé » (sortie de stock enregistrée une fois)
+  if p_mode = 'chargement' and v_loaded + v_qty = l.qty and l.status in ('reserve', 'prepare') then
+    update public.event_items set status = 'charge', loaded_by = public.current_employee_id(), loaded_at = now() where id = l.id;
+    insert into public.stock_movements (item_id, event_id, kind, qty, detail) values (l.item_id, l.event_id, 'sortie', l.qty, 'Chargé (scan)');
+  end if;
+  if p_condition = 'abime' and r.unit_id is not null then
+    update public.stock_units set state = 'a_reparer', note = coalesce(nullif(trim(p_note), ''), note) where id = r.unit_id;
+  end if;
+
+  v_avail := public.stock_available(r.item_id, p_event);
+  return jsonb_build_object('ok', true, 'status', 'ok', 'name', r.name, 'ref', r.ref_code,
+    'loaded', v_loaded + case when p_mode = 'chargement' then v_qty else 0 end,
+    'back', v_back + case when p_mode = 'retour' then v_qty else 0 end, 'reserved', l.qty,
+    'conflict', v_avail < l.qty);
+end $$;
+revoke execute on function public.scan_record(uuid, text, text, int, text, text, text, text, timestamptz) from public, anon;
+grant execute on function public.scan_record(uuid, text, text, int, text, text, text, text, timestamptz) to authenticated;
+
+-- Annuler un scan fait par erreur (tracé)
+create or replace function public.scan_void(p_scan uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare s public.stock_scans;
+begin
+  select * into s from public.stock_scans where id = p_scan;
+  if s.id is null or not public.can_field(s.event_id) then raise exception 'Permission refusée'; end if;
+  if s.by_employee <> public.current_employee_id() and not public.can_move_stock() then raise exception 'Seul le dépôt peut annuler le scan d''un collègue'; end if;
+  update public.stock_scans set voided = true where id = p_scan;
+end $$;
+revoke execute on function public.scan_void(uuid) from public, anon;
+grant execute on function public.scan_void(uuid) to authenticated;
+
+-- Résumé par ligne : réservé, chargé, revenu bon / abîmé, manquant, conflit de réservation
+create or replace function public.event_scan_summary(p_event uuid)
+returns table (line_id uuid, item_id uuid, name text, ref_code text, photo_path text, track_units boolean, status text,
+  reserved int, loaded int, back_ok int, back_damaged int, missing int, available int)
+language sql stable security definer set search_path = public as $$
+  select l.id, i.id, i.name, i.ref_code, i.photo_path, i.track_units, l.status::text, l.qty,
+    coalesce(sum(s.qty) filter (where s.mode = 'chargement'), 0)::int,
+    coalesce(sum(s.qty) filter (where s.mode = 'retour' and s.condition = 'bon'), 0)::int,
+    coalesce(sum(s.qty) filter (where s.mode = 'retour' and s.condition = 'abime'), 0)::int,
+    greatest(coalesce(sum(s.qty) filter (where s.mode = 'chargement'), 0) - coalesce(sum(s.qty) filter (where s.mode = 'retour'), 0), 0)::int,
+    public.stock_available(i.id, p_event)
+  from public.event_items l join public.stock_items i on i.id = l.item_id
+  left join public.stock_scans s on s.event_id = l.event_id and s.item_id = l.item_id and not s.voided
+  where l.event_id = p_event and public.can_field(p_event)
+  group by l.id, i.id
+  order by i.name
+$$;
+revoke execute on function public.event_scan_summary(uuid) from public, anon;
+grant execute on function public.event_scan_summary(uuid) to authenticated;
+
+-- Fin du retour (dépôt) : enregistre le retour de chaque ligne d'après les scans (bon / à réparer / manquant)
+create or replace function public.scan_close_return(p_event uuid, p_note text default null)
+returns int language plpgsql security definer set search_path = public as $$
+declare r record; n int := 0;
+begin
+  if not public.can_move_stock() then raise exception 'Réservé au dépôt'; end if;
+  for r in select * from public.event_scan_summary(p_event) where status = 'charge' loop
+    perform public.stock_return(r.line_id, r.back_ok, r.back_damaged, 0, r.reserved - r.back_ok - r.back_damaged,
+      coalesce(p_note, case when r.reserved - r.back_ok - r.back_damaged > 0 or r.back_damaged > 0 then 'Constaté au scan du retour' end), null);
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke execute on function public.scan_close_return(uuid, text) from public, anon;
+grant execute on function public.scan_close_return(uuid, text) to authenticated;
+
+-- ==================== 20261207000104_terrain_hors_connexion.sql ====================
+-- =====================================================================
+-- BOHEMIA OS : terrain hors connexion
+-- - Les personnes affectées (équipe OU affectations par rôle) ont accès au terrain de l'événement
+-- - Pointage sur place (arrivée / départ sur le lieu), heure du téléphone + heure de réception
+-- - Checklist d'installation, avec détection des conflits (deux personnes modifient la même case)
+-- - Preuve de livraison (photo) dans les documents terrain
+-- Toutes les écritures portent un identifiant du téléphone (client_uid) : jamais de doublon.
+-- =====================================================================
+
+create or replace function public.can_field(p_event uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.can_move_stock() or public.has_perm('events.manage')
+    or exists (select 1 from public.event_team t where t.event_id = p_event and t.employee_id = public.current_employee_id())
+    or exists (select 1 from public.event_assignments a where a.event_id = p_event and a.employee_id = public.current_employee_id())
+$$;
+
+alter table public.field_docs drop constraint if exists field_docs_kind_check;
+alter table public.field_docs add constraint field_docs_kind_check
+  check (kind in ('bl', 'facture', 'photo_installation', 'probleme', 'manque', 'abime', 'preuve_livraison'));
+
+-- ---------------------------------------------------------------------
+-- Pointage sur place (n'entre pas dans le pointage du bureau ni dans ses règles de wifi)
+-- ---------------------------------------------------------------------
+create table if not exists public.field_punches (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events (id) on delete cascade,
+  employee_id uuid not null references public.employees (id) on delete cascade default public.current_employee_id(),
+  kind text not null check (kind in ('arrivee', 'depart')),
+  punched_at timestamptz not null,                -- heure du téléphone
+  received_at timestamptz not null default now(), -- arrivée au serveur
+  lat numeric(9, 6), lng numeric(9, 6),
+  client_uid text unique
+);
+create index if not exists field_punches_event_idx on public.field_punches (event_id, punched_at);
+alter table public.field_punches enable row level security;
+drop policy if exists fpunch_read on public.field_punches;
+create policy fpunch_read on public.field_punches for select to authenticated
+  using (employee_id = public.current_employee_id() or public.has_perm('attendance.view_all') or public.has_perm('events.manage'));
+drop trigger if exists t_audit on public.field_punches;
+create trigger t_audit after insert or update or delete on public.field_punches for each row execute function public.audit_trigger();
+
+create or replace function public.field_punch(p_event uuid, p_kind text, p_at timestamptz, p_client_uid text, p_lat numeric default null, p_lng numeric default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_last text;
+begin
+  if not public.can_field(p_event) then raise exception 'Vous n''êtes pas affecté(e) à cet événement'; end if;
+  if p_kind not in ('arrivee', 'depart') then raise exception 'Action invalide'; end if;
+  if p_client_uid is not null and exists (select 1 from public.field_punches where client_uid = p_client_uid) then
+    return jsonb_build_object('ok', true, 'status', 'deja_recu');
+  end if;
+  -- l'heure du téléphone ne peut pas être dans le futur ni vieille de plus de 3 jours
+  if p_at > now() + interval '10 minutes' or p_at < now() - interval '3 days' then raise exception 'Heure du téléphone invalide'; end if;
+  select kind into v_last from public.field_punches where event_id = p_event and employee_id = public.current_employee_id() order by punched_at desc limit 1;
+  if p_kind = 'arrivee' and v_last = 'arrivee' then return jsonb_build_object('ok', false, 'status', 'deja', 'error', 'Arrivée déjà pointée sur ce lieu.'); end if;
+  if p_kind = 'depart' and v_last is distinct from 'arrivee' then return jsonb_build_object('ok', false, 'status', 'ordre', 'error', 'Pointez d''abord votre arrivée.'); end if;
+  insert into public.field_punches (event_id, kind, punched_at, lat, lng, client_uid) values (p_event, p_kind, p_at, p_lat, p_lng, p_client_uid);
+  return jsonb_build_object('ok', true, 'status', 'ok');
+end $$;
+revoke execute on function public.field_punch(uuid, text, timestamptz, text, numeric, numeric) from public, anon;
+grant execute on function public.field_punch(uuid, text, timestamptz, text, numeric, numeric) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- Checklist d'installation
+-- ---------------------------------------------------------------------
+create table if not exists public.event_checklist (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events (id) on delete cascade,
+  label text not null check (length(trim(label)) > 0 and length(label) <= 200),
+  sort_order int not null default 100,
+  done boolean not null default false,
+  updated_by uuid references public.employees (id) on delete set null,
+  updated_at timestamptz not null default now(),
+  unique (event_id, label)
+);
+alter table public.event_checklist enable row level security;
+drop policy if exists checklist_read on public.event_checklist;
+create policy checklist_read on public.event_checklist for select to authenticated using (public.can_field(event_id));
+drop trigger if exists t_audit on public.event_checklist;
+create trigger t_audit after insert or update or delete on public.event_checklist for each row execute function public.audit_trigger();
+
+create table if not exists public.field_conflicts (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events (id) on delete cascade,
+  what text not null,
+  mine text, theirs text,
+  by_employee uuid references public.employees (id) on delete set null default public.current_employee_id(),
+  other_employee uuid references public.employees (id) on delete set null,
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz
+);
+alter table public.field_conflicts enable row level security;
+drop policy if exists fconf_read on public.field_conflicts;
+create policy fconf_read on public.field_conflicts for select to authenticated using (public.can_field(event_id));
+
+-- Cases par défaut (créées au premier besoin)
+create or replace function public.checklist_ensure(p_event uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.can_field(p_event) then return; end if;
+  insert into public.event_checklist (event_id, label, sort_order)
+  select p_event, x.l, x.o from (values
+    ('Matériel déchargé et compté', 10), ('Mobilier installé', 20), ('Décor et design posés', 30),
+    ('Photos de l''installation prises', 40), ('Lieu propre, déchets emportés', 50), ('Cliente a vu le résultat', 60)) as x(l, o)
+  on conflict (event_id, label) do nothing;
+end $$;
+revoke execute on function public.checklist_ensure(uuid) from public, anon;
+grant execute on function public.checklist_ensure(uuid) to authenticated;
+
+-- Cocher / décocher. p_base = date de la case vue par le téléphone : si quelqu'un d'autre l'a changée depuis, conflit.
+create or replace function public.checklist_set(p_item uuid, p_done boolean, p_base timestamptz, p_force boolean default false)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare c public.event_checklist; v_name text;
+begin
+  select * into c from public.event_checklist where id = p_item for update;
+  if c.id is null or not public.can_field(c.event_id) then raise exception 'Permission refusée'; end if;
+  if c.done = p_done then return jsonb_build_object('ok', true, 'status', 'deja'); end if;
+  if not p_force and p_base is not null and c.updated_at > p_base + interval '1 second' and c.updated_by is distinct from public.current_employee_id() then
+    select first_name into v_name from public.employees where id = c.updated_by;
+    insert into public.field_conflicts (event_id, what, mine, theirs, other_employee)
+    values (c.event_id, c.label, case when p_done then 'coché' else 'décoché' end, case when c.done then 'coché' else 'décoché' end, c.updated_by);
+    return jsonb_build_object('ok', false, 'status', 'conflit', 'error',
+      format('« %s » a été %s par %s pendant que vous étiez hors connexion.', c.label, case when c.done then 'coché' else 'décoché' end, coalesce(v_name, 'un collègue')));
+  end if;
+  update public.event_checklist set done = p_done, updated_by = public.current_employee_id(), updated_at = now() where id = p_item;
+  return jsonb_build_object('ok', true, 'status', 'ok');
+end $$;
+revoke execute on function public.checklist_set(uuid, boolean, timestamptz, boolean) from public, anon;
+grant execute on function public.checklist_set(uuid, boolean, timestamptz, boolean) to authenticated;
+
+-- ==================== 20261207000105_depenses_personnel.sql ====================
+-- =====================================================================
+-- BOHEMIA OS : dépenses du personnel + factures fournisseurs à réclamer
+-- - Chaque employé (ex. Aymane) saisit SES dépenses, joint le ticket, coche « facture à réclamer ».
+-- - Il ne voit que ses propres lignes (jamais la caisse ni les autres).
+-- - La propriétaire valide ou refuse. Après validation, plus de modification par l'employé :
+--   une correction passe par la propriétaire, avec un motif, et reste tracée (avant / après).
+-- - Rappel chaque lundi 9 h : factures encore à réclamer depuis plus de 7 jours.
+-- Rejouable.
+-- =====================================================================
+
+insert into storage.buckets (id, name, public, file_size_limit) values ('expense-docs', 'expense-docs', false, 15728640)
+on conflict (id) do nothing;
+
+create table if not exists public.staff_expenses (
+  id uuid primary key default gen_random_uuid(),
+  employee_id uuid not null references public.employees (id) on delete cascade default public.current_employee_id(),
+  spent_on date not null default public.local_today(),
+  label text not null check (length(trim(label)) > 0 and length(label) <= 300),
+  supplier text,
+  amount numeric(12, 2) not null check (amount > 0 and amount < 1000000),
+  paid_with text not null default 'especes' check (paid_with in ('especes', 'carte', 'perso', 'virement')),
+  event_id uuid references public.events (id) on delete set null,
+  ticket_path text,
+  invoice_status text not null default 'pas_besoin' check (invoice_status in ('pas_besoin', 'a_reclamer', 'recue')),
+  invoice_path text,
+  invoice_received_at timestamptz,
+  status text not null default 'soumise' check (status in ('soumise', 'validee', 'refusee')),
+  decided_by uuid references public.employees (id) on delete set null,
+  decided_at timestamptz,
+  decision_note text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists staff_expenses_emp_idx on public.staff_expenses (employee_id, spent_on desc);
+create index if not exists staff_expenses_invoice_idx on public.staff_expenses (invoice_status) where invoice_status = 'a_reclamer';
+alter table public.staff_expenses enable row level security;
+
+drop policy if exists sexp_read on public.staff_expenses;
+create policy sexp_read on public.staff_expenses for select to authenticated
+  using (employee_id = public.current_employee_id() or public.has_perm('finance.view'));
+drop policy if exists sexp_insert on public.staff_expenses;
+create policy sexp_insert on public.staff_expenses for insert to authenticated
+  with check (employee_id = public.current_employee_id() and status = 'soumise');
+-- L'employé ne modifie que ses lignes encore « soumise » ; la propriétaire passe par les fonctions
+drop policy if exists sexp_update on public.staff_expenses;
+create policy sexp_update on public.staff_expenses for update to authenticated
+  using (employee_id = public.current_employee_id() and status = 'soumise')
+  with check (employee_id = public.current_employee_id() and status = 'soumise');
+drop policy if exists sexp_delete on public.staff_expenses;
+create policy sexp_delete on public.staff_expenses for delete to authenticated
+  using (employee_id = public.current_employee_id() and status = 'soumise');
+
+drop trigger if exists t_audit on public.staff_expenses;
+create trigger t_audit after insert or update or delete on public.staff_expenses for each row execute function public.audit_trigger();
+
+-- Corrections après validation : jamais effacées
+create table if not exists public.staff_expense_corrections (
+  id uuid primary key default gen_random_uuid(),
+  expense_id uuid not null references public.staff_expenses (id) on delete cascade,
+  field text not null,
+  before_value text,
+  after_value text,
+  reason text not null check (length(trim(reason)) > 0),
+  by_employee uuid references public.employees (id) on delete set null default public.current_employee_id(),
+  created_at timestamptz not null default now()
+);
+alter table public.staff_expense_corrections enable row level security;
+drop policy if exists sexpc_read on public.staff_expense_corrections;
+create policy sexpc_read on public.staff_expense_corrections for select to authenticated
+  using (public.has_perm('finance.view') or exists (select 1 from public.staff_expenses e where e.id = expense_id and e.employee_id = public.current_employee_id()));
+
+-- Garde-fou : une dépense validée ne change plus, sauf facture reçue et corrections tracées
+create or replace function public.staff_expense_guard()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if old.status = 'validee' and current_setting('bohemia.expense_correction', true) is distinct from 'on'
+     and (new.amount, new.label, new.spent_on, new.employee_id, new.paid_with) is distinct from (old.amount, old.label, old.spent_on, old.employee_id, old.paid_with) then
+    raise exception 'Dépense validée : passez par « Corriger » (motif obligatoire).';
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists t_guard on public.staff_expenses;
+create trigger t_guard before update on public.staff_expenses for each row execute function public.staff_expense_guard();
+
+create or replace function public.staff_expense_decide(p_id uuid, p_ok boolean, p_note text default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare e public.staff_expenses;
+begin
+  if not public.has_perm('finance.view') then raise exception 'Permission refusée'; end if;
+  select * into e from public.staff_expenses where id = p_id for update;
+  if e.id is null then raise exception 'Dépense introuvable'; end if;
+  if e.status <> 'soumise' then raise exception 'Déjà décidée'; end if;
+  update public.staff_expenses set status = case when p_ok then 'validee' else 'refusee' end, decided_by = public.current_employee_id(), decided_at = now(),
+    decision_note = nullif(trim(p_note), '') where id = p_id;
+  perform public.notify(e.employee_id, 'depense', case when p_ok then 'Dépense validée' else 'Dépense refusée' end,
+    e.label || coalesce(' : ' || nullif(trim(p_note), ''), ''), '/depenses', 'depense-' || p_id);
+end $$;
+
+create or replace function public.staff_expense_correct(p_id uuid, p_amount numeric, p_label text, p_reason text)
+returns void language plpgsql security definer set search_path = public as $$
+declare e public.staff_expenses;
+begin
+  if not public.has_perm('finance.view') then raise exception 'Permission refusée'; end if;
+  if length(trim(coalesce(p_reason, ''))) = 0 then raise exception 'Motif obligatoire'; end if;
+  select * into e from public.staff_expenses where id = p_id for update;
+  if e.id is null then raise exception 'Dépense introuvable'; end if;
+  perform set_config('bohemia.expense_correction', 'on', true);
+  if p_amount is not null and p_amount <> e.amount then
+    insert into public.staff_expense_corrections (expense_id, field, before_value, after_value, reason) values (p_id, 'montant', e.amount::text, p_amount::text, trim(p_reason));
+    update public.staff_expenses set amount = p_amount where id = p_id;
+  end if;
+  if nullif(trim(p_label), '') is not null and trim(p_label) <> e.label then
+    insert into public.staff_expense_corrections (expense_id, field, before_value, after_value, reason) values (p_id, 'libellé', e.label, trim(p_label), trim(p_reason));
+    update public.staff_expenses set label = trim(p_label) where id = p_id;
+  end if;
+  perform set_config('bohemia.expense_correction', 'off', true);
+end $$;
+
+-- Facture reçue (l'employé pour ses lignes, ou la propriétaire)
+create or replace function public.staff_expense_invoice(p_id uuid, p_path text)
+returns void language plpgsql security definer set search_path = public as $$
+declare e public.staff_expenses;
+begin
+  select * into e from public.staff_expenses where id = p_id for update;
+  if e.id is null or not (e.employee_id = public.current_employee_id() or public.has_perm('finance.view')) then raise exception 'Permission refusée'; end if;
+  update public.staff_expenses set invoice_status = 'recue', invoice_received_at = now(), invoice_path = coalesce(p_path, invoice_path) where id = p_id;
+end $$;
+
+revoke execute on function public.staff_expense_decide(uuid, boolean, text) from public, anon;
+revoke execute on function public.staff_expense_correct(uuid, numeric, text, text) from public, anon;
+revoke execute on function public.staff_expense_invoice(uuid, text) from public, anon;
+grant execute on function public.staff_expense_decide(uuid, boolean, text) to authenticated;
+grant execute on function public.staff_expense_correct(uuid, numeric, text, text) to authenticated;
+grant execute on function public.staff_expense_invoice(uuid, text) to authenticated;
+
+-- Rappel hebdomadaire : factures à réclamer depuis plus de 7 jours (employé concerné + propriétaire)
+create or replace function public.invoice_claim_reminders()
+returns int language plpgsql security definer set search_path = public as $$
+declare r record; n int := 0; v_week text := to_char(now(), 'IYYY-IW');
+begin
+  for r in select employee_id, count(*) c from public.staff_expenses
+           where invoice_status = 'a_reclamer' and status <> 'refusee' and created_at < now() - interval '7 days' group by employee_id loop
+    perform public.notify(r.employee_id, 'facture_a_reclamer', r.c || ' facture(s) fournisseur à réclamer',
+      'Demandez la facture au fournisseur puis touchez « Facture reçue ».', '/depenses?vue=factures', 'fact-' || v_week);
+    n := n + 1;
+  end loop;
+  for r in select o.employee_id, (select count(*) from public.staff_expenses where invoice_status = 'a_reclamer' and status <> 'refusee') c
+           from public.finance_owner o loop
+    if r.c > 0 then
+      perform public.notify(r.employee_id, 'facture_a_reclamer', r.c || ' facture(s) fournisseur à réclamer', null, '/depenses?vue=factures', 'fact-owner-' || v_week);
+    end if;
+  end loop;
+  return n;
+end $$;
+revoke execute on function public.invoice_claim_reminders() from public, anon, authenticated;
+
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule('bohemia-factures') where exists (select 1 from cron.job where jobname = 'bohemia-factures');
+    perform cron.schedule('bohemia-factures', '0 8 * * 1', 'select public.invoice_claim_reminders()');
+  end if;
+end $$;
 
 -- ==================== 20261207000200_vitesse_rls.sql ====================
 -- Vitesse : les règles d'accès (RLS) appelaient has_perm(), current_employee_id(), is_admin()…
@@ -8163,3 +9013,171 @@ end $$;
 -- synthèses déjà calculées pour ces jours : on les recalcule
 select public.recompute_attendance_day(a.employee_id, a.work_date)
 from public.attendance_days a where a.work_date in ('2026-12-14', '2026-12-15');
+
+-- ==================== 20261215000095_rapprochement_kiosque_hors_ligne.sql ====================
+-- 15 déc : refonte de l'interface.
+-- 1) Rapprochement bancaire : une opération du relevé peut régler une ou plusieurs factures d'achat (montant affecté par facture).
+-- 2) Kiosque hors connexion : le pointage gardé sur le kiosque est envoyé au retour du réseau, à l'heure où il a été fait.
+
+create table if not exists public.bank_allocations (
+  id uuid primary key default gen_random_uuid(),
+  bank_line_id uuid not null references public.bank_lines (id) on delete cascade,
+  expense_id uuid not null references public.expenses (id) on delete cascade,
+  amount numeric(12, 2) not null check (amount > 0),
+  created_by uuid references public.employees (id) on delete set null default public.current_employee_id(),
+  created_at timestamptz not null default now()
+);
+create index if not exists bank_allocations_line_idx on public.bank_allocations (bank_line_id);
+create index if not exists bank_allocations_expense_idx on public.bank_allocations (expense_id);
+alter table public.bank_allocations enable row level security;
+drop policy if exists bank_allocations_owner on public.bank_allocations;
+create policy bank_allocations_owner on public.bank_allocations for all to authenticated
+  using ((select public.has_perm('finance.view'))) with check ((select public.has_perm('finance.view')));
+
+-- Pointage fait sur le kiosque sans réseau : mêmes contrôles que kiosk_punch (poste, wifi, PIN, ordre des pointages),
+-- puis l'heure est remise à celle de l'appui (même jour, 12 h au plus, jamais dans le futur) et la journée recalculée.
+create or replace function public.kiosk_punch_offline(p_token text, p_employee uuid, p_pin text, p_kind public.punch_kind, p_at timestamptz,
+  p_ip text default null, p_motif text default null)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare
+  v_res jsonb;
+  v_today date := public.local_today();
+  v_id uuid;
+begin
+  if p_at is null or p_at > now() + interval '2 minutes' or p_at < now() - interval '12 hours'
+     or (p_at at time zone 'Africa/Casablanca')::date <> v_today then
+    return jsonb_build_object('ok', false, 'error', 'Pointage hors connexion trop ancien : demandez à la direction de le corriger.');
+  end if;
+  v_res := public.kiosk_punch(p_token, p_employee, p_pin, p_kind, p_ip, p_motif, null);
+  if coalesce((v_res ->> 'ok')::boolean, false) then
+    select id into v_id from public.time_punches
+    where employee_id = p_employee and work_date = v_today and not voided and kind = p_kind
+    order by created_at desc limit 1;
+    update public.time_punches set punched_at = least(p_at, now()),
+      note = trim(both ' ' from coalesce(note, '') || ' (enregistré hors connexion)')
+    where id = v_id;
+    perform public.recompute_attendance_day(p_employee, v_today);
+    v_res := v_res || jsonb_build_object('at', least(p_at, now()), 'offline', true);
+  end if;
+  return v_res;
+end $$;
+revoke execute on function public.kiosk_punch_offline(text, uuid, text, public.punch_kind, timestamptz, text, text) from public, anon, authenticated;
+grant execute on function public.kiosk_punch_offline(text, uuid, text, public.punch_kind, timestamptz, text, text) to service_role;
+
+-- ==================== 20261215000095_retrait_acces_ghita.sql ====================
+-- 15 déc : la propriétaire retire l'accès de Ghita à Bohemia OS.
+-- Compte de connexion bloqué (réversible) + sessions fermées ; la fiche employé et tout l'historique restent.
+do $$
+declare v_c int; v_user uuid;
+begin
+  select count(*), min(user_id::text)::uuid into v_c, v_user from public.employees where lower(first_name) like 'ghita%';
+  if v_c <> 1 then raise notice 'Retrait accès : % fiche(s) trouvée(s)', v_c; return; end if;
+  if v_user is null then raise notice 'Retrait accès : pas de compte de connexion'; return; end if;
+  update auth.users set banned_until = 'infinity' where id = v_user;
+  delete from auth.sessions where user_id = v_user;
+  delete from auth.refresh_tokens where user_id = v_user::text;
+  raise notice 'Retrait accès : fait';
+exception when others then
+  raise notice 'Retrait accès : impossible (%)', sqlerrm;
+end $$;
+
+-- ==================== 20261215000300_parcours_evenements.sql ====================
+-- 15 déc : parcours Événements (création rapide en brouillon, demande / option / confirmé, activité, fiche en 6 sections).
+-- Rien n'est supprimé : les colonnes existantes restent, les nouvelles sont facultatives.
+
+-- 1) Statut « Option » entre la demande (prospect) et l'événement confirmé.
+alter type public.event_status add value if not exists 'option' after 'devis_envoye';
+
+-- 2) Brouillon : la date peut être inconnue au premier appel.
+alter table public.events alter column event_date drop not null;
+
+-- 3) Activité (Bohemia Events / Bohemia Birthdays), ville, brief, événement d'origine (duplication).
+alter table public.events add column if not exists activity text not null default 'events';
+alter table public.events drop constraint if exists events_activity_check;
+alter table public.events add constraint events_activity_check check (activity in ('events', 'birthdays'));
+alter table public.events add column if not exists city text;
+alter table public.events add column if not exists brief text;
+alter table public.events add column if not exists duplicated_from uuid references public.events (id) on delete set null;
+-- Les anniversaires existants passent dans l'activité Bohemia Birthdays.
+update public.events set activity = 'birthdays' where event_type = 'anniversaire' and activity = 'events';
+create index if not exists events_status_idx on public.events (status);
+
+-- 4) Tâches automatiques : rien tant que c'est une demande ou une option, ou que la date manque.
+create or replace function public.generate_event_tasks(p_event uuid)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  e public.events;
+  t public.task_templates;
+  v_due date;
+  v_n int := 0;
+  v_today date := public.local_today();
+begin
+  if auth.uid() is not null and not (public.has_perm('events.manage') or public.has_perm('tasks.create')) then raise exception 'Permission refusée'; end if;
+  select * into e from public.events where id = p_event;
+  if e.id is null or e.event_date is null or e.status::text in ('prospect', 'option', 'annule', 'realise', 'cloture') then return 0; end if;
+  for t in
+    select * from public.task_templates
+    where is_active and (cardinality(event_types) = 0 or e.event_type = any (event_types))
+    order by sort_order
+  loop
+    v_due := e.event_date + t.offset_days;
+    insert into public.tasks (title, description, expected_result, assignee_id, department_id, event_id, priority,
+      planned_date, due_date, due_time, requires_validation, created_by, template_id, auto_generated)
+    values (t.title, t.description, t.expected_result,
+      coalesce(t.assignee_id, public.department_lead(t.department_id)), t.department_id, e.id,
+      case when v_due < v_today and t.priority in ('normale', 'basse') then 'haute' else t.priority end,
+      greatest(v_due, v_today), greatest(v_due, v_today), t.due_time, t.requires_validation,
+      coalesce(public.current_employee_id(), e.created_by), t.id, true)
+    on conflict (event_id, template_id) where template_id is not null and event_id is not null do nothing;
+    if found then v_n := v_n + 1; end if;
+  end loop;
+  return v_n;
+end $$;
+
+create or replace function public.events_auto_tasks()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_shift int;
+begin
+  if tg_op = 'INSERT' then
+    perform public.generate_event_tasks(new.id);
+  elsif (new.status is distinct from old.status and old.status::text in ('prospect', 'option'))
+     or (old.event_date is null and new.event_date is not null) then
+    perform public.generate_event_tasks(new.id);
+  end if;
+  if tg_op = 'UPDATE' and old.event_date is not null and new.event_date is not null and new.event_date is distinct from old.event_date then
+    v_shift := new.event_date - old.event_date;
+    update public.tasks set
+      due_date = greatest(due_date + v_shift, public.local_today()),
+      planned_date = greatest(coalesce(planned_date, due_date) + v_shift, public.local_today())
+    where event_id = new.id and auto_generated and status in ('a_faire', 'en_attente');
+  end if;
+  if tg_op = 'UPDATE' and new.status = 'annule' and old.status <> 'annule' then
+    update public.tasks set status = 'termine', completed_at = now(), blocked_reason = 'Événement annulé'
+    where event_id = new.id and auto_generated and status in ('a_faire', 'en_attente');
+  end if;
+  return new;
+end $$;
+
+-- 5) Conflits de matériel sur une période : pour chaque article réservé, la quantité qui manque et les autres dossiers concernés.
+create or replace function public.stock_conflicts(p_from date, p_to date)
+returns table (event_id uuid, item_id uuid, item_name text, wanted int, available int, missing int, others uuid[])
+language sql stable security definer set search_path = public as $$
+  select ei.event_id, ei.item_id, i.name, ei.qty, public.stock_available(ei.item_id, ei.event_id),
+         ei.qty - public.stock_available(ei.item_id, ei.event_id),
+         array(select o.event_id from public.event_items o join public.events eo on eo.id = o.event_id
+               where o.item_id = ei.item_id and o.event_id <> ei.event_id and o.status <> 'retourne' and eo.status <> 'annule'
+                 and public.events_overlap(eo.id, ei.event_id))
+  from public.event_items ei
+  join public.events e on e.id = ei.event_id
+  join public.stock_items i on i.id = ei.item_id
+  where e.status <> 'annule' and ei.status <> 'retourne' and e.event_date between p_from and p_to
+    and ei.qty > public.stock_available(ei.item_id, ei.event_id)
+$$;
+revoke execute on function public.stock_conflicts(date, date) from public, anon;
+grant execute on function public.stock_conflicts(date, date) to authenticated;
+
+-- ==================== 20261215000301_vehicule_mission.sql ====================
+-- 15 déc : le véhicule d'une mission (chauffeur, livraison, démontage) pour repérer les chevauchements de véhicule.
+alter table public.event_assignments add column if not exists vehicle_id uuid references public.vehicles (id) on delete set null;
+create index if not exists event_assignments_vehicle_idx on public.event_assignments (vehicle_id, start_at) where vehicle_id is not null;
