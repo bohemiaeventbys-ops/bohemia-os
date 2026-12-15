@@ -72,4 +72,20 @@ let ev2 = (await db.from("events").select("id").eq("name", "TEST Mariage même j
 if (!ev2) ev2 = ok(await db.from("events").insert({ name: "TEST Mariage même jour", event_type: "mariage", status: "confirme", event_date: date, created_by: owner }).select("id").single(), "événement 2");
 await db.from("event_items").upsert([{ event_id: ev2.id, item_id: arche.id, qty: 1 }], { onConflict: "event_id,item_id", ignoreDuplicates: true });
 
-console.log(JSON.stringify({ owner, douae, ayman, chauffeur, install, infog, aymane, client: client.id, event: ev.id, quote: q.id, contract: c.id, event2: ev2.id, password: PASS }, null, 1));
+// Lot 2 : 5 tables rondes ; le mariage du même jour en a déjà 3 → le dépôt en réserve 3 pour l'anniversaire et voit le conflit (il en manque 1)
+const tables = await item("TEST Table ronde blanche", 5, false);
+await db.from("event_items").upsert([{ event_id: ev2.id, item_id: tables.id, qty: 3 }], { onConflict: "event_id,item_id", ignoreDuplicates: true });
+await db.from("events").update({ site_contact_name: "Gardien de la villa", site_contact_phone: "0600000000", access_notes: "Entrée par le portail arrière. Se garer devant le garage.", city: "Casablanca",
+  load_at: `${date}T07:00:00Z`, delivery_at: `${date}T08:00:00Z`, setup_at: `${date}T09:00:00Z`, start_at: `${date}T15:00:00Z`, teardown_at: `${date}T21:00:00Z` }).eq("id", ev.id);
+await db.from("events").update({ setup_at: `${date}T08:30:00Z`, start_at: `${date}T19:00:00Z`, city: "Rabat" }).eq("id", ev2.id);
+let veh = (await db.from("vehicles").select("id").eq("name", "TEST Renault Master").maybeSingle()).data;
+if (!veh) veh = ok(await db.from("vehicles").insert({ name: "TEST Renault Master", plate: "12345-A-6" }).select("id").single(), "véhicule");
+if (!(await db.from("event_assignments").select("id").eq("event_id", ev.id).eq("role", "chauffeur").maybeSingle()).data) {
+  ok(await db.from("event_assignments").insert([
+    { event_id: ev.id, employee_id: chauffeur, role: "chauffeur", mission: "Livraison", start_at: `${date}T07:30:00Z`, end_at: `${date}T10:00:00Z`, vehicle_id: veh.id },
+    { event_id: ev2.id, employee_id: aymane, role: "chauffeur", mission: "Livraison", start_at: `${date}T08:00:00Z`, end_at: `${date}T11:00:00Z`, vehicle_id: veh.id },
+    { event_id: ev.id, employee_id: aymane, role: "magasinier", mission: "Chargement", start_at: `${date}T06:30:00Z`, end_at: `${date}T07:30:00Z` },
+  ]), "missions");
+}
+
+console.log(JSON.stringify({ tables: tables.id, vehicle: veh.id, owner, douae, ayman, chauffeur, install, infog, aymane, client: client.id, event: ev.id, quote: q.id, contract: c.id, event2: ev2.id, password: PASS }, null, 1));

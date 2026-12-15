@@ -50,8 +50,8 @@ export async function WeekPlanning({ monday, session: s, activity }: { monday: s
   }
   // Une même personne sur deux missions qui se chevauchent
   const ids = events.map((e) => e.id);
-  const { data: asg } = ids.length ? await supabase.from("event_assignments").select("event_id, employee_id, start_at, end_at, role, employees(first_name)").in("event_id", ids).not("employee_id", "is", null) : { data: [] };
-  type A = { event_id: string; employee_id: string; start_at: string | null; end_at: string | null; employees: { first_name: string } | null };
+  const { data: asg } = ids.length ? await supabase.from("event_assignments").select("event_id, employee_id, vehicle_id, start_at, end_at, role, employees!event_assignments_employee_id_fkey(first_name), vehicles(name)").in("event_id", ids) : { data: [] };
+  type A = { event_id: string; employee_id: string | null; vehicle_id: string | null; start_at: string | null; end_at: string | null; employees: { first_name: string } | null; vehicles: { name: string } | null };
   const span = (a: A) => {
     const e = byId.get(a.event_id)!;
     const s0 = a.start_at ? Date.parse(a.start_at) : Date.parse(`${e.event_date}T00:00:00Z`);
@@ -61,9 +61,14 @@ export async function WeekPlanning({ monday, session: s, activity }: { monday: s
   const list = (asg ?? []) as unknown as A[];
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     const a = list[i], b = list[j];
-    if (a.employee_id !== b.employee_id || a.event_id === b.event_id) continue;
+    if (a.event_id === b.event_id) continue;
     const x = span(a), y = span(b);
-    if (x.s < y.e && y.s < x.e) {
+    if (!(x.s < y.e && y.s < x.e)) continue;
+    if (a.vehicle_id && a.vehicle_id === b.vehicle_id) {
+      const key = `v|${a.vehicle_id}|${[a.event_id, b.event_id].sort().join("|")}`;
+      if (!seen.has(key)) { seen.add(key); conflicts.push({ kind: "vehicule", label: `${a.vehicles?.name ?? "Un véhicule"} est prévu sur deux missions en même temps`, events: [a.event_id, b.event_id] }); }
+    }
+    if (a.employee_id && a.employee_id === b.employee_id) {
       const key = `p|${a.employee_id}|${[a.event_id, b.event_id].sort().join("|")}`;
       if (seen.has(key)) continue;
       seen.add(key);

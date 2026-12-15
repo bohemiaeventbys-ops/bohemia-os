@@ -33,7 +33,7 @@ export async function ClientFollowCard({ e, s }: { e: EventRow & { track_token?:
   const trackUrl = `${origin}/suivi/${e.track_token}`;
   const pending = proofs?.[0];
   const data = {
-    firstName, eventName: e.name, eventDate: formatDayLong(e.event_date), slot: e.delivery_slot ?? null,
+    firstName, eventName: e.name, eventDate: e.event_date ? formatDayLong(e.event_date) : "date à confirmer", slot: e.delivery_slot ?? null,
     validationUrl: pending ? `${origin}/validation/${pending.share_token}` : null, trackUrl,
     brand: (e.event_type === "anniversaire" ? "Bohemia Birthdays" : "Bohemia Events") as "Bohemia Events" | "Bohemia Birthdays",
   };

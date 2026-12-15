@@ -175,6 +175,7 @@ export default async function Semaine({ searchParams }: { searchParams: Promise<
                     <p className="mt-1 text-sm">{ms.map((a) => `${a.mission ?? ROLES[a.role]?.fr ?? ""}${a.start_at ? ` ${toLocalTime(a.start_at)}` : ""}`).join(" · ")}</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       <Link href={`/evenements/${e.id}/fiche`} className="inline-flex min-h-11 items-center rounded-xl bg-charcoal px-4 text-sm font-bold text-white">{ar ? "البطاقة التقنية" : "Fiche technique"}</Link>
+                      {ms.some((a) => a.role === "chauffeur" || a.role === "magasinier") && <Link href={`/evenements/${e.id}/chauffeur`} className="inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold ring-1 ring-line">{ar ? "بطاقة السائق" : "Fiche chauffeur"}</Link>}
                       <Link href="/terrain" className="inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold ring-1 ring-line">{ar ? "الميدان" : "Terrain"}</Link>
                     </div>
                   </li>

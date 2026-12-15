@@ -25,7 +25,7 @@ export async function GET() {
   const [{ data: evs }, { data: team }, { data: assign }, { data: checks }, { data: proofs }, { data: dphotos }, { data: fdocs }, { data: punches }, quotes] = await Promise.all([
     supabase.from("events").select("id, name, event_type, event_date, address, load_at, delivery_at, setup_at, start_at, teardown_at, access_notes, site_contact_name, site_contact_phone, client_phone").in("id", inIds).order("event_date"),
     supabase.from("event_team").select("event_id, role_label, employees(first_name)").in("event_id", inIds),
-    supabase.from("event_assignments").select("event_id, role, external_name, employees(first_name)").in("event_id", inIds),
+    supabase.from("event_assignments").select("event_id, role, external_name, employees!event_assignments_employee_id_fkey(first_name)").in("event_id", inIds),
     supabase.from("event_checklist").select("id, event_id, label, done, updated_at, sort_order").in("event_id", inIds).order("sort_order"),
     supabase.from("design_proofs").select("id, event_id, title, version, file_path").in("event_id", inIds).eq("status", "valide").order("version", { ascending: false }),
     supabase.from("event_design_photos").select("id, event_id, section, file_path").in("event_id", inIds).order("created_at"),

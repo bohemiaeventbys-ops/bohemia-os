@@ -15,7 +15,19 @@ import { addAssignment, removeAssignment } from "../actions";
 export async function TeamCard({ eventId, eventDate, canEdit, people }: { eventId: string; eventDate: string; canEdit: boolean; people: Employee[] }) {
   const supabase = await createClient();
   const { data } = await supabase.from("event_assignments").select("*").eq("event_id", eventId).order("start_at", { nullsFirst: false });
-  const list = (data ?? []) as Assignment[];
+  const list = (data ?? []) as (Assignment & { vehicle_id?: string | null })[];
+  const { data: vehs } = await supabase.from("vehicles").select("id, name, plate").order("name");
+  const vehName = new Map((vehs ?? []).map((v) => [v.id as string, `${v.name}${v.plate ? ` · ${v.plate}` : ""}`]));
+  // Le même véhicule sur une autre mission au même moment
+  const vIds = Array.from(new Set(list.map((a) => a.vehicle_id).filter(Boolean))) as string[];
+  const { data: vOther } = vIds.length ? await supabase.from("event_assignments").select("vehicle_id, start_at, end_at, event_id, events(name)").in("vehicle_id", vIds).neq("event_id", eventId).not("start_at", "is", null) : { data: [] };
+  const vConflict = (a: { vehicle_id?: string | null; start_at: string | null; end_at: string | null }) => {
+    if (!a.vehicle_id || !a.start_at) return null;
+    const s0 = Date.parse(a.start_at), e0 = a.end_at ? Date.parse(a.end_at) : s0 + 3600000;
+    const o = ((vOther ?? []) as unknown as { vehicle_id: string; start_at: string; end_at: string | null; events: { name: string } | null }[])
+      .find((x) => x.vehicle_id === a.vehicle_id && Date.parse(x.start_at) < e0 && (x.end_at ? Date.parse(x.end_at) : Date.parse(x.start_at) + 3600000) > s0);
+    return o?.events?.name ?? null;
+  };
   const map = new Map(people.map((p) => [p.id, p]));
 
   // Conflits : la même personne sur un autre événement au même moment
@@ -55,7 +67,9 @@ export async function TeamCard({ eventId, eventDate, canEdit, people }: { eventI
                     {a.start_at && <span className="font-semibold tabular-nums text-ink">{toLocalISODate(a.start_at) !== eventDate ? `${formatDate(a.start_at)} ` : ""}{toLocalTime(a.start_at)}{a.end_at ? ` → ${toLocalTime(a.end_at)}` : ""}</span>}
                     {!p && a.external_phone && <span className="tabular-nums">{a.external_phone}</span>}
                   </p>
+                  {a.vehicle_id && <p className="text-sm text-ink-600">🚚 {vehName.get(a.vehicle_id) ?? "Véhicule"}</p>}
                   {c && <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-clay-700"><AlertTriangle className="h-3.5 w-3.5" /> Déjà prise au même moment : {c}</p>}
+                  {vConflict(a) && <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-clay-700"><AlertTriangle className="h-3.5 w-3.5" /> Véhicule déjà prévu au même moment : {vConflict(a)}</p>}
                 </div>
                 {canEdit && (
                   <ActionForm action={removeAssignment}>
@@ -97,6 +111,9 @@ export async function TeamCard({ eventId, eventDate, canEdit, people }: { eventI
                 <label className="block text-xs font-semibold text-ink-500">Début<Input name="start" type="time" className="mt-1 h-12" /></label>
                 <label className="block text-xs font-semibold text-ink-500">Fin<Input name="end" type="time" className="mt-1 h-12" /></label>
               </div>
+              <label className="block text-xs font-semibold text-ink-500">Véhicule (chauffeur, livraison)
+                <Select name="vehicle_id" defaultValue="" className="mt-1 h-12"><option value="">Aucun</option>{(vehs ?? []).map((v) => <option key={v.id as string} value={v.id as string}>{vehName.get(v.id as string)}</option>)}</Select>
+              </label>
               <label className="flex items-center gap-2 self-end pb-3 text-sm font-semibold"><input type="checkbox" name="is_lead" className="h-5 w-5" /> Responsable principal</label>
             </div>
             <details className="text-sm">

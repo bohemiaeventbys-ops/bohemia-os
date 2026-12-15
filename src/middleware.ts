@@ -62,9 +62,10 @@ export async function middleware(request: NextRequest) {
   }
   // Double vérification : un compte qui l'a activée doit taper son code (application d'authentification)
   // avant d'ouvrir quoi que ce soit, y compris les liens directs, PDF et exports.
-  if (user && !isPublic && user.factors?.some((f) => f.status === "verified")) {
+  // (lu dans la session déjà présente : pas d'appel réseau en plus ; rien à faire si la session est déjà au niveau 2)
+  if (user && !isPublic && (user as { aal?: string }).aal !== "aal2") {
     const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal && aal.currentLevel !== "aal2") {
+    if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
       if (pathname.startsWith("/api/")) return new NextResponse("Code de vérification requis", { status: 401 });
       const url = request.nextUrl.clone();
       url.pathname = "/connexion/verification";
