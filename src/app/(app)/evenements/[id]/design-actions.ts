@@ -113,7 +113,7 @@ export async function removeDesign(eventId: string, proofId: string): Promise<R>
   return { ok: true };
 }
 
-const SECTIONS = ["setup", "welcome", "autres"] as const;
+const SECTIONS = ["setup", "welcome", "autres", "collab"] as const;
 
 /** Photos des rubriques Set up / Welcome board / Autres (déjà envoyées dans le stockage). */
 export async function registerSectionPhotos(eventId: string, section: string, paths: string[]): Promise<R> {

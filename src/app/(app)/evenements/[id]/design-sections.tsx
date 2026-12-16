@@ -16,7 +16,7 @@ export const DESIGN_SECTIONS = [
 
 export type SectionPhoto = { id: string; section: string; url: string | null };
 
-function SectionUpload({ eventId, section, btn }: { eventId: string; section: string; btn: string }) {
+export function SectionUpload({ eventId, section, btn }: { eventId: string; section: string; btn: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -58,7 +58,7 @@ function SectionUpload({ eventId, section, btn }: { eventId: string; section: st
   );
 }
 
-function RemovePhoto({ eventId, id }: { eventId: string; id: string }) {
+export function RemovePhoto({ eventId, id }: { eventId: string; id: string }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   return (

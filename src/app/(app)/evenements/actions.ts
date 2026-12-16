@@ -50,7 +50,7 @@ function payload(fd: FormData) {
     site_contact_phone: str(fd, "site_contact_phone"),
     ...(fd.has("child_name") ? { child_name: str(fd, "child_name"), child_age: str(fd, "child_age") } : {}),
     ...(fd.has("theme") ? { theme: str(fd, "theme") } : {}),
-    ...(fd.has("activity") ? { activity: str(fd, "activity") === "birthdays" ? "birthdays" : "events" } : {}),
+    ...(fd.has("activity") ? { activity: (["birthdays", "collab"].includes(str(fd, "activity") ?? "") ? str(fd, "activity") : "events") } : {}),
     ...(fd.has("city") ? { city: str(fd, "city") } : {}),
     ...(fd.has("brief") ? { brief: str(fd, "brief") } : {}),
   };
@@ -263,7 +263,8 @@ export async function createDraftEvent(_: ActionResult, fd: FormData): Promise<A
   const s = await requireSession();
   if (!s.can("events.manage")) return { error: "Vous n'avez pas le droit de créer un événement." };
   const supabase = await createClient();
-  const activity = str(fd, "activity") === "birthdays" ? "birthdays" : "events";
+  const act = str(fd, "activity");
+  const activity = act === "birthdays" || act === "collab" ? act : "events";
   const type = str(fd, "event_type") ?? (activity === "birthdays" ? "anniversaire" : "autre");
   const date = str(fd, "event_date");
   const status = ["prospect", "option", "confirme"].includes(str(fd, "status") ?? "") ? str(fd, "status")! : "prospect";
@@ -292,14 +293,15 @@ export async function createDraftEvent(_: ActionResult, fd: FormData): Promise<A
   }
   const typeLabel: Record<string, string> = { mariage: "Mariage", anniversaire: "Anniversaire", baby_shower: "Baby shower", bapteme: "Baptême", corporate: "Corporate", ramadan: "Ramadan", stand: "Stand", ohmybox: "OHMYBOX", autre: "Événement" };
   const child = str(fd, "child_name");
-  const name = str(fd, "name") ?? [type === "anniversaire" && child ? `Anniversaire ${child}` : typeLabel[type] ?? "Événement", clientName].filter(Boolean).join(" · ");
+  const name = str(fd, "name") ?? [activity === "collab" ? "Collab" : type === "anniversaire" && child ? `Anniversaire ${child}` : typeLabel[type] ?? "Événement", clientName].filter(Boolean).join(" · ");
   const { data, error } = await supabase.from("events").insert({
     name, activity, event_type: type, status, event_date: date, city: str(fd, "city"), manager_id: str(fd, "manager_id"),
     client_id: clientId, client_name: clientName, client_phone: phone, child_name: child, created_by: s.employee.id,
   }).select("id").single();
   if (error) return fail(error);
+  if (activity === "collab" && (s.can("finance.view") || s.can("quotes.make"))) await supabase.from("event_collabs").insert({ event_id: data.id, instagram: str(fd, "instagram") });
   revalidatePath("/evenements");
-  return { redirect: `/evenements/${data.id}?nouveau=1` };
+  return { redirect: activity === "collab" ? `/evenements/${data.id}?section=collab` : `/evenements/${data.id}?nouveau=1` };
 }
 
 /** Dupliquer : reprend la structure (type, client, lieu, brief, options, tâches utiles) dans un nouveau brouillon sans date ni réservation. */
