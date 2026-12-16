@@ -19,6 +19,9 @@ export function PasteImage() {
   const [has, setHas] = useState(false);
   const [scrolling, setScrolling] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // Téléphone : toucher un champ photo ouvre 3 choix (bibliothèque, appareil photo, coller)
+  const [sheet, setSheet] = useState<HTMLInputElement | null>(null);
+  const bypass = useRef(false);
 
   useEffect(() => {
     const inputs = () => Array.from(document.querySelectorAll<HTMLInputElement>('input[type="file"]')).filter((i) => isImageInput(i) && visible(i));
@@ -44,12 +47,33 @@ export function PasteImage() {
       if (put(files)) e.preventDefault();
     };
     document.addEventListener("paste", onPaste);
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    const onClick = (e: MouseEvent) => {
+      const t = e.target;
+      if (!touch || bypass.current || !(t instanceof HTMLInputElement) || t.type !== "file" || !isImageInput(t) || t.dataset.direct) return;
+      e.preventDefault();
+      last.current = { el: t, at: Date.now() };
+      setSheet(t);
+    };
+    document.addEventListener("click", onClick, true);
     // Le bouton se cache pendant qu'on fait défiler (il ne gêne plus les cases)
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onScroll = () => { setScrolling(true); clearTimeout(timer); timer = setTimeout(() => setScrolling(false), 900); };
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => { clearTimeout(timer); window.removeEventListener("scroll", onScroll); mo.disconnect(); document.removeEventListener("pointerdown", remember, true); document.removeEventListener("focusin", remember, true); document.removeEventListener("paste", onPaste); };
+    return () => { clearTimeout(timer); window.removeEventListener("scroll", onScroll); mo.disconnect(); document.removeEventListener("pointerdown", remember, true); document.removeEventListener("focusin", remember, true); document.removeEventListener("paste", onPaste); document.removeEventListener("click", onClick, true); };
   }, []);
+
+  /** Ouvre le sélecteur du téléphone : bibliothèque (sans capture) ou appareil photo (capture). */
+  function open(el: HTMLInputElement, camera: boolean) {
+    const had = el.getAttribute("capture");
+    if (camera) el.setAttribute("capture", "environment"); else el.removeAttribute("capture");
+    bypass.current = true;
+    setSheet(null);
+    try { el.click(); } finally {
+      bypass.current = false;
+      setTimeout(() => { if (had === null) el.removeAttribute("capture"); else el.setAttribute("capture", had); }, 1500);
+    }
+  }
 
   function target(): HTMLInputElement | null {
     const all = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="file"]')).filter((i) => isImageInput(i) && visible(i));
@@ -81,7 +105,9 @@ export function PasteImage() {
 
   function flash(t: string) { setMsg(t); setTimeout(() => setMsg(null), 3500); }
 
-  async function fromButton() {
+  async function fromButton(el?: HTMLInputElement) {
+    if (el) last.current = { el, at: Date.now() };
+    setSheet(null);
     try {
       const items = await navigator.clipboard.read();
       const files: File[] = [];
@@ -98,8 +124,19 @@ export function PasteImage() {
 
   return (
     <>
+      {sheet && (
+        <div className="fixed inset-0 z-[60] flex items-end bg-ink/40 print:hidden" onClick={() => setSheet(null)}>
+          <div role="dialog" aria-label="Ajouter une photo" className="w-full space-y-2 rounded-t-3xl bg-paper p-4 pb-8 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <p className="pb-1 text-center text-sm font-semibold text-ink-500">Ajouter une photo</p>
+            <button type="button" onClick={() => open(sheet, false)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-sand-50 px-4 text-lg font-bold ring-1 ring-line">🖼️ Bibliothèque du téléphone</button>
+            <button type="button" onClick={() => open(sheet, true)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-sand-50 px-4 text-lg font-bold ring-1 ring-line">📷 Prendre une photo</button>
+            <button type="button" onClick={() => fromButton(sheet)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-sand-50 px-4 text-lg font-bold ring-1 ring-line">📋 Coller une photo copiée</button>
+            <button type="button" onClick={() => setSheet(null)} className="min-h-12 w-full rounded-2xl text-base font-semibold text-ink-500">Annuler</button>
+          </div>
+        </div>
+      )}
       {has && (
-        <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={fromButton}
+        <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => fromButton()}
           aria-label="Coller une image" title="Coller une image"
           className={`fixed bottom-24 right-3 z-[45] grid h-12 w-12 place-items-center rounded-full bg-teal-700/90 text-xl shadow-lg ring-2 ring-ivory transition-opacity duration-200 lg:bottom-6 print:hidden ${scrolling ? "pointer-events-none opacity-0" : "opacity-100"}`}>
           📋
