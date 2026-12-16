@@ -34,7 +34,7 @@ export function buildRubriques(s: Session): (NavItem & { children: SubItem[]; ar
   const fin = s.can("finance.view");
   const managerish = s.isAdmin || s.managedDepartmentIds.length > 0;
   const stockAccess = s.can("stock.move") || s.can("stock.manage") || !s.simple;
-  const eventsAccess = !s.simple || s.can("design.manage") || s.can("events.manage");
+  const eventsAccess = !s.simple || s.can("design.manage") || s.can("events.manage") || s.can("stock.move") || s.can("stock.manage");
   const teamLead = managerish || s.can("attendance.view_all");
   const R: (NavItem & { children: SubItem[]; ar: string })[] = [];
   const sub = (label: string, ar: string, href: string, match?: string[]): SubItem => ({ label, ar, href, match });
