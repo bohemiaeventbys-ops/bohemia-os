@@ -7,6 +7,9 @@ import { useEffect, useRef, useState } from "react";
  * Fonctionne partout où il y a un champ fichier : l'image va dans le dernier champ touché, sinon le premier visible.
  */
 const isImageInput = (el: HTMLInputElement) => !el.disabled && (!el.accept || /image|\*/.test(el.accept));
+/** Champ qui n'accepte QUE des photos : seul cas où l'on remplace le sélecteur du téléphone par les 3 choix
+ *  (un champ qui accepte aussi PDF ou fichiers garde le sélecteur normal, qui propose « Fichiers »). */
+const photoOnly = (el: HTMLInputElement) => !!el.accept && el.accept.split(",").every((a) => a.trim().startsWith("image/"));
 
 function visible(el: Element) {
   const box = (el.closest("label, form") ?? el) as HTMLElement;
@@ -50,7 +53,7 @@ export function PasteImage() {
     const touch = window.matchMedia("(pointer: coarse)").matches;
     const onClick = (e: MouseEvent) => {
       const t = e.target;
-      if (!touch || bypass.current || !(t instanceof HTMLInputElement) || t.type !== "file" || !isImageInput(t) || t.dataset.direct) return;
+      if (!touch || bypass.current || !(t instanceof HTMLInputElement) || t.type !== "file" || !isImageInput(t) || !photoOnly(t) || t.dataset.direct) return;
       e.preventDefault();
       last.current = { el: t, at: Date.now() };
       setSheet(t);
