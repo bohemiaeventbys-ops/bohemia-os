@@ -36,6 +36,41 @@ for pack in "${packs[@]}"; do
       photos=$((photos + 1))
     done < <(jq -r '.[] | [.legacy_id, (.photo // "")] | @tsv' "$work/x/achats.json")
     json=$(sed "s/'/''/g" "$work/x/achats.json")
+    if jq -e 'type == "array" and length > 0 and (.[0].only_photo == true)' "$work/x/achats.json" >/dev/null; then
+    # Envoi « photos seulement » : relie la photo aux factures sans document (ou dont le document est introuvable).
+    # Ne touche à rien d'autre (statut, remarques, montants).
+    cat > "$work/f.sql" <<SQL
+do \$\$
+declare r jsonb; sid uuid; eid uuid; p text; n int := 0;
+begin
+  for r in select * from jsonb_array_elements('$json'::jsonb) loop
+    continue when r->>'photo' is null;
+    p := 'expenses/rappro/' || (r->>'legacy_id') || '.jpg';
+    select id into eid from public.expenses where legacy_id = r->>'legacy_id' limit 1;
+    if eid is null and r->>'supplier' is not null then
+      select id into sid from public.suppliers where lower(regexp_replace(name, '[^a-zA-Z0-9]', '', 'g')) = lower(regexp_replace(r->>'supplier', '[^a-zA-Z0-9]', '', 'g')) limit 1;
+      if sid is not null then
+        select e.id into eid from public.expenses e where e.supplier_id = sid and (
+          (r->>'number' is not null and e.invoice_number = r->>'number')
+          or (e.amount_mad = (r->>'ttc')::numeric and e.invoice_date = (r->>'date')::date)) limit 1;
+      end if;
+    end if;
+    continue when eid is null;
+    update public.expenses e set invoice_path = p
+     where e.id = eid and (e.invoice_path is null
+       or not exists (select 1 from storage.objects o where o.bucket_id = 'purchase-files' and o.name = e.invoice_path));
+    if found then n := n + 1; end if;
+  end loop;
+  raise notice 'documents relies %', n;
+end \$\$;
+select count(*) filter (where invoice_path is null and reconcile is not null and reconcile <> 'a_completer') as sans_document,
+  count(*) filter (where invoice_path is not null and not exists (select 1 from storage.objects o where o.bucket_id = 'purchase-files' and o.name = invoice_path)) as document_introuvable
+from public.expenses;
+SQL
+    q < "$work/f.sql" | jq -c '.' || { echo "::error::Liaison des photos échouée"; exit 1; }
+    echo "Photos envoyées : $photos"
+    fi
+    else
     cat > "$work/a.sql" <<SQL
 do \$\$
 declare r jsonb; sid uuid; eid uuid; nm text; w text; n int; ok int := 0; skip int := 0;
