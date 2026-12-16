@@ -18,9 +18,9 @@ export async function uploadInspirationFiles(eventId: string, list: File[], setB
   for (const [i, f] of files.entries()) {
     setBusy(`Photo ${i + 1} sur ${files.length}…`);
     const body = await shrinkImage(f, 1800, 0.82);
-    const path = `${eventId}/inspirations/${rid()}.jpg`;
-    const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: "image/jpeg" });
-    if (error) throw new Error("Envoi impossible : vérifiez le réseau et réessayez.");
+    const path = `${eventId}/inspirations/${rid()}.${body.type === "image/jpeg" ? "jpg" : (f.name.split(".").pop() || "img").toLowerCase()}`;
+    const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: body.type || "image/jpeg" });
+    if (error) throw new Error(`Envoi impossible : vérifiez le réseau et réessayez. (${error.message})`);
     paths.push(path);
   }
   if (paths.length) {
@@ -37,7 +37,9 @@ export async function uploadDesignFile(eventId: string, f: File, setBusy: (s: st
   if (f.size > 25 * 1024 * 1024) throw new Error("Fichier trop lourd (25 Mo max).");
   setBusy("Préparation…");
   const body = pdf ? f : await shrinkImage(f, 2600, 0.9);
-  const path = `${eventId}/${rid()}.${pdf ? "pdf" : "jpg"}`;
+  const jpg = !pdf && body.type === "image/jpeg";
+  const ext = pdf ? "pdf" : jpg ? "jpg" : (f.name.split(".").pop() || "img").toLowerCase();
+  const path = `${eventId}/${rid()}.${ext}`;
   let previewPath: string | null = null;
   if (pdf) {
     const prev = await pdfFirstPage(f);
@@ -49,8 +51,8 @@ export async function uploadDesignFile(eventId: string, f: File, setBusy: (s: st
     }
   }
   setBusy("Envoi du design…");
-  const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: pdf ? "application/pdf" : "image/jpeg" });
-  if (error) throw new Error("Envoi impossible : vérifiez le réseau et réessayez.");
+  const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: pdf ? "application/pdf" : body.type || "application/octet-stream" });
+  if (error) throw new Error(`Envoi impossible : vérifiez le réseau et réessayez. (${error.message})`);
   const r = await registerDesign(eventId, path, previewPath, "Design");
   if (!r.ok) throw new Error(r.error);
 }

@@ -3,6 +3,15 @@
 /** Réduit une photo (JPEG) avant l'envoi. */
 export async function shrinkImage(file: Blob, max = 2000, quality = 0.85): Promise<Blob> {
   if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
+  try {
+    return await shrink(file, max, quality);
+  } catch {
+    // Format non lisible par le navigateur (ex. HEIC sur ordinateur) : on envoie le fichier tel quel
+    return file;
+  }
+}
+
+async function shrink(file: Blob, max: number, quality: number): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
