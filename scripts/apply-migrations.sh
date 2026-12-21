@@ -1,46 +1,14 @@
 #!/usr/bin/env bash
-# Applique dans Supabase les mises à jour (supabase/migrations) qui n'y sont pas encore.
-# Lancé par GitHub à chaque envoi sur main. Plus rien à coller à la main.
-# Besoin : le secret GitHub SUPABASE_ACCESS_TOKEN (jeton personnel Supabase).
+# DIAGNOSTIC TEMPORAIRE (lecture seule) : pourquoi le pointage ne marche plus. Aucun nom affiché.
 set -euo pipefail
 REF="${SUPABASE_PROJECT_REF:-ixiidmyubrejmfqmargx}"
 API="https://api.supabase.com/v1/projects/$REF/database/query"
-# Tout ce qui est jusqu'ici a déjà été collé à la main : on le note comme fait, sans le relancer.
-BASELINE="20261201000027"
-
-if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
-  echo "::warning::Secret SUPABASE_ACCESS_TOKEN absent : rien n'est appliqué."
-  exit 0
-fi
-
-q() { # exécute du SQL (fichier ou texte sur l'entrée standard), affiche la réponse JSON
-  local out code
-  out=$(jq -Rs '{query: .}' | curl -sS -w '\n%{http_code}' -X POST "$API" \
-    -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-)
-  code=$(tail -n1 <<<"$out"); out=$(sed '$d' <<<"$out")
-  if [ "$code" -ge 300 ]; then echo "Erreur $code : $out" >&2; return 1; fi
-  printf '%s' "$out"
-}
-
-q <<'SQL' >/dev/null
-create table if not exists public._bohemia_migrations (name text primary key, applied_at timestamptz not null default now(), auto boolean not null default true);
-alter table public._bohemia_migrations enable row level security;
-revoke all on public._bohemia_migrations from anon, authenticated;
-SQL
-
-done_list=$(echo "select coalesce(json_agg(name), '[]') as n from public._bohemia_migrations;" | q | jq -r '.[0].n[]?')
-
-applied=0
-for f in supabase/migrations/*.sql; do
-  name=$(basename "$f" .sql); ver=${name%%_*}
-  if grep -qx "$name" <<<"$done_list"; then continue; fi
-  if [[ "$ver" < "$BASELINE" || "$ver" == "$BASELINE" ]]; then
-    echo "insert into public._bohemia_migrations (name, auto) values ('$name', false) on conflict do nothing;" | q >/dev/null
-    continue
-  fi
-  echo "→ $name"
-  q < "$f" >/dev/null
-  echo "insert into public._bohemia_migrations (name) values ('$name') on conflict do nothing;" | q >/dev/null
-  applied=$((applied + 1))
-done
-echo "Mises à jour appliquées : $applied"
+q() { jq -Rs '{query: .}' | curl -sS -X POST "$API" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-; echo; }
+echo "== office_ips"; echo "select office_ips from public.company_settings;" | q
+echo "== kiosques"; echo "select left(id::text,8) id, is_active, allowed_ip, employee_id is not null as perso, last_seen_at from public.kiosk_devices order by last_seen_at desc nulls last;" | q
+echo "== demandes wifi"; echo "select network, status, created_at, decided_at from public.wifi_requests order by created_at desc limit 30;" | q
+echo "== pointages par jour"; echo "select work_date, count(*) filter (where not voided) n, count(distinct employee_id) pers, count(*) filter (where kiosk_id is null) sans_kiosque from public.time_punches where work_date > current_date - 14 group by 1 order by 1;" | q
+echo "== dernieres migrations"; echo "select name, applied_at from public._bohemia_migrations order by applied_at desc limit 8;" | q
+echo "== fonctions"; echo "select p.proname, pg_get_function_identity_arguments(p.oid) from pg_proc p where p.proname in ('kiosk_punch','self_punch','kiosk_punch_offline','scheduled_hours','recompute_attendance_day');" | q
+echo "== employes actifs"; echo "select count(*) from public.employees where status='actif';" | q
+echo "== notifications wifi recentes"; echo "select kind, created_at from public.notifications where kind='wifi_demande' order by created_at desc limit 10;" | q
