@@ -14,21 +14,36 @@ export async function selfPunch(kind: PunchKind, motif?: string): Promise<{ ok: 
   const s = await requireSession();
   if (!KINDS.includes(kind)) return { ok: false, error: "Action invalide." };
   if (kind === "sortie" && (!motif || !MOTIFS.includes(motif))) return { ok: false, error: "Choisissez le motif de la sortie." };
-  const { data, error } = await createAdminClient().rpc("self_punch", {
-    p_employee: s.employee.id, p_kind: kind, p_ip: await clientIp(), p_motif: kind === "sortie" ? motif : null,
-  });
+  const admin = createAdminClient();
+  const ip = await clientIp();
+  const punch = () => admin.rpc("self_punch", { p_employee: s.employee.id, p_kind: kind, p_ip: ip, p_motif: kind === "sortie" ? motif : null });
+  let { data, error } = await punch();
   if (error) return { ok: false, error: "Erreur d'enregistrement. Réessayez." };
+  let res = data as { ok: boolean; error?: string; at?: string; wifiWaiting?: boolean };
+  // Wifi pas reconnu (l'adresse du bureau change souvent) : on demande l'ajout tout de suite.
+  // Dès que 2 collègues le demandent, le wifi est ajouté tout seul et le pointage passe.
+  if (!res.ok && ip && /wifi/i.test(res.error ?? "")) {
+    const { data: w } = await admin.rpc("wifi_request", { p_employee: s.employee.id, p_network: ip });
+    const wr = (w ?? {}) as { accepted?: boolean; waiting?: boolean };
+    if (wr.accepted) {
+      ({ data, error } = await punch());
+      if (error) return { ok: false, error: "Erreur d'enregistrement. Réessayez." };
+      res = data as typeof res;
+    } else if (wr.waiting) {
+      res = { ok: false, wifiWaiting: true, error: "Wifi du bureau pas encore reconnu. Demandez à un collègue au bureau d'appuyer aussi sur « Pointer » : le wifi sera ajouté tout seul, puis réessayez." };
+    }
+  }
   revalidatePath("/semaine");
   revalidatePath("/pointage");
-  return data as { ok: boolean; error?: string; at?: string };
+  return res;
 }
 
 /** Au bureau mais wifi pas reconnu : demande d'ajout de ce wifi, envoyée à la propriétaire pour accord. */
-export async function requestOfficeWifi(): Promise<{ ok: boolean; error?: string; already?: boolean }> {
+export async function requestOfficeWifi(): Promise<{ ok: boolean; error?: string; already?: boolean; accepted?: boolean }> {
   const s = await requireSession();
   const { data, error } = await createAdminClient().rpc("wifi_request", { p_employee: s.employee.id, p_network: await clientIp() });
   if (error) return { ok: false, error: "Erreur d'envoi. Réessayez." };
-  return data as { ok: boolean; error?: string; already?: boolean };
+  return data as { ok: boolean; error?: string; already?: boolean; accepted?: boolean };
 }
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
