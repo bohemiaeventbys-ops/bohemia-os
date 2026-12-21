@@ -19,7 +19,7 @@ export function PunchButtons({ state, lang = "fr" }: { state: "avant" | "present
   const [done, setDone] = useState<string | null>(null);
   const askWifi = () => start(async () => {
     const r = await requestOfficeWifi();
-    setWifiMsg(!r.ok ? r.error ?? "Erreur" : r.already ? "Ce wifi est déjà enregistré : réessayez de pointer." : "📨 Demande envoyée à la direction. Dès qu'elle accepte, vous pourrez pointer.");
+    setWifiMsg(!r.ok ? r.error ?? "Erreur" : r.already || r.accepted ? "✓ Wifi du bureau reconnu : réessayez de pointer." : "📨 Demande envoyée. Dès qu'un 2e collègue au bureau appuie aussi, le wifi est ajouté tout seul.");
   });
   const router = useRouter();
   const go = (kind: PunchKind, motif?: string) => start(async () => {
@@ -51,7 +51,7 @@ export function PunchButtons({ state, lang = "fr" }: { state: "avant" | "present
       )}
       {done && !err && <p className="rounded-xl bg-sage-50 px-3 py-2 text-center text-base font-bold text-sage-700 ring-1 ring-sage-200" role="status">{done}</p>}
       {err && <p className="rounded-xl bg-clay-50 px-3 py-2 text-center text-sm font-bold text-clay-700 ring-1 ring-clay-200" role="alert">{err}</p>}
-      {err && /wifi/i.test(err) && !wifiMsg && (
+      {err && /wifi/i.test(err) && !/collègue/.test(err) && !wifiMsg && (
         <button type="button" disabled={pending} onClick={askWifi} className={buttonClass("secondary", "lg", "w-full")}>
           📶 Je suis au bureau : demander l&apos;ajout de ce wifi
         </button>
