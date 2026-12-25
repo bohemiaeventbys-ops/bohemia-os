@@ -156,5 +156,57 @@ select count(*) as virements_recus from public.bank_lines where category = 'vent
 SQL
     q < "$work/v.sql" | jq -c '.' || { echo "::error::Import des virements échoué"; exit 1; }
   fi
+  # Factures de vente déjà émises (factures-ventes.json) : client, lignes, paiements reçus, lien avec le relevé.
+  # Rien n'est écrit pour une facture si la vente semble déjà enregistrée (« doublon »). Relancer ne recrée rien (« deja »).
+  if [ -f "$work/x/factures-ventes.json" ]; then
+    json=$(sed "s/'/''/g" "$work/x/factures-ventes.json")
+    cat > "$work/fv.sql" <<SQL
+select set_config('import.fv', '{"cree":0,"deja":0,"doublon":0,"lignes_releve":0}', false);
+do \$\$
+declare
+  r jsonb; cid uuid; iid uuid; res jsonb := '{"cree":0,"deja":0,"doublon":0,"lignes_releve":0}'; k text; n int; v_ttc numeric; v_ice text;
+begin
+  for r in select * from jsonb_array_elements('$json'::jsonb) loop
+    cid := null; v_ice := nullif(regexp_replace(coalesce(r->'client'->>'ice', ''), '\D', '', 'g'), '');
+    select id into cid from public.clients
+    where (v_ice is not null and regexp_replace(coalesce(ice, ''), '\D', '', 'g') = v_ice)
+       or lower(regexp_replace(name, '[^a-zA-Z0-9]', '', 'g')) = lower(regexp_replace(r->'client'->>'name', '[^a-zA-Z0-9]', '', 'g'))
+    order by (v_ice is not null and regexp_replace(coalesce(ice, ''), '\D', '', 'g') = v_ice) desc, created_at limit 1;
+    select round(sum((l->>'qty')::numeric * (l->>'unit_price')::numeric) * (1 + (r->>'vat')::numeric / 100), 2) into v_ttc from jsonb_array_elements(r->'lines') l;
+
+    if exists (select 1 from public.invoices where legacy_id = r->>'legacy_id') then k := 'deja';
+    elsif exists (
+      select 1 from public.invoices i where i.number = r->>'number' or (i.status <> 'annulee' and (
+        (i.client_id = cid and (i.total_mad = v_ttc or i.total_mad in (select (p->>'amount')::numeric from jsonb_array_elements(r->'payments') p)))
+        or i.id in (select b.invoice_id from public.bank_lines b, jsonb_array_elements(r->'payments') p
+                    where b.credit = (p->>'amount')::numeric and abs(b.op_date - (p->>'date')::date) <= 3)))) then k := 'doublon';
+    else
+      k := 'cree';
+      if cid is null then
+        insert into public.clients (kind, name, ice, city, created_by) values ('entreprise', r->'client'->>'name', v_ice, null, null) returning id into cid;
+      elsif v_ice is not null then
+        update public.clients set ice = v_ice where id = cid and coalesce(trim(ice), '') = '';
+      end if;
+      insert into public.invoices (number, kind, client_id, issue_date, vat_rate, payment_method, legacy_id, created_by)
+      values (r->>'number', 'totale', cid, (r->>'date')::date, (r->>'vat')::numeric, r->>'method', r->>'legacy_id', null) returning id into iid;
+      insert into public.invoice_lines (invoice_id, label, details, qty, unit_price, sort_order)
+      select iid, l->>'label', l->>'details', (l->>'qty')::numeric, (l->>'unit_price')::numeric, o::int - 1 from jsonb_array_elements(r->'lines') with ordinality as t(l, o);
+      insert into public.payments (invoice_id, amount_mad, paid_on, method, reference, created_by)
+      select iid, (p->>'amount')::numeric, (p->>'date')::date, r->>'method', p->>'reference', null from jsonb_array_elements(r->'payments') p;
+      update public.bank_lines b set invoice_id = iid, client_id = cid, category = 'vente' from jsonb_array_elements(r->'payments') p
+      where b.invoice_id is null and b.credit = (p->>'amount')::numeric and abs(b.op_date - (p->>'date')::date) <= 3;
+      get diagnostics n = row_count;
+      res := jsonb_set(res, '{lignes_releve}', to_jsonb((res->>'lignes_releve')::int + n));
+    end if;
+    res := jsonb_set(res, array[k], to_jsonb((res->>k)::int + 1));
+  end loop;
+  perform set_config('import.fv', res::text, false);
+end \$\$;
+select current_setting('import.fv')::jsonb as factures_vente,
+  (select count(*) from public.invoices i where i.legacy_id in (select x->>'legacy_id' from jsonb_array_elements('$json'::jsonb) x) and i.status = 'payee' and i.paid_mad = i.total_mad) as payees_en_entier,
+  (select regexp_replace(coalesce(rib, ''), '\D', '', 'g') = '$json'::jsonb->0->>'rib_ancien' from public.company_settings) as rib_ancien_compte;
+SQL
+    q < "$work/fv.sql" | jq -c '.' || { echo "::error::Import des factures de vente échoué"; exit 1; }
+  fi
   rm -rf "$work"
 done
