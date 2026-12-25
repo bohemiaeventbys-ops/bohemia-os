@@ -69,7 +69,6 @@ from public.expenses;
 SQL
     q < "$work/f.sql" | jq -c '.' || { echo "::error::Liaison des photos échouée"; exit 1; }
     echo "Photos envoyées : $photos"
-    fi
     else
     cat > "$work/a.sql" <<SQL
 do \$\$
@@ -125,6 +124,7 @@ select count(*) filter (where legacy_id like 'rappro-%') as nouvelles, count(*) 
 SQL
     q < "$work/a.sql" | jq -c '.' || { echo "::error::Import des factures échoué"; exit 1; }
     echo "Photos envoyées : $photos"
+    fi
   fi
 
   if [ -f "$work/x/ventes.json" ]; then
